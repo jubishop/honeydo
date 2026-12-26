@@ -1,0 +1,87 @@
+import AppSync
+import AppSyncPhone
+import Foundation
+import HoneydoSync
+
+// An in-process stand-in for the server, which Honeydo Dev uses in place of the network when a UI
+// test asks for one.
+enum FakeServer: String, Sendable, CaseIterable {
+  // Tells the two people's names, Alex and Sam, accepts every edit, and holds no other phone's tasks.
+  case accepting
+  // The same, but holds the tasks in `SampleTasks`, as if Sam's phone had sent them.
+  case sampleTasks = "sample-tasks"
+  // The phone has no network connection.
+  case offline
+  // The server no longer serves this build.
+  case updateRequired = "update-required"
+
+  // The transport to it, whose sample tasks are recent at `now`, in milliseconds since the Unix epoch.
+  func transport(at now: Int) -> any HTTPTransport {
+    switch self {
+    case .accepting: NamingTransport(sync: FakeServerTransport(.accepting))
+    case .sampleTasks:
+      NamingTransport(sync: FakeServerTransport(.accepting, holding: SampleTasks.records(at: now)))
+    case .offline: FakeServerTransport(.offline)
+    case .updateRequired: FakeServerTransport(.updateRequired)
+    }
+  }
+}
+
+// Answers the request for the names itself, and leaves the rest to sync's own stand-in.
+private struct NamingTransport: HTTPTransport {
+  let sync: FakeServerTransport
+
+  func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    guard let url = request.url, url.path() == SyncAPI.Path.people else {
+      return try await sync.send(request)
+    }
+    let people = PeopleResponse(people: [
+      .init(id: Person.owner.id, name: "Alex"), .init(id: Person.second.id, name: "Sam"),
+    ])
+    guard
+      let response = HTTPURLResponse(
+        url: url,
+        statusCode: 200,
+        httpVersion: "HTTP/1.1",
+        headerFields: ["Content-Type": "application/json"]
+      )
+    else { throw URLError(.badServerResponse) }
+    return (try JSONEncoder().encode(people), response)
+  }
+}
+
+// Made-up tasks by the second person: one assigned to the owner, and an open one and a completed one
+// on their own list.
+enum SampleTasks {
+  static func records(at now: Int) -> [SyncRecord] {
+    let hour = 3_600_000
+    let tasks: [(Person, [FieldName: FieldValue])] = [
+      (
+        .owner,
+        [
+          .title: .string("Pick up the cake"), .assignedBy: .id(Person.second.id),
+          .note: .string("Ask for candles"), .due: .integer(now + 24 * hour),
+          .notifyWhenDue: .bool(true),
+        ]
+      ),
+      (.second, [.title: .string("Book the dentist"), .note: .string("Any morning works")]),
+      (.second, [.title: .string("Return the drill"), .completedAt: .integer(now - hour)]),
+    ]
+    return tasks.enumerated()
+      .map { index, task in
+        let clock = SyncClock(time: now - 2 * hour, counter: index, phone: id(0))
+        let values = task.1.merging([
+          .list: .id(task.0.id), .position: .string("\(clock.time)50000\(index + 1)"),
+        ]) { $1 }
+        return SyncRecord(
+          type: .task,
+          id: id(UInt8(index + 1)),
+          fields: values.mapValues { SyncField($0, clock: clock) }
+        )
+      }
+  }
+
+  private static func id(_ number: UInt8) -> UUID {
+    UUID(uuid: (0x5A, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, number))
+  }
+}

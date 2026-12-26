@@ -159,12 +159,14 @@
       "packageTests": [
         "shared",
         "server",
-        "ios/HoneydoKit"
+        "ios/HoneydoKit",
+        "harness"
       ],
       "lintRoots": [
         "ios",
         "shared",
-        "server"
+        "server",
+        "harness"
       ],
       "checkedPaths": [
         "ios",

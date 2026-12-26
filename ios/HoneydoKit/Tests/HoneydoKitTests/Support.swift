@@ -15,6 +15,8 @@ let hour: TimeInterval = 3600
 // Where the tests' phones are, unless one says otherwise.
 let losAngeles = calendar("America/Los_Angeles")
 
+let testNames = PersonNames(owner: "Alex", second: "Sam")
+
 func calendar(_ zone: String) -> Calendar {
   guard let timeZone = TimeZone(identifier: zone) else { fatalError("No time zone \(zone)") }
   var calendar = Calendar(identifier: .gregorian)
@@ -92,7 +94,6 @@ private func household(
     database: AppDatabase(directory: directory),
     device: UUID(),
     time: time.source,
-    names: PersonNames(owner: "Alex", second: "Sam"),
     calendar: losAngeles
   )
   if let person { try household.choose(person) }

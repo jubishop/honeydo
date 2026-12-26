@@ -7,9 +7,9 @@ status: current
 The native iPhone app in `ios/`, in Swift and SwiftUI for iOS 27, follows
 [Groceries' iPhone app](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md)
 as the [architecture](architecture.md#groceries-stack--2026-12-25) decided.
-[`ios/AGENTS.md`](../ios/AGENTS.md) holds its coding rules. For now it keeps both
-lists on its own database. Sync, photos, and notifications come next, as do the
-server's names for the two people, who are called Alex and Sam until then.
+[`ios/AGENTS.md`](../ios/AGENTS.md) holds its coding rules. It keeps both lists on
+its own database and syncs them with the server. Photos and notifications come
+next.
 
 Everything here runs from the repository root on the command line, without
 opening Xcode. It needs macOS 27 with Xcode 27 or later and an iOS 27
@@ -35,7 +35,8 @@ Honeydo scheme builds the app, and its test plan tests HoneydoKit, the hosted
 tests, and the UI tests. HoneydoKit builds for macOS as well as iOS, so
 `swift test` runs its tests on the Mac. It depends on the
 [shared package](development-workflow.md#shared-package) and the
-[`app-sync` bundle](app-sync/README.md)'s phone package.
+[`app-sync` bundle](app-sync/README.md)'s phone package, and the
+[harness](development-workflow.md#harness) runs it beside the server.
 
 ## Screens
 
@@ -45,7 +46,7 @@ task. The agent chose how on 2026-12-26, for
 
 - **The lists:** the app opens to the person's own list, and a control at the top
   switches to the other person's. Only one's own list has circles, the sort
-  button, and dragging.
+  button beside the New Task button, and dragging.
 - **A tap** opens the form for a task the person may edit, and a read-only sheet
   for one of the other person's own. A swipe deletes or withdraws a task, as does
   a button in the form, which asks first.
@@ -58,6 +59,23 @@ task. The agent chose how on 2026-12-26, for
 - **Notifications** have no switches yet, but each edit already
   [writes them](sync-design.md#what-each-action-writes) as the form will start
   them: a due time turns "When it's due" on, and the rest stay off.
+
+The agent chose how the app shows sync the same day, for
+[jubishop/honeydo#10](https://github.com/jubishop/honeydo/issues/10), as
+Groceries does where it has the same screen:
+
+- **First launch** asks the server for the two people's names, then which of them
+  uses the phone. Until the names arrive, the screen says that the phone is
+  offline or can't reach the server, and the app tries again every five seconds.
+- **A notice** below the lists says that the phone is offline or can't reach the
+  server, and how many edits wait to sync. While all is well, nothing about sync
+  shows.
+- **Settings,** from the gear at the top, changes who uses the phone. It stays
+  open while the phone syncs first, and when that fails, says that the phone is
+  still the first person's.
+- **An old build,** once the server stops serving it, shows only that the app
+  needs an update and a button that opens TestFlight. Its unsent edits wait on
+  the phone.
 
 ## Variants
 
@@ -136,6 +154,24 @@ What sync's own tables hold changes only in Project Starter, as the sync
 engine does. When the database can't open, the app shows why instead of its
 lists. Tests open their own database in a temporary directory.
 
+## Sync
+
+`AppModel` is the app's state at the top. It makes the
+[`app-sync` bundle](app-sync/README.md#the-phone)'s `SyncEngine` for the
+household's `PhoneStore`, and the bundle's `SyncModel` decides when that runs and
+what the app says about it. `HoneydoApp` gives it an `HTTPTransport`: URLSession,
+or for a UI test the in-process `FakeServer`.
+
+- **The two people's names** come from the server's `GET /v1/people` through
+  `NamesRequest`, and the `personNames` table keeps the last answer. The app asks
+  at each launch until the server answers once, trying again only when it next
+  becomes active, but every five seconds on a phone that has no names yet.
+- **Changing who uses the phone** is the bundle's `engine.change(to:)`, which
+  `SettingsModel` runs. The lists then start over as the other person's.
+
+Dev syncs with the [local server](development-workflow.md#server), which has to be
+running; without it the first launch stays at "Can't Reach the Server".
+
 ## Sentry
 
 HoneydoKit's `SentryReporter` starts Sentry through
@@ -151,12 +187,17 @@ Dev stops at launch when it would start that early, so the UI tests catch a
 move back.
 
 - **What it reports:** crashes, fatal hangs, and MetricKit's diagnostics, which
-  AppTelemetry sets up, and a launch that couldn't open the database.
+  AppTelemetry sets up, a launch that couldn't open the database, and each
+  problem that sync or the request for the names meets, once a launch: a refused
+  or rejected request, an answer it couldn't read, or a failure on the phone.
+  Being offline isn't one.
 - **What it leaves out:** anyone's name and anything in a task. A failed launch
   goes by its error's domain and code, since its description could quote the
   database. A crash keeps its type, signal, and stacks and loses its reason and
-  [other text](../Packages/AppTelemetry/README.md#decisions). Breadcrumbs of
-  screens and taps lose their titles and labels.
+  [other text](../Packages/AppTelemetry/README.md#decisions). A sync problem says
+  only the request's path, status, and error code, or the record's type and why
+  the server rejected it. Breadcrumbs of screens and taps lose their titles and
+  labels, and requests leave none, since the app makes them all the while.
 
 ## Checks
 
@@ -198,8 +239,17 @@ env -u SDKROOT xcodebuild test -project ios/Honeydo.xcodeproj \
 UI tests launch Honeydo Dev with environment settings that only Dev reads:
 `HONEYDO_FRESH_DATA=1` empties its database first, as at first launch,
 `HONEYDO_NOW` fixes its time, in milliseconds since the Unix epoch, and
-`HONEYDO_SAMPLE_TASKS=1` adds made-up tasks of Sam's, as if their phone had sent
-them. `HONEYDO_ANIMATIONS=0` turns UIKit's animations off, since XCTest can
+`HONEYDO_FAKE_SERVER` replaces the network with an in-process server, so no UI
+test needs a real one. It names the two people Alex and Sam, and is one of:
+
+| Value | The server |
+| --- | --- |
+| `accepting` | Accepts every edit and holds no other phone's tasks. |
+| `sample-tasks` | Does the same, and holds made-up tasks as if Sam's phone had sent them. |
+| `offline` | Can't be reached, since the phone has no connection. |
+| `update-required` | No longer serves this build. |
+
+`HONEYDO_ANIMATIONS=0` turns UIKit's animations off, since XCTest can
 [lose count of them](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md#toolchain-notes)
 and then wait a minute at each step.
 
@@ -220,6 +270,7 @@ xcrun simctl install "$udid" \
 xcrun simctl launch "$udid" com.artisanalsoftware.Honeydo.dev
 ```
 
+It needs the [local server](development-workflow.md#server) running.
 `xcrun simctl launch --console-pty` shows the app's output instead. Run
 `xcrun simctl delete "$udid"` when you are done.
 

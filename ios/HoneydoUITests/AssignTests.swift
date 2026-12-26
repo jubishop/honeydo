@@ -9,7 +9,7 @@ final class AssignTests: XCTestCase {
   // complete it.
   @MainActor
   func testAssignsEditsAndWithdrawsATask() throws {
-    let app = XCUIApplication.honeydo(sampleTasks: true)
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
     app.choose("Alex")
     app.show("Sam's")
     app.startTask("Buy milk")
@@ -53,7 +53,7 @@ final class AssignTests: XCTestCase {
   // A task that someone assigned to the person can't be private, and changing its list sends it back.
   @MainActor
   func testAssignsATaskBack() throws {
-    let app = XCUIApplication.honeydo(sampleTasks: true)
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
     app.choose("Alex")
     app.waitForTasks(["Pick up the cake"])
     XCTAssertTrue(app.task("Pick up the cake").text.hasSuffix("From Sam"))
@@ -71,7 +71,7 @@ final class AssignTests: XCTestCase {
   // The other person's own tasks open only to read.
   @MainActor
   func testReadsTheOtherPersonsOwnTasks() throws {
-    let app = XCUIApplication.honeydo(sampleTasks: true)
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
     app.choose("Alex")
     app.show("Sam's")
     app.waitForTasks(["Book the dentist"])

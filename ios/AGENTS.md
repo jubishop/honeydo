@@ -25,7 +25,7 @@ for the layout, variants, and commands. They adapt
   iOS, for `swift test` on the Mac, so it imports UIKit only behind
   `#if canImport(UIKit)`. The app target holds SwiftUI views and the app
   lifecycle.
-- **Sync:** HoneydoKit is to build on the sync engine in Project Starter's
+- **Sync:** HoneydoKit builds on the sync engine in Project Starter's
   [`app-sync` bundle](../docs/app-sync/README.md#the-phone). The engine, and
   what its own tables hold, change only in Project Starter.
 - **Database:** make and change every table only with a new migration in

@@ -28,7 +28,11 @@ final class SettingsTests: XCTestCase {
     app.openSettings()
     XCTAssertTrue(app.staticTexts["Notifications Are Off"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.buttons["Turn On in iPhone Settings"].isHittable)
-    try app.performHoneydoAudit()
+    try app.performHoneydoAudit(pushedOff: [
+      "Turn On in iPhone Settings",
+      "This phone can't remind you of your tasks, or tell you when one is assigned to you or one "
+        + "you assigned is done.",
+    ])
     app.closeSettings()
   }
 

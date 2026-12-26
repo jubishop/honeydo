@@ -6,8 +6,8 @@ copy and works offline, and edits sync through a small Swift server. It is to
 ship only through TestFlight.
 
 The [iPhone app](docs/ios-app.md) and the
-[server](docs/development-workflow.md#server) keep both lists in sync, without
-photos or notifications so far. The server runs in
+[server](docs/development-workflow.md#server) keep both lists in sync and
+notify each person, without photos so far. The server runs in
 [production](docs/development-workflow.md#deployment), but the app hasn't
 shipped yet.
 [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1) tracks the

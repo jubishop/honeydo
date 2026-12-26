@@ -81,8 +81,10 @@ swift test --package-path shared --filter MergeOutcomeTests
 `server/` is the HoneydoServer library and the `honeydo-server` executable, which
 serve the [sync design](sync-design.md#requests--2026-12-25)'s requests through
 the bundle's [`AppSyncServer`](app-sync/README.md#the-server), on Hummingbird and
-SQLite. It has everything there but push tokens and notifications. Run its
-tests, or one suite with `--filter`, from the repository root:
+SQLite. Its tests send notifications to
+[`FakeAPNs`](../server/Sources/FakeAPNs/FakeAPNs.swift), a stand-in for Apple's
+push service, on a clock they move. Run them, or one suite with `--filter`, from
+the repository root:
 
 ```sh
 swift test --package-path server --filter PrivacyTests
@@ -98,6 +100,9 @@ HONEYDO_DATA_DIRECTORY=.build/server-data PORT=3100 \
   swift run --package-path server honeydo-server
 ```
 
+Without the [push key](#push-notifications)'s settings, it sends no
+notifications and says so as it starts.
+
 `honeydo-server --help` lists every setting, and `honeydo-server rotate-feed`
 does the server's part of a
 [restore](sync-design.md#restoring-a-backup--2026-12-26). Each failure prints one
@@ -108,6 +113,37 @@ most one an hour that counts the rest.
 
 A migration in `server/Sources/HoneydoServer/HoneydoServer.swift` never changes
 once a deployed server has run it; change the schema with a new one.
+
+### Push notifications
+
+The server signs what it sends to Apple with the
+[Honeydo APNs key](running-honeydo.md#apple-developer), from three settings:
+
+| Setting | Value |
+| --- | --- |
+| `APPLE_TEAM_ID` | `34TKMKM889` |
+| `APNS_KEY_ID` | `H5842PW8XS` |
+| `APNS_PRIVATE_KEY` | The `.p8` file's text, or that text in base64 on one line, which an environment file needs |
+
+If some are missing or can't be read, the server reports that and runs without
+sending. What it would have sent waits up to a day for the settings.
+
+To send real notifications to Honeydo Dev, start the local server with the three
+set, reading the key from its file, which prints nothing:
+
+```sh
+APPLE_TEAM_ID=34TKMKM889 APNS_KEY_ID=H5842PW8XS \
+  APNS_PRIVATE_KEY="$(cat ~/.config/honeydo/keys/AuthKey_H5842PW8XS.p8)" \
+  HONEYDO_DATA_DIRECTORY=.build/server-data PORT=3100 \
+  HONEYDO_APP_KEY=honeydo-local-development-key \
+  HONEYDO_OWNER_NAME=Ann HONEYDO_SECOND_PERSON_NAME=Ben \
+  swift run --package-path server honeydo-server
+```
+
+A Simulator on a Mac with Apple silicon gets them as an iPhone does, whether or
+not the app is running. Its background task, which sends what a notification's
+button wrote without a connection, never runs there, so the edit goes when the
+app next opens. HoneydoKit's tests cover that task instead.
 
 ### Static binary
 
@@ -150,8 +186,9 @@ git bundle create --quiet - HEAD |
 HoneydoKit on a database of its own, with a link to the server that a test can
 cut, on the bundle's [`AppSyncHarness`](app-sync/README.md#the-harness). Its tests
 cover Honeydo's own rules, such as each
-[merge outcome](sync-design.md#merge-outcomes--2026-12-25) but those about
-notifications, which tasks reach which phone, and a phone that changes hands. The
+[merge outcome](sync-design.md#merge-outcomes--2026-12-25), which tasks reach
+which phone, a phone that changes hands, and notifications from the server
+through `FakeAPNs` to a phone and its buttons. The
 bundle's own tests, in Project Starter, cover the engine. It needs HoneydoKit, so
 it runs only on the Mac. Run it, or one suite with `--filter`, from the
 repository root:
@@ -218,7 +255,9 @@ runs on.
   `bin/install-deploy-kit root@<knight's tailnet address> <revision>`.
 - **Secrets:** `/etc/honeydo/app.env`, readable only by root, holds
   `HONEYDO_APP_KEY`, the two people's names, and `SENTRY_DSN`, plus
-  `HONEYDO_IOS_MINIMUM_BUILD` when one is set. `/etc/honeydo/backup.env` holds
+  `HONEYDO_IOS_MINIMUM_BUILD` when one is set. The server notifies no one until
+  it also has the three [push settings](#push-notifications), with the key in
+  base64. `/etc/honeydo/backup.env` holds
   the backup and alert settings. The owner's `~/.config/honeydo` has recovery
   copies of both, and vps-infra's alert settings sync keeps `backup.env`'s alert
   lines current in both places. After changing `app.env`, restart `honeydo-web`.

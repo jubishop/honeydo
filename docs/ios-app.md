@@ -8,8 +8,8 @@ The native iPhone app in `ios/`, in Swift and SwiftUI for iOS 27, follows
 [Groceries' iPhone app](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md)
 as the [architecture](architecture.md#groceries-stack--2026-12-25) decided.
 [`ios/AGENTS.md`](../ios/AGENTS.md) holds its coding rules. It keeps both lists on
-its own database and syncs them with the server. Photos and notifications come
-next.
+its own database, syncs them with the server, and shows the server's
+notifications. Photos come next.
 
 Everything here runs from the repository root on the command line, without
 opening Xcode. It needs macOS 27 with Xcode 27 or later and an iOS 27
@@ -73,6 +73,21 @@ Groceries does where it has the same screen:
 - **Settings,** from the gear at the top, changes who uses the phone. It stays
   open while the phone syncs first, and when that fails, says that the phone is
   still the first person's.
+
+It chose how the app handles notifications the same day, for
+[jubishop/honeydo#13](https://github.com/jubishop/honeydo/issues/13):
+
+- **Permission:** iOS asks once someone picks who they are, not at first launch,
+  when the app can't yet say whose tasks it would notify about.
+- **When they're off,** Settings says so, above a button that opens the app's
+  page in the iPhone's Settings. The lists say nothing.
+- **A tap** on a notification opens its task, on its list, once the phone has it.
+  A form with unsaved changes stays open instead.
+- **Its buttons** write the edit and sync it without opening the app. Offline,
+  the edit goes in a background task that iOS runs once the phone has a network,
+  or when the app next opens.
+- **The badge** follows the phone's own copy while the app is open, midnight
+  included, and the server's pushes while it is closed.
 - **An old build,** once the server stops serving it, shows only that the app
   needs an update and a button that opens TestFlight. Its unsent edits wait on
   the phone.
@@ -89,6 +104,7 @@ configuration named Debug, so the names stay Debug and Release.
 | Runs on | The Simulator | iPhones, through TestFlight |
 | Server | `http://localhost:3100` | `https://honeydo.jubishop.com` |
 | App key | The local server's development key | From `Config/AppKey.xcconfig`; see [app key](#app-key) |
+| Push environment | Apple's sandbox | Production |
 | Icon | `DevAppIcon`, light honey | `AppIcon`, honey |
 
 `Config/Base.xcconfig` holds the shared settings, `Dev.xcconfig` and
@@ -99,10 +115,11 @@ build 1. The app target's Record Git Commit build phase writes the commit's
 full SHA to the built `Info.plist` as `GitCommit`. Both variants target iOS 27
 on iPhone, in portrait only.
 
-`Honeydo/Info.plist` passes the variant, server, and app key to the app, which
-reads them and the build's own values through HoneydoKit's `AppConfiguration`
-and stops at launch when one is missing or invalid. Xcode preprocesses that
-file, so Dev's local networking exception sits in an `#if HONEYDO_DEV` block.
+`Honeydo/Info.plist` passes the variant, server, app key, and push environment to
+the app, which reads them and the build's own values through HoneydoKit's
+`AppConfiguration` and stops at launch when one is missing or invalid. Xcode
+preprocesses that file, so Dev's local networking exception sits in an
+`#if HONEYDO_DEV` block.
 
 ## App key
 
@@ -163,14 +180,28 @@ what the app says about it. `HoneydoApp` gives it an `HTTPTransport`: URLSession
 or for a UI test the in-process `FakeServer`.
 
 - **The two people's names** come from the server's `GET /v1/people` through
-  `NamesRequest`, and the `personNames` table keeps the last answer. The app asks
-  at each launch until the server answers once, trying again only when it next
-  becomes active, but every five seconds on a phone that has no names yet.
+  `ServerRequest`, and the `personNames` table keeps the last answer. The app
+  asks at each launch until the server answers once, trying again only when it
+  next becomes active, but every five seconds on a phone that has no names yet.
 - **Changing who uses the phone** is the bundle's `engine.change(to:)`, which
   `SettingsModel` runs. The lists then start over as the other person's.
 
 Dev syncs with the [local server](development-workflow.md#server), which has to be
 running; without it the first launch stays at "Can't Reach the Server".
+
+## Notifications
+
+The [server sends every one](sync-design.md#sending-notifications--2026-12-25).
+HoneydoKit's `NotificationsModel` holds what the app does about them, on the
+`NotificationSystem` protocol: `SystemNotifications` in the app target is iOS's,
+and `FakeNotificationSystem` is for tests. `AppDelegate` passes it iOS's
+callbacks, which have to be in place before launch ends, since iOS may launch the
+app in the background for a button or the background task.
+
+`HONEYDO_APS_ENVIRONMENT` in each variant's `.xcconfig` file sets both the
+`aps-environment` entitlement in `Config/Honeydo.entitlements` and the
+environment the app registers with, since a token works in only one. The
+background task's identifier is the bundle ID with `.sending` after it.
 
 ## Sentry
 
@@ -248,6 +279,11 @@ test needs a real one. It names the two people Alex and Sam, and is one of:
 | `sample-tasks` | Does the same, and holds made-up tasks as if Sam's phone had sent them. |
 | `offline` | Can't be reached, since the phone has no connection. |
 | `update-required` | No longer serves this build. |
+
+`HONEYDO_NOTIFICATIONS`, as `allowed` or `denied`, replaces iOS's notifications
+with made-up ones, so iOS never asks a UI test for permission.
+`HONEYDO_NOTIFICATION_TAP` launches the app as if from a tap on the notification
+of the task with that ID.
 
 `HONEYDO_ANIMATIONS=0` turns UIKit's animations off, since XCTest can
 [lose count of them](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md#toolchain-notes)

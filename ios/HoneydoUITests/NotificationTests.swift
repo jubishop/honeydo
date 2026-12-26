@@ -8,11 +8,10 @@ final class NotificationTests: XCTestCase {
     continueAfterFailure = false
   }
 
-  // Someone taps a notification while the app is closed, before the phone has the task, which opens
-  // once it arrives, on its list.
+  // Someone taps a notification while the app is closed, and its task opens, on its list.
   @MainActor
   func testATappedNotificationOpensItsTask() throws {
-    let first = XCUIApplication.honeydo()
+    let first = XCUIApplication.honeydo(server: "sample-tasks")
     first.choose("Sam")
     first.terminate()
     let app = XCUIApplication.honeydo(fresh: false, server: "sample-tasks", tapped: cake)

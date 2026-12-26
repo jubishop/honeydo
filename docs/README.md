@@ -65,6 +65,9 @@ hand-written pages to bypass failed checks.
   Sentry reports, and how to test and run it.
 - [Running Honeydo](running-honeydo.md): the Apple and Sentry records, their
   identifiers, and where their secrets are kept.
+- [App sync](app-sync/README.md): Project Starter's `app-sync` bundle, the sync
+  code shared with Groceries: how to define records, and to build the server, the
+  phone, and the tests on it.
 - [iOS app tooling](ios-app/README.md): Project Starter's `ios-app` bundle,
   with its Swift checks, release commands, Sentry intake and triage, and
   AppTelemetry.

@@ -236,7 +236,28 @@
         "warnAbove": "1G"
       }
     },
-    "app-sync": {}
+    "app-sync": {
+      "name": "Honeydo",
+      "serverPackage": "server",
+      "serverProduct": "honeydo-server",
+      "smokeTest": {
+        "member": "EEC4E97D-7EC4-4362-ACBA-43C78DB8AAFD",
+        "record": {
+          "type": "task",
+          "id": "3C000000-0000-4000-8000-000000000000",
+          "fields": {
+            "title": "Call the plumber",
+            "list": "EEC4E97D-7EC4-4362-ACBA-43C78DB8AAFD",
+            "private": true
+          }
+        },
+        "photoField": "photo",
+        "environment": {
+          "HONEYDO_OWNER_NAME": "Ann",
+          "HONEYDO_SECOND_PERSON_NAME": "Ben"
+        }
+      }
+    }
   },
   "production": [
     "Packages/AppSync/Package.swift",

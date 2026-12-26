@@ -257,9 +257,10 @@ move back.
   problem that sync or the request for the names meets, once a launch: a refused
   or rejected request, an answer it couldn't read, or a failure on the phone.
   Being offline isn't one.
-- **What it leaves out:** anyone's name and anything in a task. A failed launch
-  goes by its error's domain and code, since its description could quote the
-  database. A crash keeps its type, signal, and stacks and loses its reason and
+- **What it leaves out:** anyone's name and anything in a task. An error goes by
+  its domain and code, or by its type alone from the bundle's sync engine, since
+  its description could quote the database. A crash keeps its type, signal, and
+  stacks and loses its reason and
   [other text](../Packages/AppTelemetry/README.md#decisions). A sync problem says
   only the request's path, status, and error code, or the record's type and why
   the server rejected it. Breadcrumbs of screens and taps lose their titles and

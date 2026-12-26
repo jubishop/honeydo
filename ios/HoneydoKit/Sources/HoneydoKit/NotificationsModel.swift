@@ -339,7 +339,7 @@ public final class NotificationsModel {
   }
 
   private func report(_ error: any Error) {
-    report(.failure(String(describing: type(of: error))))
+    report(.failure(error.reportedName))
   }
 
   private func report(_ problem: SyncProblem) {

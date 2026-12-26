@@ -132,6 +132,6 @@ public final class AppLaunch {
   }
 
   private func report(_ error: any Error) {
-    reporter.report(.failure(String(describing: type(of: error))))
+    reporter.report(.failure(error.reportedName))
   }
 }

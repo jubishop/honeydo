@@ -1,0 +1,524 @@
+---
+status: current
+---
+
+# Sync design
+
+This page defines how Honeydo's two people keep their lists in step through the
+server: a task's fields, what each edit writes, what each phone receives, how
+concurrent edits settle, and how the server schedules and sends notifications.
+It ends with
+[what the shared sync code must let an app define](#what-the-shared-code-must-let-an-app-define).
+
+It records only what differs from Groceries'
+[sync design](https://github.com/jubishop/groceries/blob/main/docs/sync-design.md),
+which describes the clocks, the merge, the change feed, requests, photos, and
+the phone's sync engine that the two apps are to
+[share](architecture.md#shared-sync-code--2026-12-25). Whatever this page leaves
+out works as it does there. None of it is built yet.
+
+The agent made every decision here on 2026-12-25, for
+[jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2). They rest on
+the owner's in the [product brief](product-brief.md) and the
+[architecture](architecture.md).
+
+## People and phones — 2026-12-25
+
+**Decision (agent):** The shared package names exactly two people by fixed
+random IDs. Each install of the app makes an ID of its own, which stamps its
+clocks and names its push token, apart from who uses it. Groceries is moving to
+the same split in
+[jubishop/groceries#152](https://github.com/jubishop/groceries/issues/152).
+
+- **Names** come from the server's environment, as `HONEYDO_OWNER_NAME` and
+  `HONEYDO_SECOND_PERSON_NAME`, and it won't start without both. The app asks
+  for them at each launch and keeps the last answer, so only the first launch
+  needs a connection.
+- **After a reinstall,** or on another phone, the same person has a new install
+  ID and pulls everything they may see from the beginning.
+- **Changing who uses a phone,** in Settings, corrects a wrong pick. It needs a
+  connection. The phone sends every edit and photo that waits, then has the
+  server drop its push token. In one transaction it deletes every task and photo
+  it holds and its feed cursor, and becomes the other person's, keeping its
+  install ID and latest clock. Then it clears its delivered notifications,
+  registers its token again, and pulls from the beginning.
+
+**Why:** Two installs that shared a clock ID could each keep a different write
+for good. A phone that changes hands must not go on holding, or being notified
+of, the first person's private tasks.
+
+**Rejected:** changing people while offline or with edits waiting, which would
+leave one person's private edits to be sent as the other.
+
+## Tasks — 2026-12-25
+
+**Decision (agent):** `task` is the only record type. Its ID is random.
+
+| Field | Value | Absent means |
+| --- | --- | --- |
+| `title` | Text | The phone doesn't have the task yet, so the app doesn't show it |
+| `note` | Text | No note |
+| `list` | The person whose list it is on | Not known yet, so no phone is sent it |
+| `assignedBy` | The person who assigned it | Nobody: it is its person's own |
+| `private` | Boolean | Visible to both |
+| `position` | Its [place in the list](#order-of-a-list--2026-12-25) | Below every task that has one |
+| `due` | A date or a time, as [Dates and times](#dates-and-times--2026-12-25) says, or `null` | No due date |
+| `photo` | A photo address or `null` | No photo |
+| `completedAt` | When it was completed, or `null` | Open |
+| `notifyWhenDue` | Boolean | Off |
+| `notifyAt` | The time chosen for "At another time", or `null` | Off |
+| `notifyNow` | Boolean, for "Right now" | Off |
+| `notifyWhenDone` | Boolean | Off |
+| `snoozedUntil` | When a snoozed notification repeats, or `null` | Not snoozed |
+| `deleted` | Boolean | Not deleted |
+
+Times are in milliseconds since the Unix epoch. A task is private only while
+`private` is true and `assignedBy` is empty. So an assigned task never is,
+whichever edits meet, and neither person can make one so.
+
+### What each action writes
+
+The app alone keeps to the brief's
+[table](product-brief.md#each-persons-own-list--2026-12-25). The server takes
+any valid edit from either phone. Each action stamps all its fields with one
+clock, so fields that change together stay together through a merge.
+
+| Action | Writes |
+| --- | --- |
+| Add to one's own list | `title`, `list`, a `position` on top, and whatever else was set |
+| Assign, whether a new task or one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all four switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
+| Assign back | The same as assigning. The form starts with every switch off |
+| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue: true`, unless the form turned it off. A new `due` or `notifyAt` also writes `snoozedUntil: null` |
+| Make private, or visible again | `private` |
+| Complete, or put back | `completedAt`: now, or `null`. A task put back returns to its old place |
+| Delete, or withdraw | `deleted: true`, for good |
+| Drag | `position` |
+| Sort | `position`, for each open task with a due date |
+| Snooze | `snoozedUntil` |
+
+Withdrawing is deleting by whoever assigned the task. It doesn't move the task
+to their list.
+
+## Order of a list — 2026-12-25
+
+**Decision (agent):** Each task carries its own `position`, a string of decimal
+digits that never ends in 0. Lists show the greatest first, compared as text,
+which orders them as decimal fractions. Ties go by task ID.
+
+- **On top:** a new, assigned, or dragged task that goes on top takes the 13
+  digits of the action's clock time, or of the top task's time plus a
+  millisecond if that is later, then six random digits.
+- **Between two tasks,** or below the last, a drag takes a random key from the
+  middle half of the gap, with enough digits to leave a million choices there.
+- **Sorting** gives the open tasks with due dates keys on top, all from that
+  action's time, soonest due first. A date without a time sorts after that day's
+  times, and equal ones keep their order. It writes nothing when they are
+  already so. The other tasks keep their keys, and so their order.
+- **A key that would pass 100 digits** instead gives every open task on the list
+  a new one, as sorting does, in the order shown.
+
+**Why:** An action writes only the tasks it moves, so a drag here, a new task
+there, and a sort all merge. Keys that start with the time also settle where
+they land: two actions on top end up as if they had happened in turn, whichever
+phone syncs first.
+
+**Rejected:** one record holding the list's order, where the later of two edits
+would undo the other, and keys without a time, which would drop a task assigned
+during an offline sort among the sorted ones.
+
+## What each phone receives — 2026-12-25
+
+**Decision (agent):** Each person has a change feed of their own, with its own
+feed ID, sequence numbers, and `head`. A person's feed carries a task that has a
+`list` when it is on their list or isn't private. The server applies that rule
+to the whole task before and after each merge that changes it, in the push's
+transaction:
+
+| Before | After | The person's feed gets |
+| --- | --- | --- |
+| Carried | Carried | The task, at the next number |
+| Not carried, or new | Carried | The task, at the next number |
+| Carried | Not carried | Its removal, at the next number |
+| Not carried, or new | Not carried | Nothing |
+
+- **Made private:** a removal holds only the task's type and ID. The phone
+  deletes the task, and the photo unless another task it holds names it.
+- **While private:** the other person's `head` stays as it was, so their cursor,
+  ETag, and held pull show nothing of it, not even a gap in the numbers.
+- **Made visible again:** a pull always sends whole tasks, so it arrives with
+  everything written meanwhile, and the phone then fetches its photo.
+- **Photos:** the server gives a person a photo only while their feed carries a
+  task that names it, and otherwise answers 404, as for one it lacks.
+- **Rejections:** the server's copy goes back with a rejection only if the
+  person's feed carries it.
+- **Never sent too soon:** a phone creates a task in one write and pushes edits
+  oldest first. So the server learns that a task is private no later than it
+  learns anything written while it was.
+- **After a restore,** a phone can push a task that the server now keeps from
+  its person but has no removal for. The server then adds the removal to that
+  person's feed. If the backup is from before a task was made private, the other
+  phone can show it again, as it was then, until its owner's phone syncs.
+
+**Rejected:** one feed that leaves out the other person's private tasks, whose
+moving `head` would tell that something had changed.
+
+## Merge outcomes — 2026-12-25
+
+These follow from the shared merge, where each field keeps its latest write, and
+the rules above. Where a row names an assigner, the task is on the other
+person's list.
+
+| Situation | Outcome |
+| --- | --- |
+| Completed while its assigner edits it | Completed, with the edit |
+| Completed while its assigner withdraws it | Gone from both lists. The assigner is told it is done only if the completion reached the server first |
+| Deleted while its assigner edits it | Gone |
+| Assigned back while its first assigner edits it | On the first assigner's list, with the edit. A switch both changed keeps the later write |
+| Assigned back while its first assigner withdraws it | Gone |
+| Completed on one phone and assigned back on another of the same person's | On the other list, in Completed |
+| Snoozed while its assigner changes when it is due | It notifies at the new time, and at the snooze's too if that was the later edit |
+| Marked done from a notification while its assigner moves the due time | Done, with the moved notification canceled once the server knows |
+| Marked done or snoozed from a notification after it was withdrawn | Gone, with no notification |
+| Marked done or snoozed from a notification before the phone has pulled the task | The phone writes that field alone and shows the task once a pull brings the rest |
+| Made private on one phone and assigned on another of the same person's | Assigned, and so visible |
+| A list dragged on one phone while the other person assigns to it | Both, with the new task above whatever was placed before it was assigned |
+| A list sorted while the other person assigns to it | The new task goes above the sorted ones if it was assigned later, and otherwise right below them |
+| One task dragged on two phones | The later drag |
+| A list sorted on one phone and a task in it dragged on another | The later of the two places that task, and the rest are sorted |
+
+## Dates and times — 2026-12-25
+
+**Decision (agent):** `due` holds either a calendar date, such as
+`"2026-12-25"`, or a time in milliseconds since the epoch. `notifyAt` and
+`snoozedUntil` are always such times.
+
+- **A time is one moment for everyone.** The phone that sets it reads it in its
+  own time zone, and each phone shows it in its own.
+- **A date is the same date everywhere,** and never notifies.
+- **Due today and overdue** go by the time zone of the phone that shows them. A
+  timed task is overdue once its time passes, and a dated one once its date
+  does. The badge uses the zone its phone last
+  [registered](#push-tokens--2026-12-25).
+- **Tomorrow at 8:00 AM** is that time on the next calendar day in the zone of
+  the phone where someone snoozes.
+
+**Why:** One field can't merge into one edit's date with another's time. With a
+fixed moment the server needs no time zone to schedule it, and it comes once,
+wherever the two people are.
+
+**Rejected:** times that follow the local clock, so that 5:00 PM stays 5:00 PM
+on a trip. The two phones could then disagree about whether a task is overdue,
+and the server would have to follow each phone's travel to send at the right
+moment.
+
+## Scheduling notifications — 2026-12-25
+
+**Decision (agent):** The server keeps a table of notifications, each keyed by
+its task and time, and brings it up to date with the task in the transaction of
+each push that changes one. A new assignment is one with a later clock on
+`assignedBy`. The time of a notification that goes at once is when the server
+took the push.
+
+| Notification | Comes | Goes to |
+| --- | --- | --- |
+| Due | At `due`, when that is a time and `notifyWhenDue` is on | The person whose list it is on |
+| Chosen | At `notifyAt` | The same person |
+| Snoozed | At `snoozedUntil` | The same person |
+| Assigned | At once, when a push brings a new assignment with `notifyNow` on | The same person |
+| Done | At once, when a push completes an assigned task with `notifyWhenDone` on | `assignedBy` |
+
+- **Moving and canceling:** a changed time replaces the waiting notification.
+  Completing, deleting, or withdrawing the task drops what waits, and assigning
+  it leaves only what its new switches ask for. "Done" waits only while the task
+  stays completed.
+- **Only times still ahead:** due, chosen, and snoozed ones come only if the
+  latest write they rest on, by its clock, came before their time. They rest on
+  their own fields, `list`, and `completedAt`. So a time set in the past, or a
+  task put back after its time, notifies no one.
+- **Late ones go at once,** up to 24 hours after their time, and are then
+  dropped. That covers a server that was down and a time that passed before the
+  phone that set or snoozed it could sync.
+- **Once:** a notification stays in the table, marked sent, until 24 hours after
+  its time, past which nothing late goes. When two of a task's fall at one time,
+  one is sent. Completing a task again after putting it back is a new
+  completion, so it tells its assigner again.
+- **After a restore,** `rotate-feed` records the time, and the server sends
+  nothing due, assigned, or completed before it, since it may already have.
+- **Waking:** the sender sleeps until the next time in the table, the next
+  midnight on any registered phone, or a commit.
+
+**Why:** Working out what should wait from the task itself, rather than from
+each kind of edit, gives the same schedule however edits arrive and merge.
+
+## Sending notifications — 2026-12-25
+
+**Decision (agent):** The server sends straight to Apple's push service (APNs)
+as
+[Screenr's worker does](https://github.com/jubishop/screenr/blob/main/docs/notifications.md#push-delivery),
+with the same settings, connections, signing, handling of each response, and
+retries, except as below. Without the settings, as in development, it sends
+nothing.
+
+- **To each phone:** when a notification's time comes, one transaction marks it
+  sent and queues it for each phone registered to its person. With none
+  registered, nobody is told later.
+- **Before each try,** the server checks that the task still calls for it. A
+  retry stops 24 hours after the notification's time.
+- **A repeat replaces the first:** if the server stops between sending one and
+  recording that, it sends it again. Its collapse ID, `<task ID>:<time>`, makes
+  the phone show one.
+- **Already done here:** while the app is open, it shows no reminder for a task
+  that its own copy says is done or gone. After each sync it clears delivered
+  reminders and "Assigned" notifications for tasks no longer open on its
+  person's list.
+
+### Push tokens — 2026-12-25
+
+**Decision (agent):** Once someone allows notifications, the app registers its
+token under its install ID, with the APNs environment, the bundle ID, and the
+phone's time zone, such as `America/Los_Angeles`. It does so at each launch and
+whenever one of them changes, retrying until the server has it.
+
+- **One token per install, one install per token:** registering replaces the
+  install's earlier token and removes the token from any other install.
+- **Dropped** when APNs says a token no longer reaches the app, as after a
+  reinstall, when the app finds that notifications were turned off, and when the
+  phone [changes hands](#people-and-phones--2026-12-25).
+
+### What a push holds — 2026-12-25
+
+```json
+{
+  "aps": {
+    "alert": {"title": "Call the plumber", "body": "Due now"},
+    "badge": 3,
+    "sound": "default",
+    "category": "REMINDER"
+  },
+  "taskID": "3F2A6B1C-0D4E-4F5A-9B6C-7D8E9F0A1B2C"
+}
+```
+
+| Notification | Title | Body | Category | Buttons |
+| --- | --- | --- | --- | --- |
+| Due | The task's | "Due now", or "Overdue" when over 10 minutes late | `REMINDER` | Done, In an hour, Tomorrow at 8:00 AM |
+| Chosen or snoozed | The task's | "Reminder" | `REMINDER` | The same |
+| Assigned | "*Name* assigned you a task" | The task's title | `ASSIGNED` | Done |
+| Done | "*Name* finished a task" | The task's title | `DONE` | None |
+
+It holds nothing else of the task. The title is cut to fit APNs' 4 KB, and Apple
+can read it, since hiding it takes an app extension, which
+[v1 leaves out](product-brief.md#core-only-in-v1--2026-12-25).
+
+**Buttons** run in the background. The app writes an ordinary edit and pushes it
+in the time iOS gives it. When that fails, the edit waits, and the app asks iOS
+for a background task that needs a network. iOS chooses when that runs, so the
+edit goes at the latest when the app is next opened. Until then the server
+doesn't know, so a snooze can come late.
+
+### The badge — 2026-12-25
+
+**Decision (agent):** The badge counts the open tasks on the person's list that
+are [due today or overdue](#dates-and-times--2026-12-25), private ones included.
+
+- **The phone** sets it from its own copy after each edit and sync, and at
+  midnight while the app is open.
+- **The server** keeps the last count it sent each phone. After each commit, and
+  at midnight in each phone's time zone, it counts again and sends any count
+  that differs, in a push of only `{"aps": {"badge": 2}}`. Every alert carries
+  the count too.
+- **The phone that made the edit,** which its clock names, gets no such push.
+  The server only records the new count for it.
+- **Delivery:** these pushes go at priority 5, last 24 hours, and share the
+  collapse ID `badge`. Apple's pages disagree on what waits for a phone that is
+  off:
+  [one](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)
+  says one push for each app,
+  [another](https://developer.apple.com/documentation/updates/usernotifications)
+  that collapse IDs allow several (checked 2026-12-25). In the worst case a
+  badge push replaces a waiting alert, whose task the app still shows.
+
+## Requests — 2026-12-25
+
+**Decision (agent):** Honeydo's server answers Groceries' requests at
+`honeydo.jubishop.com`, with `Honeydo` in place of `Groceries` in header names
+and `HONEYDO` in settings. `Honeydo-Member` carries the person's ID. It adds:
+
+| Request | Purpose | Success |
+| --- | --- | --- |
+| `GET /v1/people` | The two IDs and names, the owner's first. Needs no `Honeydo-Member` | 200 `{"people": [{"id": …, "name": …}]}` |
+| `PUT /v1/devices/<install ID>` | Register a push token for the person: `{"token": …, "environment": "production", "topic": …, "timeZone": …}` | 204 |
+| `DELETE /v1/devices/<install ID>` | Drop it | 204, even for an unknown one |
+
+A pull's response gains `"removed": [{"type": …, "id": …}]`, left out when
+empty.
+
+| Limit | Value |
+| --- | --- |
+| Title | 1 to 200 characters after trimming |
+| Note | 5,000 characters |
+| Position | 1 to 100 digits, not ending in 0 |
+| Late notification | 24 hours |
+
+Photos keep Groceries' limits but aren't cropped.
+
+## What the shared code must let an app define
+
+[jubishop/project-starter#249](https://github.com/jubishop/project-starter/issues/249)
+builds the shared bundle from this list. For each part it gives what the app
+supplies, what the shared code guarantees, and how Groceries fits with its
+behavior, stored data, and wire format unchanged. The interface's names and the
+bundle's own storage are that issue's to choose.
+
+### Feeds
+
+**The app supplies:**
+
+- The feeds, each with a fixed name, and which one each member reads. Honeydo
+  has one for each person.
+- A rule that says, from a feed's name and one whole merged record, and nothing
+  else, whether the feed carries the record. Honeydo's is
+  [above](#what-each-phone-receives--2026-12-25).
+
+**The shared code guarantees:**
+
+- **Separate feeds:** each has a random ID made with the database, a `head` from
+  0, and consecutive numbers of its own. It holds at most one entry per record,
+  either the record or its removal, and a new entry replaces the last at
+  `head + 1`. Entries and heads commit with the push that caused them.
+- **When an entry is added:** it applies the rule before and after each merge
+  that changes a record, and adds what the
+  [table](#what-each-phone-receives--2026-12-25) says to every feed. A merge
+  that changes nothing adds nothing. The one addition is for a pushed record,
+  changed or not, that the pusher's feed doesn't carry and has no entry for:
+  that feed gets its removal.
+- **The cursor** stays `<feed ID>:<number>` and opaque to the phone. The
+  request's member, never the cursor, chooses the feed. A cursor with another
+  feed's ID, or past that feed's `head`, gets 410, on a pull and a push alike.
+- **A page** holds the feed's entries after the cursor, in order, at most 500
+  with removals counted. Records go whole in `changes`, and removals in
+  `removed` by type and ID alone, and never both for one record, which has one
+  entry. A pull from the beginning includes removals, since a reconciling phone
+  may hold what they name. The last page's cursor names the feed's `head` as
+  read in the page's own transaction.
+- **ETags and held pulls** go by the feed's own `head`. A commit that leaves it
+  alone never ends a held pull, changes an ETag, or shows in any response.
+- **On the phone,** a removal deletes the record's row in the transaction that
+  saves the page's cursor, and one for a record it doesn't hold does nothing.
+  Writes to the record that wait in the outbox still go. A record that comes
+  back arrives whole and merges as if new.
+- **Rejections** carry the server's copy only when the pusher's feed carries it,
+  and `null` otherwise.
+- **Rotating** gives every feed a new ID. Phones reconcile as Groceries' do.
+
+**Groceries** has one feed that both members read and that carries every record,
+the default when an app gives no rule. Its stored feed ID, `head`, and each
+record's `seq` are that feed's, so phones' cursors and ETags still hold. It
+never has a removal, so its responses never have `removed`.
+
+Changing a rule later needs a migration that applies the new one to every stored
+record and adds the entries that differ.
+
+### Photos
+
+**The app supplies** which fields of which record types hold a photo's address,
+and makes the JPEG itself, since Groceries crops and Honeydo doesn't.
+
+**The shared code guarantees:**
+
+- **Fetching:** with more than one feed, a `GET` answers only while the member's
+  feed carries a record that names the photo, and otherwise gives the same 404
+  as for a photo the server lacks.
+- **Uploading** answers the same whether or not the server already held the
+  photo.
+- **When a record stops being carried,** the phone deletes its photo after the
+  pull that brings the removal, unless another live record it holds names it,
+  and drops a download that finishes later.
+- **When it is carried again,** the phone fetches the photo as for a new record,
+  even if an earlier `GET` got 404.
+- **The sweep** keeps a photo that any record names, whichever feeds carry it.
+
+**Groceries** has one feed, so a `GET` answers any member for any photo the
+server holds, as now.
+
+### Records
+
+**The app supplies** its record types and, for each field, its kind, limits,
+value when absent, and whether it is immutable. It may add a check of a whole
+record against the server's copy. Honeydo needs text, booleans, member IDs,
+photo addresses or `null`, whole numbers or `null`, digits, and for `due` one
+field that is a date string, a whole number, or `null`.
+
+**The shared code guarantees** that both sides read, store, and check records
+from that one definition, and that a phone can write some fields of a record it
+doesn't hold, keep that partial record, and push it. The server takes a partial
+record too. It asks no one whether a member may make an edit.
+
+**Groceries** supplies what it has today. Only it needs immutable fields, IDs
+derived from fields, the zero and art guess clocks, writes that no person made,
+`event`, a type kept out of every feed that waits and travels apart, and
+`member`, a type that older builds still push and the server drops without
+rejecting it. The interface has to leave room for these, each off by default.
+
+### Members and installs
+
+**The app supplies** its fixed member IDs and the one a phone uses.
+
+**The shared code guarantees:**
+
+- Each install makes its own ID, and clocks carry that, never the member's. A
+  member header with any but the app's member IDs gets 403.
+- **Changing a phone's member,** when the two read different feeds, fails while
+  the outbox holds anything. Otherwise one transaction deletes every record,
+  photo, and cursor, sets the member, and keeps the install ID and latest clock.
+  Requests under way for the first member end first or have their answers thrown
+  away, and the next cycle pulls from the beginning.
+
+**Groceries'** members read one feed, so changing keeps everything the phone
+holds and its outbox. A phone set up before
+[jubishop/groceries#152](https://github.com/jubishop/groceries/issues/152) keeps
+its old member ID as its install ID.
+
+### The server
+
+**The app supplies:**
+
+- The prefix of its header and setting names.
+- Its own tables and migrations, in the same database.
+- **A merge hook,** called for each record a push changes, in the push's
+  transaction once the record and its feed entries are saved. It gets the record
+  before, if any, and after, the fields the phone pushed with their clocks, the
+  member, the client header, and the time of arrival. It can read records and use
+  the app's tables, but not change records. If it throws, the whole push rolls
+  back. Honeydo's updates its notifications there.
+- **A rotation hook,** in the transaction that rotates the feeds.
+- Its own routes, each saying whether it needs a member, and its own
+  long-running services.
+
+**The shared code guarantees** that those routes pass the same checks and use
+the same errors, request IDs, and failure reports. Those services can read and
+write in transactions, wait for the next commit, use the server's replaceable
+time source, and stop with the server.
+
+**Groceries'** merge hook keeps its `writes`, and its service is the daily sweep
+of its events and those writes. It has no rotation hook or routes of its own. Its
+database, whose `user_version` already counts its migrations, opens as it is.
+
+### The phone
+
+**The app supplies** the tables it keeps beside the shared ones, its transport
+and time source for tests, and what to do with sync's problems, as Groceries
+does now.
+
+**The shared code guarantees** that an edit made while the app isn't active,
+even one iOS launched it for, can run cycles until the outbox is sent or time
+runs out, and says whether anything still waits. Honeydo calls that from a
+notification's button and a background task, as Groceries does from Siri. An app
+sees what sync changed by observing the database, so it needs no hook there.
+
+### The harness
+
+**The app supplies** its server, its phones, and each phone's member. **The
+shared code guarantees** the offline, lost-response, and fake-time controls that
+Groceries' harness has, and a convergence check that compares each phone with
+what its own member's feed carries. For Groceries that is every record.

@@ -7,9 +7,10 @@ status: current
 Honeydo is a native iPhone app for the two people of one household. Each
 manages their own task list, sees the other's, and can assign the other tasks.
 Its users are the owner and the second household member, and it has no plan to
-go public. The [architecture](architecture.md) records how it is to be built,
-and [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1) tracks
-the first version, v1.
+go public. The [architecture](architecture.md) records how it is to be built, the
+[sync design](sync-design.md) how these decisions work across two phones and the
+server, and [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1)
+tracks the first version, v1.
 
 The owner made every decision below on 2026-12-25, except those marked as the
 agent's, which fill in what the owner's leave open.
@@ -32,7 +33,9 @@ out that they cover most of this; the owner wants an app of their own.
 
 **Decision:** The server knows exactly two people. At first launch, someone
 picks which of them they are, and after reinstalling the app they pick again and
-get their tasks back. There is no password or sign-in.
+get their tasks back. There is no password or sign-in. Settings can
+[change the pick](sync-design.md#people-and-phones--2026-12-25) later, to correct
+a wrong one (agent).
 
 **Why:** Tasks belong to a person, so a reinstall can't make a new one, as it
 does in Groceries. The accepted cost is that
@@ -52,9 +55,9 @@ someone a task puts it straight on their list, marked with who assigned it.
 | Their own | Edits, completes, deletes, or assigns it | Sees it, unless it is private |
 | One the other person assigned them | Edits, completes, deletes, or assigns it back | Edits or withdraws it, but can't complete it |
 
-A task assigned back moves to the other list, marked as from whoever sent it
-back. Deleting or assigning back a task doesn't by itself notify whoever
-assigned it (agent).
+Withdrawing a task deletes it (agent). A task assigned back moves to the other
+list, marked as from whoever sent it back. Deleting or assigning back a task
+doesn't by itself notify whoever assigned it (agent).
 
 **Why:** Each person manages what is on their list, and what someone assigned
 stays theirs to correct or withdraw. The owner calls Honeydo an app built on
@@ -91,7 +94,10 @@ one with no sorting.
 without a time, [notifications](#notifications-chosen-task-by-task--2026-12-25),
 and a photo. It shows who assigned it when the other person did.
 A task holds one photo, uncropped (agent). Completed tasks leave the list for a
-collapsed Completed group, where they can be put back (agent).
+collapsed Completed group, where they can be put back (agent). A due time is one
+moment for both people, and each phone goes by
+[its own time zone](sync-design.md#dates-and-times--2026-12-25) for what is due
+today (agent).
 
 **Why:** The owner chose photos and [private tasks](#private-tasks--2026-12-25)
 from the extras the agent offered, and left out repeating tasks, which the agent
@@ -100,11 +106,12 @@ had recommended, and groups or tags.
 ### Private tasks — 2026-12-25
 
 **Decision:** Someone can mark a task on their own list private, which hides it
-from the other person, such as a gift to buy. A task assigned to the other
-person can't be private, and a private task sends the other person's phone
-nothing, not even that it exists (agent).
+from the other person, such as a gift to buy. An assigned task can't be private,
+even for the person it is assigned to, and a private task sends the other
+person's phone nothing, not even that it exists (agent).
 
-**Why:** Everything else on a list is visible to both.
+**Why:** Everything else on a list is visible to both, and whoever assigned a
+task can still edit or withdraw it.
 
 ### Notifications chosen task by task — 2026-12-25
 

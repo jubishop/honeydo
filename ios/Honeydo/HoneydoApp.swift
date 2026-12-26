@@ -55,7 +55,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
           household: household,
           server: server,
           transport: test.transport,
-          reporter: reporter
+          reporter: reporter,
+          samplePicture: test.samplePicture
         )
       )
     } catch {

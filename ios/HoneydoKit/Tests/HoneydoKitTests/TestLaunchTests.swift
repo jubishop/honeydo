@@ -18,6 +18,7 @@ struct TestLaunchTests {
       let household = try launch.openHousehold(in: directory, device: UUID())
       #expect(household.now == noon)
       #expect(!(launch.transport is URLSessionTransport))
+      #expect(launch.samplePicture != nil)
     }
   }
 
@@ -32,6 +33,7 @@ struct TestLaunchTests {
       reporter: RecordingReporter()
     )
     let outcome = await engine.sync()
+    let photo = await engine.movePhoto(.download)
     let names: PersonNames?
     do throws(NamesRequest.Failure) {
       names = try await NamesRequest(server: testServer, transport: launch.transport).send()
@@ -51,6 +53,9 @@ struct TestLaunchTests {
     #expect(try household.open(.owner) == (holdsSamples ? ["Pick up the cake"] : []))
     #expect(try household.open(.second) == (holdsSamples ? ["Book the dentist"] : []))
     #expect(try household.completed(.second) == (holdsSamples ? ["Return the drill"] : []))
+    #expect((photo == .moved) == holdsSamples)
+    let photos = try (household.list(.owner).open + household.list(.second).open).map(\.photo)
+    #expect(photos.allSatisfy { $0 != nil } && photos.count == (holdsSamples ? 2 : 0))
   }
 
   @Test func freshDataEmptiesTheDatabase() throws {
@@ -99,5 +104,6 @@ struct TestLaunchTests {
     #expect(launch == TestLaunch(environment: [:], variant: .release))
     #expect(launch.animates)
     #expect(launch.transport is URLSessionTransport)
+    #expect(launch.samplePicture == nil)
   }
 }

@@ -21,8 +21,7 @@ it does there. So far three parts are built: the
 task's fields and limits, and which tasks each person receives; the
 [server](development-workflow.md#server), except for push tokens, notifications,
 the badge, and their part of a restore; and in the [app](ios-app.md), everything
-but snoozes, photos, and what a phone does about notifications, its push token
-included.
+but snoozes and what a phone does about notifications, its push token included.
 
 The agent made every decision here on 2026-12-25, for
 [jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2), and
@@ -405,7 +404,8 @@ empty.
 | Position | 1 to 100 digits, not ending in 0 |
 | Late notification | 24 hours |
 
-Photos keep Groceries' limits but aren't cropped.
+Photos keep Groceries' limits but aren't cropped: the phone shrinks the whole
+picture to [fit them](ios-app.md#photos).
 
 ## What the shared code must let an app define
 

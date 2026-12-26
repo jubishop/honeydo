@@ -8,8 +8,7 @@ The native iPhone app in `ios/`, in Swift and SwiftUI for iOS 27, follows
 [Groceries' iPhone app](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md)
 as the [architecture](architecture.md#groceries-stack--2026-12-25) decided.
 [`ios/AGENTS.md`](../ios/AGENTS.md) holds its coding rules. It keeps both lists on
-its own database and syncs them with the server. Photos and notifications come
-next.
+its own database and syncs them with the server. Notifications come next.
 
 Everything here runs from the repository root on the command line, without
 opening Xcode. It needs macOS 27 with Xcode 27 or later and an iOS 27
@@ -56,6 +55,11 @@ task. The agent chose how on 2026-12-26, for
 - **A due date** starts at today, and its time at the next hour, or at 9:00 AM on
   another day. Each picker opens beneath its row in the form rather than in a
   popover, which would bring the keyboard back as it closes.
+- **A photo** shows whole in the form or reading sheet, where a tap opens it full
+  screen to zoom, and as a small square, filled, beside the task's title. The
+  form's photo menu takes, picks, replaces, or removes it, for whoever may edit
+  the task (agent, 2026-12-26, for
+  [jubishop/honeydo#12](https://github.com/jubishop/honeydo/issues/12)).
 - **Notifications** have no switches yet, but each edit already
   [writes them](sync-design.md#what-each-action-writes) as the form will start
   them: a due time turns "When it's due" on, and the rest stay off.
@@ -172,6 +176,22 @@ or for a UI test the in-process `FakeServer`.
 Dev syncs with the [local server](development-workflow.md#server), which has to be
 running; without it the first launch stays at "Can't Reach the Server".
 
+## Photos
+
+A task's `photo` field names a JPEG that the bundle's `HeldPhotos` keeps in the
+phone's database, and sync
+[uploads, fetches, and deletes](sync-design.md#photos) it.
+
+- **Making one:** `PhotoPreparation` shrinks the whole picture, upright, to at
+  most 1,600 pixels on its long side and 1 MiB, and leaves out the original's
+  metadata, such as where it was taken. `TaskFormModel` holds it until the form
+  is saved, which waits for a picture still being read, as from iCloud.
+- **Showing one:** `TaskPhotos` decodes photos at the size they show. A task shows
+  none until its photo has reached the phone, and an open form follows the
+  task's photo until the person changes it.
+- **The camera:** the Simulator has none, so no test or manual run there covers
+  taking a photo. The form offers it only where the phone has a camera.
+
 ## Sentry
 
 HoneydoKit's `SentryReporter` starts Sentry through
@@ -240,12 +260,13 @@ UI tests launch Honeydo Dev with environment settings that only Dev reads:
 `HONEYDO_FRESH_DATA=1` empties its database first, as at first launch,
 `HONEYDO_NOW` fixes its time, in milliseconds since the Unix epoch, and
 `HONEYDO_FAKE_SERVER` replaces the network with an in-process server, so no UI
-test needs a real one. It names the two people Alex and Sam, and is one of:
+test needs a real one. The photo library then gives a made-up picture. The server
+names the two people Alex and Sam, and is one of:
 
 | Value | The server |
 | --- | --- |
 | `accepting` | Accepts every edit and holds no other phone's tasks. |
-| `sample-tasks` | Does the same, and holds made-up tasks as if Sam's phone had sent them. |
+| `sample-tasks` | Does the same, and holds made-up tasks and a photo as if Sam's phone had sent them. |
 | `offline` | Can't be reached, since the phone has no connection. |
 | `update-required` | No longer serves this build. |
 

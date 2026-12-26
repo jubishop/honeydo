@@ -100,9 +100,13 @@ icons.
 
 HoneydoKit's `AppDatabase` opens a GRDB `DatabasePool` at
 `Application Support/Database/Honeydo.sqlite` and runs its migrations at launch.
-It registers none yet: the record tables, the outbox, and the sync state arrive
-with the app's lists and sync. When the database can't open, the app shows why
-instead of its lists. Tests open their own database in a temporary directory.
+It registers none yet, and they are to cover only the app's own tables. The
+outbox, the sync state, and whatever else the
+[shared sync bundle](architecture.md#shared-sync-code--2026-12-25) stores are
+the bundle's, as is the sync engine; the sync design says
+[what the app supplies](sync-design.md#the-phone). When the database can't open,
+the app shows why instead of its lists. Tests open their own database in a
+temporary directory.
 
 ## Sentry
 

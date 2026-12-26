@@ -2,8 +2,8 @@ import Foundation
 import GRDB
 
 // The phone's local database, which keeps the household's tasks so the app works offline. The
-// schema changes only through migrations that `migrator` registers in order: once a build that
-// ran a migration ships, that migration never changes.
+// app's own tables change only through migrations that `migrator` registers in order: once a
+// build that ran a migration ships, that migration never changes.
 public struct AppDatabase: Sendable {
   let writer: any DatabaseWriter
 
@@ -17,7 +17,8 @@ public struct AppDatabase: Sendable {
     writer = pool
   }
 
-  // The record tables, the outbox, and the sync state arrive with the app's lists and sync.
+  // Covers only the app's own tables: the outbox, the sync state, and whatever else the shared
+  // sync code stores belong to that code.
   private static var migrator: DatabaseMigrator {
     DatabaseMigrator()
   }

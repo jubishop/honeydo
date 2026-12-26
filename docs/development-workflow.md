@@ -66,10 +66,10 @@ names a second Mac to run them on; set it once in a clone, with
 
 ## Shared package
 
-`shared/` is the HoneydoSync library, which the server uses and the app is to
-use. It defines the [sync design](sync-design.md)'s two people, task fields and
-limits, which tasks each person receives, and the answer to `GET /v1/people`, on
-the [`app-sync` bundle](app-sync/README.md)'s clocks, merge, and requests. The
+`shared/` is the HoneydoSync library, which the server and the app use. It
+defines the [sync design](sync-design.md)'s two people, task fields and limits,
+which tasks each person receives, and the answer to `GET /v1/people`, on the
+[`app-sync` bundle](app-sync/README.md)'s clocks, merge, and requests. The
 bundle's own code is tested in Project Starter, where changes to it go. Run the
 library's tests, or one suite with `--filter`, from the repository root:
 

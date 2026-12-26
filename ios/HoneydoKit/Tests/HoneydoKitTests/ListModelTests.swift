@@ -1,0 +1,288 @@
+import AppSync
+import AppSyncPhone
+import Foundation
+import HoneydoSync
+import Testing
+
+@testable import HoneydoKit
+
+@MainActor
+struct ListModelTests {
+  @Test func firstLaunchAsksWhoUsesThePhoneOnce() throws {
+    try withHousehold(nil) { household, _ in
+      let app = AppModel(household: household)
+      #expect(app.phase == .choosing)
+      #expect(app.choices.map(\.label) == ["Alex", "Sam"])
+      app.choose(app.choices[1])
+      let person = try household.store.read(Household.person)
+      #expect(person == .second)
+      #expect(AppModel(household: household).phase == .chosen(.second))
+    }
+  }
+
+  @Test func opensToOnesOwnListAndSwitchesToTheOther() throws {
+    try withHousehold(.second) { household, _ in
+      try household.receiveSams("Dentist")
+      try household.receiveAssigned("Cake")
+      let model = opened(household, by: .second)
+      #expect(model.choices.map(\.label) == ["Mine", "Alex's"])
+      #expect(model.showsOwnList)
+      #expect(model.list?.open.map(\.title) == ["Dentist"])
+      model.person = .owner
+      #expect(!model.showsOwnList)
+      #expect(model.list?.open.map(\.title) == ["Cake"])
+      #expect(try model.assigner(of: household.task("Cake")) == "you")
+      #expect(try model.assigner(of: household.task("Dentist")) == nil)
+    }
+  }
+
+  // Tasks of the other person's own open to read, and close once they are gone, as when made private.
+  @Test func opensATaskAsThePersonMayChangeIt() throws {
+    try withHousehold { household, _ in
+      try household.add("Dishes")
+      try household.add("Trash", to: .second)
+      try household.receiveAssigned("Cake")
+      try household.receiveSams("Dentist")
+      let model = opened(household)
+      for (title, canChooseList, canBePrivate, isWithdrawable) in [
+        ("Dishes", true, true, false), ("Trash", false, false, true), ("Cake", true, false, false),
+      ] {
+        try model.open(household.task(title))
+        let form = try #require(model.form)
+        #expect(!form.isNew && !form.assigns)
+        #expect(form.draft.title == title)
+        #expect(form.canChooseList == canChooseList, "\(title)")
+        #expect(form.canBePrivate == canBePrivate, "\(title)")
+        #expect(form.isWithdrawable == isWithdrawable, "\(title)")
+        #expect(form.assigner == (title == "Cake" ? "Sam" : nil))
+        model.form = nil
+      }
+
+      try model.open(household.task("Dentist"))
+      #expect(model.form == nil)
+      #expect(model.readTask?.title == "Dentist")
+      #expect(try model.assigner(of: household.task("Cake")) == "Sam")
+      let id = try #require(model.reading)
+      let deleted = SyncClock(time: milliseconds(noon), counter: 0, phone: UUID())
+      try household.store.receive([
+        SyncRecord(type: .task, id: id, fields: [.deleted: SyncField(.bool(true), clock: deleted)])
+      ])
+      try model.setCompleted(household.task("Dishes"), true)
+      #expect(model.reading == nil)
+    }
+  }
+
+  @Test func aNewTaskStartsOnTheListThatShows() throws {
+    try withHousehold { household, _ in
+      let model = opened(household)
+      model.add()
+      let own = try #require(model.form)
+      #expect(own.isNew && !own.assigns && own.canBePrivate)
+      #expect(!own.canSave && !own.hasChanges)
+      own.draft.title = "Dishes"
+      #expect(own.canSave && own.hasChanges)
+      own.save()
+      #expect(model.form == nil)
+      #expect(try household.open(.owner) == ["Dishes"])
+
+      model.person = .second
+      model.add()
+      let other = try #require(model.form)
+      #expect(other.assigns && !other.canBePrivate)
+      #expect(other.listLabel == "Sam's")
+      other.draft.title = "Trash"
+      other.save()
+      #expect(try household.open(.second) == ["Trash"])
+    }
+  }
+
+  // A second tap can come before the form opens or closes on screen.
+  @Test func aDoubleTapActsOnce() throws {
+    try withHousehold { household, _ in
+      let model = opened(household)
+      model.add()
+      let new = try #require(model.form)
+      model.add()
+      #expect(model.form === new)
+      new.draft.title = "Dishes"
+      new.save()
+      new.save()
+      #expect(try household.open(.owner) == ["Dishes"])
+
+      let task = try household.task("Dishes")
+      model.open(task)
+      let edited = try #require(model.form)
+      model.open(task)
+      #expect(model.form === edited)
+      edited.draft.list = .second
+      edited.save()
+      edited.save()
+      #expect(edited.failure == nil)
+
+      try model.open(household.task("Dishes"))
+      let withdrawn = try #require(model.form)
+      withdrawn.delete()
+      withdrawn.delete()
+      #expect(withdrawn.failure == nil)
+      #expect(try household.open(.second).isEmpty)
+    }
+  }
+
+  // The form stays open, with what the person typed.
+  @Test func aFormForATaskThatIsGoneSaysSo() throws {
+    try withHousehold { household, _ in
+      try household.add("Dishes")
+      let model = opened(household)
+      let task = try household.task("Dishes")
+      model.open(task)
+      let form = try #require(model.form)
+      form.draft.title = "All dishes"
+      try household.delete(task.id)
+      form.save()
+      #expect(form.failure == "That task is no longer there.")
+      #expect(model.form != nil)
+    }
+  }
+
+  @Test func theFormDeletesATask() throws {
+    try withHousehold { household, _ in
+      try household.add("Dishes")
+      let model = opened(household)
+      try model.open(household.task("Dishes"))
+      model.form?.delete()
+      #expect(model.form == nil)
+      #expect(try household.open(.owner).isEmpty)
+    }
+  }
+
+  // A task that is done can't be assigned until it is put back.
+  @Test func aCompletedTaskStaysOnItsList() throws {
+    try withHousehold { household, _ in
+      try household.add("Dishes")
+      let model = opened(household)
+      try model.setCompleted(household.task("Dishes"), true)
+      try model.open(household.task("Dishes"))
+      #expect(model.form?.canChooseList == false)
+      #expect(model.form?.canBePrivate == true)
+    }
+  }
+
+  @Test func voiceOverMovesATaskWhereItCanGo() throws {
+    try withHousehold { household, _ in
+      for title in ["Three", "Two", "One"] { try household.add(title) }
+      let model = opened(household)
+      #expect(try model.moves(of: household.task("One")) == [.down, .toBottom])
+      #expect(try model.moves(of: household.task("Two")) == [.up, .down, .toTop, .toBottom])
+      #expect(try model.moves(of: household.task("Three")) == [.up, .toTop])
+      for (move, order) in [
+        (ListModel.Move.down, ["Two", "One", "Three"]), (.toBottom, ["Two", "Three", "One"]),
+        (.up, ["Two", "One", "Three"]), (.toTop, ["One", "Two", "Three"]),
+      ] {
+        try model.move(household.task("One"), move)
+        #expect(try household.open(.owner) == order, "\(move)")
+      }
+      model.person = .second
+      #expect(try model.moves(of: household.task("One")).isEmpty)
+    }
+  }
+
+  // What arrives during a drag shows once the person lets go, so nothing moves under their finger.
+  @Test(.timeLimit(.minutes(1))) func aDragHoldsBackWhatArrives() async throws {
+    try await withAsyncHousehold { household in
+      for title in ["Two", "One"] { try household.add(title) }
+      let model = opened(household)
+      // Another model shows when a change has arrived.
+      let other = opened(household)
+      model.setDragging(true)
+      try household.receiveAssigned("Cake")
+      await until { other.list?.open.count == 3 }
+      #expect(model.list?.open.map(\.title) == ["One", "Two"])
+      model.setDragging(false)
+      await until { model.list?.open.count == 3 }
+      #expect(model.list?.open.map(\.title) == ["One", "Two", "Cake"])
+    }
+  }
+
+  @Test func onlyOnesOwnListWithADueDateSorts() throws {
+    try withHousehold { household, _ in
+      try household.receiveSams("Dentist", [.due: .string("2026-12-26")])
+      try household.add("Dishes")
+      #expect(!opened(household).canSort)
+      try household.add("Taxes", due: try day("2026-12-31"))
+      let model = opened(household)
+      #expect(model.canSort)
+      model.person = .second
+      #expect(!model.canSort)
+    }
+  }
+
+  @Test func marksOpenTasksOverdue() throws {
+    try withHousehold { household, _ in
+      try household.add("Dishes", due: try day("2026-12-24"))
+      try household.add("Taxes", due: try day("2026-12-25"))
+      let model = opened(household)
+      #expect(try model.isOverdue(household.task("Dishes")))
+      #expect(try model.due(household.task("Dishes")) == "Yesterday")
+      #expect(try !model.isOverdue(household.task("Taxes")))
+      try household.setCompleted(household.task("Dishes").id, true)
+      #expect(try !model.isOverdue(household.task("Dishes")))
+    }
+  }
+
+  // Shows the lists as the app does.
+  private func opened(_ household: Household, by viewer: Person = .owner) -> ListModel {
+    let model = ListModel(household: household, viewer: viewer)
+    model.start()
+    return model
+  }
+}
+
+// The due date and time in the form.
+@MainActor
+struct DueFormTests {
+  @Test func aDueDateStartsTodayAndATimeAtTheNextHour() throws {
+    try withHousehold { household, time in
+      time.advance(by: 25 * 60)
+      let form = form(household)
+      let today = try day("2026-12-25")
+      #expect(!form.hasDueDate && !form.hasDueTime)
+      form.hasDueDate = true
+      #expect(form.draft.due == today)
+      form.hasDueTime = true
+      #expect(form.draft.due == Due(at: noon + hour))
+      form.hasDueTime = false
+      #expect(form.draft.due == today)
+      form.hasDueDate = false
+      #expect(form.draft.due == nil)
+    }
+  }
+
+  @Test func aLaterDayStartsAtNine() throws {
+    try withHousehold { household, _ in
+      let form = form(household)
+      form.hasDueDate = true
+      form.dueDate = noon + 48 * hour
+      let sunday = try day("2026-12-27")
+      #expect(form.draft.due == sunday)
+      form.hasDueTime = true
+      #expect(form.draft.due == Due(at: noon + 45 * hour))
+      // Another day keeps the time.
+      form.dueDate += 24 * hour
+      #expect(form.draft.due == Due(at: noon + 69 * hour))
+    }
+  }
+
+  @Test func theLastHourOfTheDayStartsBeforeMidnight() throws {
+    try withHousehold { household, time in
+      time.advance(by: 11.5 * hour)
+      let form = form(household)
+      form.hasDueDate = true
+      form.hasDueTime = true
+      #expect(form.draft.due == Due(at: noon + 12 * hour - 60))
+    }
+  }
+
+  private func form(_ household: Household) -> TaskFormModel {
+    TaskFormModel(household: household, viewer: .owner, task: nil, list: .owner) {}
+  }
+}

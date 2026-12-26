@@ -1,0 +1,234 @@
+import HoneydoKit
+import SwiftUI
+
+// One person's list, which a control at the top switches between the two people's: its open tasks,
+// which a long press picks up to drag on one's own list, and a collapsed Completed group.
+struct ListView: View {
+  @State private var model: ListModel
+  @State private var completedExpanded = false
+
+  init(model: @autoclosure @escaping () -> ListModel) {
+    _model = State(initialValue: model())
+  }
+
+  var body: some View {
+    NavigationStack {
+      content
+        .navigationTitle("Honeydo")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          if model.showsOwnList {
+            ToolbarItem(placement: .topBarLeading) {
+              Button("Sort by Due Date", systemImage: "arrow.up.arrow.down") { model.sortByDue() }
+                .disabled(!model.canSort)
+            }
+          }
+          ToolbarItem(placement: .principal) {
+            Picker("List", selection: $model.person) {
+              ForEach(model.choices) { choice in
+                Text(choice.label).tag(choice.person)
+              }
+            }
+            .pickerStyle(.segmented)
+          }
+          ToolbarItem(placement: .topBarTrailing) {
+            Button("New Task", systemImage: "plus") { model.add() }
+          }
+        }
+    }
+    .keyboardSafeSheet(item: $model.form) { TaskFormView(model: $0) }
+    .keyboardSafeSheet(item: readTask) { TaskReadingView(opened: $0, model: model) }
+    .failureAlert($model.failure)
+    .onAppear { model.start() }
+    .onChange(of: model.person) { completedExpanded = false }
+  }
+
+  // The task of the other person's own that is open to read, which closing its sheet clears.
+  private var readTask: Binding<TaskItem?> {
+    Binding(get: { model.readTask }, set: { if $0 == nil { model.reading = nil } })
+  }
+
+  @ViewBuilder private var content: some View {
+    if let list = model.list {
+      List {
+        Section {
+          if model.showsOwnList {
+            ForEach(list.open) { TaskRow(task: $0, model: model) }
+              .reorderable()
+          } else {
+            ForEach(list.open) { TaskRow(task: $0, model: model) }
+          }
+        }
+        if !list.completed.isEmpty {
+          Section {
+            DisclosureGroup("Completed (\(list.completed.count))", isExpanded: $completedExpanded) {
+              ForEach(list.completed) { TaskRow(task: $0, model: model) }
+            }
+          }
+        }
+      }
+      .reorderContainer(for: TaskItem.self) { difference in
+        guard let task = difference.sources.first else { return }
+        switch difference.destination.position {
+        case .before(let next): model.move(task, before: next)
+        case .end: model.move(task, before: nil)
+        }
+      }
+      .onDragSessionUpdated { session in
+        switch session.phase {
+        case .initial, .active, .ending: model.setDragging(true)
+        case .ended, .dataTransferCompleted: model.setDragging(false)
+        @unknown default: break
+        }
+      }
+      .overlay {
+        if list.open.isEmpty, list.completed.isEmpty {
+          ContentUnavailableView("No Tasks", systemImage: "checklist")
+        }
+      }
+    }
+  }
+}
+
+// A task: on one's own list, a circle that completes it or puts it back, then its title, when it is
+// due, who assigned it, and whether it is private, which opens it.
+private struct TaskRow: View {
+  let task: TaskItem
+  let model: ListModel
+
+  var body: some View {
+    // An unchanged list doesn't render again, so the row reads the time each minute, for a task that
+    // becomes overdue and a day that ends.
+    TimelineView(.everyMinute) { _ in
+      HStack(spacing: 4) {
+        if access == .manage { circle }
+        Button {
+          model.open(task)
+        } label: {
+          VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+              Text(task.title)
+                .foregroundStyle(task.isCompleted ? .muted : .primary)
+              if task.isPrivate {
+                Image(systemName: "lock.fill")
+                  .font(.footnote)
+                  .foregroundStyle(.muted)
+              }
+            }
+            if let summary {
+              summary
+                .font(.footnote)
+                .foregroundStyle(.muted)
+            }
+          }
+          .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("task")
+        .accessibilityLabel(task.title)
+        .accessibilityValue(spokenSummary)
+        .accessibilityHint(access == .read ? "Shows its details." : "Opens it to edit.")
+        .accessibilityActions {
+          ForEach(model.moves(of: task), id: \.self) { move in
+            Button(title(move)) { model.move(task, move) }
+          }
+        }
+      }
+    }
+    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+      switch access {
+      case .manage: Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+      case .correct:
+        Button("Withdraw", systemImage: "arrow.uturn.backward", role: .destructive, action: delete)
+      case .read: EmptyView()
+      }
+    }
+  }
+
+  private var access: TaskItem.Access { model.access(to: task) }
+
+  private var circle: some View {
+    Button {
+      model.setCompleted(task, !task.isCompleted)
+    } label: {
+      Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+        .foregroundStyle(task.isCompleted ? Color.accentColor : .muted)
+        .imageScale(.large)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(.rect)
+    }
+    .buttonStyle(.borderless)
+    .accessibilityLabel(task.isCompleted ? "Put Back \(task.title)" : "Complete \(task.title)")
+  }
+
+  private var isOverdue: Bool { model.isOverdue(task) }
+
+  // When it is due and who assigned it, or nil for neither.
+  private var summary: Text? {
+    let due = model.due(task).map { isOverdue ? overdue($0) : Text($0) }
+    let assigner = model.assigner(of: task).map { Text("From \($0)") }
+    guard let due, let assigner else { return due ?? assigner }
+    return Text("\(due) \u{00B7} \(assigner)")
+  }
+
+  private func overdue(_ due: String) -> Text {
+    Text("Overdue: \(due)").foregroundStyle(.danger)
+  }
+
+  // The same as VoiceOver reads it, with whether it is private.
+  private var spokenSummary: String {
+    [
+      model.due(task).map { "\(isOverdue ? "Overdue:" : "Due") \($0)" },
+      model.assigner(of: task).map { "From \($0)" },
+      task.isPrivate ? "Private" : nil,
+    ]
+    .compactMap(\.self)
+    .joined(separator: ", ")
+  }
+
+  private func title(_ move: ListModel.Move) -> String {
+    switch move {
+    case .up: "Move Up"
+    case .down: "Move Down"
+    case .toTop: "Move to Top"
+    case .toBottom: "Move to Bottom"
+    }
+  }
+
+  private func delete() { model.delete(task) }
+}
+
+// A task of the other person's own, which only they can change.
+private struct TaskReadingView: View {
+  // The task as it opened, which still shows while the sheet closes and the model has none.
+  let opened: TaskItem
+  let model: ListModel
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    let task = model.readTask ?? opened
+    NavigationStack {
+      Form {
+        Section {
+          Text(task.title)
+          if !task.note.isEmpty { Text(task.note) }
+        }
+        if let due = model.due(task) {
+          Section {
+            LabeledContent(model.isOverdue(task) ? "Overdue" : "Due") {
+              Text(due).foregroundStyle(model.isOverdue(task) ? .danger : .muted)
+            }
+          }
+        }
+      }
+      .navigationTitle("\(model.otherLabel) Task")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Close", systemImage: "xmark", role: .close) { dismiss() }
+        }
+      }
+    }
+  }
+}

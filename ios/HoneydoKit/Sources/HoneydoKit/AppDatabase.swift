@@ -1,3 +1,4 @@
+import AppSyncPhone
 import Foundation
 import GRDB
 
@@ -20,6 +21,20 @@ public struct AppDatabase: Sendable {
   // Makes and changes every table. The shared sync code never migrates the database, but gives
   // helpers for the tables of the tasks and its own.
   private static var migrator: DatabaseMigrator {
-    DatabaseMigrator()
+    var migrator = DatabaseMigrator()
+    migrator.registerMigration("tasks") { db in
+      try SyncTables.create(in: db)
+      try SyncTables.createRecords(
+        of: "task",
+        [
+          "title": .text, "note": .text, "list": .text, "assignedBy": .text, "private": .integer,
+          "position": .text, "due": .dateOrTime, "photo": .text, "completedAt": .integer,
+          "notifyWhenDue": .integer, "notifyAt": .integer, "notifyNow": .integer,
+          "notifyWhenDone": .integer, "snoozedUntil": .integer, "deleted": .integer,
+        ],
+        in: db
+      )
+    }
+    return migrator
   }
 }

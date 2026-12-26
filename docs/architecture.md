@@ -6,7 +6,7 @@ status: current
 
 Honeydo is to be a Swift iPhone app and a Swift sync server on the VPS `knight`,
 modeled on [Groceries](https://github.com/jubishop/groceries) and sharing its
-sync code. So far the [app](ios-app.md)'s project, the
+sync code. So far the [app](ios-app.md), without sync, the
 [shared package](development-workflow.md#shared-package), and the
 [server](development-workflow.md#server) exist, but nothing is deployed. The
 [product brief](product-brief.md) defines what it does, and the

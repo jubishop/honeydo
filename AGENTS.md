@@ -34,8 +34,8 @@ take precedence over this block and the foundation pages wherever they differ.
 Honeydo is a native iPhone app where the two people of one household keep task
 lists and assign each other tasks, offline-first, with a sync server on the VPS
 `knight`. The app in `ios/`, with its own [rules](ios/AGENTS.md) and
-[guide](docs/ios-app.md), only opens to an empty list so far, and the server
-isn't deployed yet. `shared/`, which like `server/` follows the app's
+[guide](docs/ios-app.md), doesn't sync its lists yet, and the server isn't
+deployed yet. `shared/`, which like `server/` follows the app's
 [Swift](ios/AGENTS.md#swift) and [test](ios/AGENTS.md#tests) rules, defines the
 tasks both are to sync. Read
 the [product brief](docs/product-brief.md) before product work and the

@@ -80,8 +80,10 @@ for the layout, variants, and commands. They adapt
   `role: .confirm` for a confirmation.
 - **Views:** keep views declarative. Put behavior in HoneydoKit view models.
 - **Keyboards:** never bring a keyboard back during a transition: end
-  editing before a sheet opens or a screen is pushed, and give a text field
-  focus as it opens, never each time its screen appears. See the
+  editing before a sheet opens or a screen is pushed, as `keyboardSafeSheet`
+  and `failureAlert` do, use no compact date picker, whose popover brings one
+  back, and give a text field focus as it opens, never each time its screen
+  appears. See the
   [keyboard deadlock](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md#toolchain-notes).
 
 ## Tests

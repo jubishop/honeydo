@@ -23,18 +23,4 @@ struct AppDatabaseTests {
       #expect(value == "saved")
     }
   }
-
-  private func withTemporaryDirectory(_ body: (URL) throws -> Void) throws {
-    let directory = URL.temporaryDirectory.appending(path: "HoneydoKitTests-\(UUID().uuidString)")
-    defer {
-      if FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) {
-        do {
-          try FileManager.default.removeItem(at: directory)
-        } catch {
-          Issue.record(error, "Could not remove \(directory)")
-        }
-      }
-    }
-    try body(directory)
-  }
 }

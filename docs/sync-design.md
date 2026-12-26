@@ -26,8 +26,9 @@ action but a snooze writes and the order of a list.
 The agent made every decision here on 2026-12-25, for
 [jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2), and
 corrected some on 2026-12-26, for
-[jubishop/honeydo#19](https://github.com/jubishop/honeydo/issues/19) and
-[jubishop/honeydo#7](https://github.com/jubishop/honeydo/issues/7). They rest
+[jubishop/honeydo#19](https://github.com/jubishop/honeydo/issues/19),
+[jubishop/honeydo#7](https://github.com/jubishop/honeydo/issues/7), and
+[jubishop/honeydo#26](https://github.com/jubishop/honeydo/issues/26). They rest
 on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -42,8 +43,11 @@ Groceries, which have the same split, call that the phone ID.
   `HONEYDO_SECOND_PERSON_NAME`, and it won't start without both. The app asks
   for them at each launch and keeps the last answer, so only the first launch
   needs a connection.
-- **After a reinstall,** or on another phone, the same person has a new install
-  ID and pulls everything they may see from the beginning.
+- **After a reinstall,** or a first install on another phone, the same person
+  has a new install ID and pulls everything they may see from the beginning.
+- **A phone set up from another's backup** starts with a copy of its database,
+  so the app makes a new install ID there and
+  [keeps everything else](app-sync/README.md#a-phone-set-up-from-anothers-backup).
 - **Changing who uses a phone,** in Settings, corrects a wrong pick. It needs a
   connection. The phone syncs first, and refuses the change unless that succeeds
   and leaves nothing to send: no edit, no photo, and none of the
@@ -509,12 +513,16 @@ rejecting it. The interface has to leave room for these, each off by default.
 
 ### Members and installs
 
-**The app supplies** its fixed member IDs and the one a phone uses.
+**The app supplies** its fixed member IDs, the one a phone uses, and iOS's
+identifier for the device.
 
 **The shared code guarantees:**
 
 - Each install makes its own ID, and clocks carry that, never the member's. A
   member header with any but the app's member IDs gets 403.
+- **A database that opens on another device,** or that has no device recorded,
+  gets a new install ID and
+  [keeps everything else](app-sync/README.md#a-phone-set-up-from-anothers-backup).
 - **Changing a phone's member,** when the two read different feeds, fails unless
   a sync made for it has succeeded and nothing waits to be sent, the full push
   that follows a restore included. Otherwise one transaction deletes every
@@ -525,7 +533,9 @@ rejecting it. The interface has to leave room for these, each off by default.
 **Groceries'** members read one feed, so changing keeps everything the phone
 holds and its outbox. A phone set up before
 [jubishop/groceries#152](https://github.com/jubishop/groceries/issues/152) keeps
-its old member ID as its install ID.
+its old member ID as its install ID until the update in
+[jubishop/groceries#156](https://github.com/jubishop/groceries/issues/156) gives
+it a new one.
 
 ### The server
 

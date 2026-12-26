@@ -1,7 +1,9 @@
 #!/bin/sh
-# Run the application checks, which bin/check --full calls after the foundation checks. A host without Xcode, such as
-# Linux in GitHub Actions, can't check the iPhone app, and skips it.
+# Run the application checks, which bin/check --full calls after the foundation checks. On a Mac, bin/check-ios checks
+# every Swift part. A host without Xcode, such as Linux in GitHub Actions, can't check the formatting or the iPhone app,
+# so it runs only the shared package's tests.
 if command -v xcodebuild >/dev/null; then
   exec bin/check-ios --reuse
 fi
 echo "Skipped bin/check-ios, which runs only on a Mac with Xcode."
+exec swift test --package-path shared

@@ -46,6 +46,9 @@ public final class ListModel {
   @ObservationIgnored private var isDragging = false
   // What changed while the person was dragging a task, which waits until they let go.
   @ObservationIgnored private var waiting: Lists?
+  // The task whose notification the person tapped, which opens once the phone has it, unless they
+  // open something else first.
+  @ObservationIgnored private var tapped: UUID?
 
   public init(household: Household, viewer: Viewer) {
     self.household = household
@@ -76,6 +79,7 @@ public final class ListModel {
   private func show(_ lists: Lists) {
     state = .shown(lists)
     if readTask == nil { reading = nil }
+    openTapped()
   }
 
   // Whose lists the control at the top offers, the person's own first.
@@ -100,11 +104,33 @@ public final class ListModel {
 
   public func access(to task: TaskItem) -> TaskItem.Access { task.access(for: viewer.person) }
 
+  // Opens the task of a notification that the person tapped, on its list. A form with changes stays
+  // open instead.
+  public func open(_ id: UUID) {
+    guard form?.hasChanges != true else { return }
+    tapped = id
+    openTapped()
+  }
+
+  private func openTapped() {
+    guard let id = tapped, case .shown(let lists) = state,
+      let task = lists.own.task(id) ?? lists.other.task(id)
+    else { return }
+    form = nil
+    reading = nil
+    person = task.list
+    open(task)
+  }
+
   // Opens the form for a new task, which starts on the list that shows.
-  public func add() { openForm(for: nil, on: person) }
+  public func add() {
+    tapped = nil
+    openForm(for: nil, on: person)
+  }
 
   // Opens a task to edit, or to read when that is all the person may do.
   public func open(_ task: TaskItem) {
+    tapped = nil
     guard access(to: task) != .read else {
       reading = task.id
       return

@@ -1,5 +1,6 @@
 import Foundation
 import HoneydoKit
+import HoneydoSync
 import Testing
 
 struct AppConfigurationTests {
@@ -9,6 +10,7 @@ struct AppConfigurationTests {
       "CFBundleIdentifier": "com.artisanalsoftware.Honeydo.dev",
       "HoneydoServerURL": "http://localhost:3100",
       "HoneydoAppKey": "honeydo-local-development-key",
+      "HoneydoAPSEnvironment": "development",
       "CFBundleShortVersionString": "1.0",
       "CFBundleVersion": "1",
       "GitCommit": "1d852446366909f8bd7bcbfa219127ff7a27a9d4",
@@ -21,6 +23,7 @@ struct AppConfigurationTests {
       "CFBundleIdentifier": "com.artisanalsoftware.Honeydo",
       "HoneydoServerURL": "https://honeydo.jubishop.com",
       "HoneydoAppKey": "Zm9vYmFy-_.~",
+      "HoneydoAPSEnvironment": "production",
       "CFBundleShortVersionString": "1.0.1",
       "CFBundleVersion": "42",
       "GitCommit": "1d852446366909f8bd7bcbfa219127ff7a27a9d4",
@@ -34,6 +37,7 @@ struct AppConfigurationTests {
     #expect(configuration.bundleID == "com.artisanalsoftware.Honeydo.dev")
     #expect(configuration.serverURL == URL(string: "http://localhost:3100"))
     #expect(configuration.appKey == "honeydo-local-development-key")
+    #expect(configuration.pushEnvironment == .sandbox)
     #expect(configuration.version == "1.0")
     #expect(configuration.build == 1)
   }
@@ -44,6 +48,7 @@ struct AppConfigurationTests {
     #expect(configuration.bundleID == "com.artisanalsoftware.Honeydo")
     #expect(configuration.serverURL == URL(string: "https://honeydo.jubishop.com"))
     #expect(configuration.appKey == "Zm9vYmFy-_.~")
+    #expect(configuration.pushEnvironment == .production)
     #expect(configuration.version == "1.0.1")
     #expect(configuration.build == 42)
     #expect(configuration.gitCommit == "1d852446366909f8bd7bcbfa219127ff7a27a9d4")
@@ -69,7 +74,7 @@ struct AppConfigurationTests {
   @Test(
     arguments: [
       "HoneydoVariant", "CFBundleIdentifier", "HoneydoServerURL", "HoneydoAppKey",
-      "CFBundleShortVersionString", "CFBundleVersion", "GitCommit",
+      "HoneydoAPSEnvironment", "CFBundleShortVersionString", "CFBundleVersion", "GitCommit",
     ]
   )
   func needsEachSetting(_ key: String) {

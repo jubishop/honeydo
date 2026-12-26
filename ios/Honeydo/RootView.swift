@@ -37,6 +37,13 @@ private struct PhaseView: View {
       default: app.setActive(false)
       }
     }
+    // At midnight, among others.
+    .onReceive(
+      NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+    ) { _ in app.notifications.timeChanged() }
+    .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+      app.notifications.timeChanged()
+    }
   }
 }
 
@@ -47,7 +54,10 @@ private struct HomeView: View {
   let viewer: Viewer
 
   var body: some View {
-    ListView(model: ListModel(household: app.household, viewer: viewer)) {
+    ListView(
+      model: ListModel(household: app.household, viewer: viewer),
+      tapped: $app.tapped
+    ) {
       app.openSettings(for: viewer)
     }
     .id(viewer)

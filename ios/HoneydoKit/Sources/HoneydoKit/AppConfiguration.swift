@@ -1,4 +1,5 @@
 import Foundation
+import HoneydoSync
 
 // The variant's build settings, which the app's Info.plist carries from its .xcconfig files.
 public struct AppConfiguration: Equatable, Sendable {
@@ -18,6 +19,8 @@ public struct AppConfiguration: Equatable, Sendable {
   // The key every request to the server carries. Dev's is the local server's development key; a
   // Release build's comes from a build setting that Git ignores.
   public let appKey: String
+  // Which of Apple's push services reaches the build, as its entitlement of the same setting says.
+  public let pushEnvironment: PushEnvironment
   // The marketing version, such as `1.0`, and the build number.
   public let version: String
   public let build: Int
@@ -43,6 +46,13 @@ public struct AppConfiguration: Equatable, Sendable {
     // slashes. The archive's Check App Key build phase allows the same ones.
     appKey = try Self.value(for: "HoneydoAppKey", in: infoDictionary) { text in
       Self.matches(text, allowed: Self.digits + Self.letters + "-._~") ? text : nil
+    }
+    pushEnvironment = try Self.value(for: "HoneydoAPSEnvironment", in: infoDictionary) { text in
+      switch text {
+      case "development": .sandbox
+      case "production": .production
+      default: nil
+      }
     }
     version = try Self.value(for: "CFBundleShortVersionString", in: infoDictionary) { text in
       Self.matches(text, allowed: Self.digits + ".") ? text : nil

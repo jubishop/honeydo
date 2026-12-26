@@ -33,6 +33,7 @@ let package = Package(
       dependencies: [
         .product(name: "HoneydoSync", package: "shared"),
         .product(name: "HoneydoServer", package: "server"),
+        .product(name: "FakeAPNs", package: "server"),
         .product(name: "HoneydoKit", package: "HoneydoKit"),
         .product(name: "AppSync", package: "AppSync"),
         .product(name: "AppSyncHarness", package: "AppSyncHarness"),

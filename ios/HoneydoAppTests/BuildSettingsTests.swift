@@ -11,6 +11,13 @@ struct BuildSettingsTests {
     #expect(info["HoneydoVariant"] as? String == "dev")
     #expect(info["HoneydoServerURL"] as? String == "http://localhost:3100")
     #expect(info["HoneydoAppKey"] as? String == "honeydo-local-development-key")
+    #expect(info["HoneydoAPSEnvironment"] as? String == "development")
+    // The background task that sends what a notification's button wrote without a connection.
+    #expect(info["UIBackgroundModes"] as? [String] == ["processing"])
+    #expect(
+      info["BGTaskSchedulerPermittedIdentifiers"] as? [String]
+        == ["com.artisanalsoftware.Honeydo.dev.sending"]
+    )
     let commit = try #require(info["GitCommit"] as? String)
     #expect(commit.wholeMatch(of: /[0-9a-f]{40}/) != nil)
     let security = info["NSAppTransportSecurity"] as? [String: Any]

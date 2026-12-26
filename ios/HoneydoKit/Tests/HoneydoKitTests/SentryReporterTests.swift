@@ -21,6 +21,7 @@ struct SentryReporterTests {
       "CFBundleIdentifier": "com.artisanalsoftware.Honeydo",
       "HoneydoServerURL": "https://honeydo.test",
       "HoneydoAppKey": "secret-app-key",
+      "HoneydoAPSEnvironment": "production",
       "CFBundleShortVersionString": "1.0.1",
       "CFBundleVersion": "7",
       "GitCommit": "1d852446366909f8bd7bcbfa219127ff7a27a9d4",

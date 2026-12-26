@@ -6,6 +6,8 @@ INFOPLIST_KEY_CFBundleDisplayName = $(HONEYDO_DISPLAY_NAME)
 ASSETCATALOG_COMPILER_APPICON_NAME = $(HONEYDO_APP_ICON)
 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
 
+CODE_SIGN_ENTITLEMENTS = Config/Honeydo.entitlements
+
 GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_FILE = Honeydo/Info.plist
 // Honeydo/Info.plist keeps Dev-only keys in #if blocks. Traditional mode

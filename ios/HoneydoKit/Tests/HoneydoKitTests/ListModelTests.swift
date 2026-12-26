@@ -60,6 +60,60 @@ struct ListModelTests {
     }
   }
 
+  // The person tapped its notification.
+  @Test func opensATaskByItsIDOnItsOwnList() throws {
+    try withHousehold { household, _ in
+      try household.receiveAssigned("Cake")
+      try household.add("Trash", to: .second)
+      try household.setCompleted(household.task("Cake").id, true)
+      let model = opened(household)
+      try model.open(household.task("Trash").id)
+      #expect(model.form?.draft.title == "Trash")
+      #expect(!model.showsOwnList)
+      try model.open(household.task("Cake").id)
+      #expect(model.form?.draft.title == "Cake")
+      #expect(model.showsOwnList)
+
+      // What the person has begun to change stays open.
+      model.form?.draft.title = "Pie"
+      try model.open(household.task("Trash").id)
+      #expect(model.form?.draft.title == "Pie")
+      #expect(model.showsOwnList)
+    }
+  }
+
+  // Its notification came first, as when the app was closed. Anything the person opens meanwhile
+  // takes its place.
+  @Test func opensATaskOnceThePhoneHasIt() throws {
+    try withHousehold { household, _ in
+      let model = opened(household)
+      func receive(_ id: UUID, _ title: String) throws {
+        let clock = SyncClock(time: 1, counter: 0, phone: UUID())
+        let values: [FieldName: FieldValue] = [
+          .title: .string(title), .list: .id(Person.owner.id), .assignedBy: .id(Person.second.id),
+        ]
+        try household.store.receive([
+          SyncRecord(type: .task, id: id, fields: values.mapValues { SyncField($0, clock: clock) })
+        ])
+      }
+      let (cake, trash) = (UUID(), UUID())
+      model.open(cake)
+      #expect(model.form == nil)
+      try receive(cake, "Cake")
+      // Any change shows what arrived.
+      try household.add("Dishes")
+      try model.setCompleted(household.task("Dishes"), true)
+      #expect(model.form?.draft.title == "Cake")
+
+      model.form = nil
+      model.open(trash)
+      model.add()
+      try receive(trash, "Trash")
+      try model.setCompleted(household.task("Dishes"), false)
+      #expect(model.form?.isNew == true)
+    }
+  }
+
   @Test func aNewTaskStartsOnTheListThatShows() throws {
     try withHousehold { household, _ in
       let model = opened(household)

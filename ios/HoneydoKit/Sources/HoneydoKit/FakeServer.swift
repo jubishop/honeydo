@@ -27,26 +27,30 @@ enum FakeServer: String, Sendable, CaseIterable {
   }
 }
 
-// Answers the request for the names itself, and leaves the rest to sync's own stand-in.
+// Answers Honeydo's own requests itself, and leaves the rest to sync's own stand-in.
 private struct NamingTransport: HTTPTransport {
   let sync: FakeServerTransport
 
   func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-    guard let url = request.url, url.path() == SyncAPI.Path.people else {
-      return try await sync.send(request)
-    }
+    guard let url = request.url else { throw URLError(.badURL) }
+    if url.path().hasPrefix(SyncAPI.Path.devices) { return (Data(), try Self.response(204, url)) }
+    guard url.path() == SyncAPI.Path.people else { return try await sync.send(request) }
     let people = PeopleResponse(people: [
       .init(id: Person.owner.id, name: "Alex"), .init(id: Person.second.id, name: "Sam"),
     ])
+    return (try JSONEncoder().encode(people), try Self.response(200, url))
+  }
+
+  private static func response(_ status: Int, _ url: URL) throws -> HTTPURLResponse {
     guard
       let response = HTTPURLResponse(
         url: url,
-        statusCode: 200,
+        statusCode: status,
         httpVersion: "HTTP/1.1",
         headerFields: ["Content-Type": "application/json"]
       )
     else { throw URLError(.badServerResponse) }
-    return (try JSONEncoder().encode(people), response)
+    return response
   }
 }
 

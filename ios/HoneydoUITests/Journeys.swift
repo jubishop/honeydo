@@ -5,11 +5,15 @@ extension XCUIApplication {
   // Launches Honeydo Dev, on an empty database unless `fresh` is false, against a fake server, at a
   // fixed time when `now` is given. From "sample-tasks", Sam has assigned Alex "Pick up the cake", due
   // a day from now, and has "Book the dentist" and a completed "Return the drill" on their own list.
+  // iOS asks nothing about notifications, which are "allowed" or "denied". `tapped` is the ID of a
+  // task whose notification launches the app.
   @MainActor
   static func honeydo(
     fresh: Bool = true,
     now: Date? = nil,
-    server: String = "accepting"
+    server: String = "accepting",
+    notifications: String = "allowed",
+    tapped: String? = nil
   ) -> XCUIApplication {
     let app = XCUIApplication()
     if fresh { app.launchEnvironment["HONEYDO_FRESH_DATA"] = "1" }
@@ -17,6 +21,8 @@ extension XCUIApplication {
     if let now {
       app.launchEnvironment["HONEYDO_NOW"] = String(Int(now.timeIntervalSince1970 * 1000))
     }
+    app.launchEnvironment["HONEYDO_NOTIFICATIONS"] = notifications
+    app.launchEnvironment["HONEYDO_NOTIFICATION_TAP"] = tapped
     app.launchEnvironment["HONEYDO_ANIMATIONS"] = "0"
     app.launch()
     return app

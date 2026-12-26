@@ -1,0 +1,191 @@
+import AppSync
+import AppSyncHarness
+import AppSyncPhone
+import AppSyncServer
+import FakeAPNs
+import Foundation
+import HoneydoSync
+import Testing
+
+@testable import HoneydoKit
+
+// What the two people hear once edits that their phones made apart have merged, and what a
+// notification's buttons come to, with a stand-in for Apple.
+@Suite(.timeLimit(.minutes(1)))
+struct NotificationTests {
+  // Ann assigned Ben the dishes, due in an hour, and hears when they are done.
+  struct Outcome: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    let actions: [RaceTests.Action]
+    // What each hears, when Ann's phone syncs first and when Ben's does.
+    let annFirst: [String]
+    let benFirst: [String]
+  }
+
+  private static let done = "Ann: Ben finished a task"
+
+  private static let outcomes: [Outcome] = [
+    Outcome(
+      testDescription: "Nothing changes",
+      actions: [],
+      annFirst: ["Ben: Dishes, 60"],
+      benFirst: ["Ben: Dishes, 60"]
+    ),
+    Outcome(
+      testDescription: "Snoozed before its assigner changes when it is due",
+      actions: [
+        .ben(at: 10) { ben, dishes in try ben.household.perform(.inAnHour, on: dishes) },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.due = Due(at: minute(120)) } },
+      ],
+      annFirst: ["Ben: Dishes, 120"],
+      benFirst: ["Ben: Dishes, 120"]
+    ),
+    Outcome(
+      testDescription: "Snoozed after its assigner changes when it is due",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.edit("Dishes") { $0.due = Due(at: minute(120)) } },
+        .ben(at: 60) { ben, dishes in try ben.household.perform(.inAnHour, on: dishes) },
+      ],
+      annFirst: ["Ben: Dishes, 120", "Ben: Dishes, 61"],
+      benFirst: ["Ben: Dishes, 120", "Ben: Dishes, 61"]
+    ),
+    Outcome(
+      testDescription: "Marked done while its assigner moves the due time",
+      actions: [
+        .ben(at: 10) { ben, dishes in try ben.household.perform(.done, on: dishes) },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.due = Due(at: minute(120)) } },
+      ],
+      annFirst: [done],
+      benFirst: [done]
+    ),
+    Outcome(
+      testDescription: "Marked done after it was withdrawn",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
+        .ben(at: 20) { ben, dishes in try ben.household.perform(.done, on: dishes) },
+      ],
+      annFirst: [],
+      benFirst: [done]
+    ),
+    Outcome(
+      testDescription: "Snoozed after it was withdrawn",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
+        .ben(at: 20) { ben, dishes in try ben.household.perform(.inAnHour, on: dishes) },
+      ],
+      annFirst: [],
+      benFirst: []
+    ),
+    Outcome(
+      testDescription: "Assigned back before its due time",
+      actions: [.ben(at: 10) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } }],
+      annFirst: [],
+      benFirst: []
+    ),
+  ]
+
+  @Test(arguments: outcomes, [false, true])
+  func eachHearsWhatTheEditsComeTo(outcome: Outcome, isBenFirst: Bool) async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      ann.time.set(-20)
+      try ann.add("Dishes", to: .second, due: Due(at: minute(60)))
+      let dishes = try ann.task("Dishes").id
+      try ann.write(dishes, [.notifyWhenDone: .bool(true)])
+      #expect(try await run.server.settle(ann, ben) == [])
+      for action in outcome.actions {
+        let phone = action.phone == .ann ? ann : ben
+        phone.time.set(action.time)
+        try action.act(phone, dishes)
+      }
+      let order = isBenFirst ? [ben, ann] : [ann, ben]
+      // The first phone's edits are heard before the second's arrive.
+      #expect(await order[0].sync() == .synced)
+      var heard = try await run.heard()
+      #expect(try await run.server.settle(order[1], order[0]) == [])
+      run.clock.advance(by: .seconds(4 * 3600))
+      heard += try await run.heard()
+      #expect(heard.sorted() == (isBenFirst ? outcome.benFirst : outcome.annFirst))
+    }
+  }
+
+  // Ben's app was closed since before Ann assigned the task. He snoozes its notification without a
+  // connection, and then opens the app with one.
+  @MainActor
+  @Test func aButtonPressedOfflineAppliesOnceThePhoneReconnects() async throws {
+    try await withNotifiedPhones { @MainActor run throws in
+      let (ann, ben) = (run.ann, run.ben)
+      let system = FakeNotificationSystem(.allowed)
+      let app = ben.app(notifications: system, sleeper: run.clock)
+      defer {
+        app.setActive(false)
+        app.sync.stop()
+      }
+      ann.time.set(-20)
+      try ann.add("Dishes", to: .second, due: Due(at: minute(60)))
+      #expect(await ann.sync() == .synced)
+      run.clock.advance(by: .seconds(3600))
+      #expect(try await run.heard() == ["Ben: Dishes, 60"])
+      let push = try #require(run.apns.received.first { $0.title == "Dishes" })
+      let dishes = try #require(push.taskID.flatMap(UUID.init(uuidString:)))
+      let action = try #require(PushCategory(rawValue: push.category ?? "")?.actions[1])
+
+      ben.time.set(3700)
+      ben.link.goOffline()
+      let pressed = Task { await app.notifications.perform(action, on: dishes) }
+      await until { app.sync.status == .offline }
+      pressed.cancel()
+      await pressed.value
+      #expect(system.sendingRequests == 1)
+
+      ben.link.reconnect()
+      app.setActive(true)
+      #expect(await ben.sync() == .synced)
+      run.clock.advance(by: .seconds(3700))
+      #expect(try await run.heard() == ["Ben: Dishes, 121"])
+    }
+  }
+
+  // The app's own registration reaches the server's route, and moves with the phone.
+  @MainActor
+  @Test func aPhoneThatChangesHandsHearsForItsNewPerson() async throws {
+    try await withNotifiedPhones { @MainActor run throws in
+      let phone = try TestPhone(of: .owner)
+      phone.link.connect(run.ann.link.client)
+      let app = phone.app(notifications: FakeNotificationSystem(.allowed), sleeper: run.clock)
+      defer {
+        app.setActive(false)
+        app.sync.stop()
+        phone.remove()
+      }
+      app.setActive(true)
+      await app.notifications.opening?.value
+      app.notifications.received(token: Data(repeating: 0xCD, count: 32))
+      let token = String(repeating: "cd", count: 32)
+      func hears(_ person: Person, _ title: String) async throws -> Bool {
+        let assigner = person == .owner ? run.ben : run.ann
+        try assigner.write(
+          UUID(),
+          [
+            .title: .string(title), .list: .id(person.id), .assignedBy: .id(person.other.id),
+            .notifyNow: .bool(true),
+          ]
+        )
+        #expect(await assigner.sync() == .synced)
+        _ = try await run.heard()
+        return run.apns.received.contains { $0.token == token && $0.body == title }
+      }
+      await app.notifications.registering?.value
+      #expect(try await hears(.owner, "Rake"))
+
+      app.openSettings(for: Viewer(person: .owner, names: names))
+      let settings = try #require(app.settings)
+      settings.selection = .second
+      await settings.change?.value
+      #expect(settings.failure == nil)
+      await app.notifications.registering?.value
+      #expect(try await !hears(.owner, "Gutters"))
+      #expect(try await hears(.second, "Library"))
+    }
+  }
+}

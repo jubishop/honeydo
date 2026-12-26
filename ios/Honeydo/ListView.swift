@@ -6,10 +6,17 @@ import SwiftUI
 struct ListView: View {
   @State private var model: ListModel
   @State private var completedExpanded = false
+  // The task whose notification the person tapped, until the list opens it.
+  @Binding private var tapped: UUID?
   private let openSettings: () -> Void
 
-  init(model: @autoclosure @escaping () -> ListModel, openSettings: @escaping () -> Void) {
+  init(
+    model: @autoclosure @escaping () -> ListModel,
+    tapped: Binding<UUID?>,
+    openSettings: @escaping () -> Void
+  ) {
     _model = State(initialValue: model())
+    _tapped = tapped
     self.openSettings = openSettings
   }
 
@@ -44,6 +51,11 @@ struct ListView: View {
     .failureAlert($model.failure)
     .onAppear { model.start() }
     .onChange(of: model.person) { completedExpanded = false }
+    .onChange(of: tapped, initial: true) { _, task in
+      guard let task else { return }
+      tapped = nil
+      model.open(task)
+    }
   }
 
   // The task of the other person's own that is open to read, which closing its sheet clears.

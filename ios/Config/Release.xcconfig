@@ -8,6 +8,7 @@ HONEYDO_DISPLAY_NAME = Honeydo
 HONEYDO_APP_ICON = AppIcon
 // An xcconfig comment starts at two slashes, so $() keeps them apart.
 HONEYDO_SERVER_URL = https:/$()/honeydo.jubishop.com
+HONEYDO_APS_ENVIRONMENT = production
 // The production server's app key, which this public repository never holds:
 // AppKey.xcconfig, which Git ignores, sets HONEYDO_APP_KEY, as a setting on
 // the xcodebuild command line can. Without it, or with a character other than

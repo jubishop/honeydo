@@ -57,6 +57,8 @@ public protocol NotificationSystem: AnyObject {
   // Asks iOS for time in the background, once there is a network, to send the edits that wait. iOS
   // may not have any to give, as where the person has turned that off.
   func requestSendingTime() async throws
+  // Takes that back, once nothing waits.
+  func cancelSendingTime()
 }
 
 // A button on a notification, which works without opening the app.

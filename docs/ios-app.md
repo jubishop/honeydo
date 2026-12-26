@@ -81,6 +81,9 @@ Groceries does where it has the same screen:
 - **Settings,** from the gear at the top, changes who uses the phone. It stays
   open while the phone syncs first, and when that fails, says that the phone is
   still the first person's.
+- **An old build,** once the server stops serving it, shows only that the app
+  needs an update and a button that opens TestFlight. Its unsent edits wait on
+  the phone.
 
 It chose how the app handles notifications the same day, for
 [jubishop/honeydo#13](https://github.com/jubishop/honeydo/issues/13):
@@ -96,9 +99,6 @@ It chose how the app handles notifications the same day, for
   or when the app next opens.
 - **The badge** follows the phone's own copy while the app is open, midnight
   included, and the server's pushes while it is closed.
-- **An old build,** once the server stops serving it, shows only that the app
-  needs an update and a button that opens TestFlight. Its unsent edits wait on
-  the phone.
 
 ## Variants
 

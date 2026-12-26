@@ -111,6 +111,14 @@ struct ListModelTests {
       try receive(trash, "Trash")
       try model.setCompleted(household.task("Dishes"), false)
       #expect(model.form?.isNew == true)
+
+      // One that was open before the tap stays too, once the person has typed in it.
+      let rake = UUID()
+      model.open(rake)
+      model.form?.draft.title = "Gutters"
+      try receive(rake, "Rake")
+      try model.setCompleted(household.task("Dishes"), true)
+      #expect(model.form?.draft.title == "Gutters")
     }
   }
 

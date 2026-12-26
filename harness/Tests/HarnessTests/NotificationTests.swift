@@ -173,7 +173,7 @@ struct NotificationTests {
       await until { app.sync.status == .offline }
       pressed.cancel()
       await pressed.value
-      #expect(system.sendingRequests == 1)
+      #expect(system.hasSendingRequest)
 
       ben.link.reconnect()
       app.setActive(true)

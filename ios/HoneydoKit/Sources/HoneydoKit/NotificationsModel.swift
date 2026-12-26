@@ -270,19 +270,20 @@ public final class NotificationsModel {
     _ = await sendWaiting(inBackgroundTask: false)
   }
 
-  // Sends the edits that wait, and asks iOS for more time when some still do. Returns whether all
-  // got through.
+  // Sends the edits that wait, and leaves iOS asked for more time when some still do. Returns
+  // whether all got through.
   public func sendWaiting(inBackgroundTask: Bool) async -> Bool {
+    // Asked for at once, since iOS can suspend the app as soon as this time is up.
+    let asking = Task { [system] in try await system.requestSendingTime() }
     let isSent = await sync.sendEverything(inBackgroundTask: inBackgroundTask)
     // iOS can suspend the app once this returns.
     await tidying?.value
-    if !isSent, sync.status != .updateRequired {
-      do {
-        try await system.requestSendingTime()
-      } catch {
-        report(error)
-      }
+    do {
+      try await asking.value
+    } catch {
+      report(error)
     }
+    if isSent || sync.status == .updateRequired { system.cancelSendingTime() }
     return isSent
   }
 

@@ -333,9 +333,10 @@ can read it, since hiding it takes an app extension, which
 [v1 leaves out](product-brief.md#core-only-in-v1--2026-12-25).
 
 **Buttons** run in the background. The app writes an ordinary edit and pushes it
-in the time iOS gives it. When that fails, the edit waits, and the app asks iOS
-for a background task that needs a network. iOS chooses when that runs, so the
-edit goes at the latest when the app is next opened. Until then the server
+in the time iOS gives it. In case that fails, it first asks iOS for a background
+task that needs a network, since iOS can suspend it once that time is up, and it
+cancels the request once the edit is sent. iOS chooses when the task runs, so
+the edit goes at the latest when the app is next opened. Until then the server
 doesn't know, so a snooze can come late.
 
 ### The badge — 2026-12-25

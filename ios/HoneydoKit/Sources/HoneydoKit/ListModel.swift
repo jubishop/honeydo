@@ -108,18 +108,22 @@ public final class ListModel {
 
   public func access(to task: TaskItem) -> TaskItem.Access { task.access(for: viewer.person) }
 
-  // Opens the task of a notification that the person tapped, on its list. A form with changes stays
-  // open instead.
+  // Opens the task of a notification that the person tapped, on its list.
   public func open(_ id: UUID) {
-    guard form?.hasChanges != true else { return }
     tapped = id
     openTapped()
   }
 
+  // Opens the tapped task if the phone has it by now. A form with changes, even ones made since the
+  // tap, stays open instead.
   private func openTapped() {
-    guard let id = tapped, case .shown(let lists) = state,
-      let task = lists.task(id)
-    else { return }
+    guard form?.hasChanges != true else {
+      tapped = nil
+      return
+    }
+    guard let id = tapped, case .shown(let lists) = state, let task = lists.task(id) else {
+      return
+    }
     form = nil
     reading = nil
     person = task.list

@@ -123,7 +123,7 @@ The server signs what it sends to Apple with the
 | --- | --- |
 | `APPLE_TEAM_ID` | `34TKMKM889` |
 | `APNS_KEY_ID` | `H5842PW8XS` |
-| `APNS_PRIVATE_KEY` | The `.p8` file's text, or that text in base64 on one line, which an environment file needs |
+| `APNS_PRIVATE_KEY` | The `.p8` file's text, or for an environment file, only the base64 between its first and last lines, on one line |
 
 If some are missing or can't be read, the server reports that and runs without
 sending. What it would have sent waits up to a day for the settings.
@@ -255,11 +255,11 @@ runs on.
 - **Secrets:** `/etc/honeydo/app.env`, readable only by root, holds
   `HONEYDO_APP_KEY`, the two people's names, and `SENTRY_DSN`, plus
   `HONEYDO_IOS_MINIMUM_BUILD` when one is set. The server notifies no one until
-  it also has the three [push settings](#push-notifications), with the key in
-  base64. `/etc/honeydo/backup.env` holds
-  the backup and alert settings. The owner's `~/.config/honeydo` has recovery
-  copies of both, and vps-infra's alert settings sync keeps `backup.env`'s alert
-  lines current in both places. After changing `app.env`, restart `honeydo-web`.
+  it also has the three [push settings](#push-notifications), with the key on
+  one line. `/etc/honeydo/backup.env` holds the backup and alert settings. The
+  owner's `~/.config/honeydo` has recovery copies of both, and vps-infra's alert
+  settings sync keeps `backup.env`'s alert lines current in both places. After
+  changing `app.env`, restart `honeydo-web`.
 
 ### Restoring a backup
 

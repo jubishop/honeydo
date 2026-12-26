@@ -19,7 +19,8 @@ final class FakeNotificationSystem: NotificationSystem {
   var shown: [DeliveredNotification] = []
   // Runs each time the app clears some.
   var cleared: () -> Void = {}
-  private(set) var sendingRequests = 0
+  // Whether the app waits for time to send its edits.
+  private(set) var hasSendingRequest = false
 
   // `isDecided` says whether iOS has asked already.
   init(_ answer: Permission, isDecided: Bool = true) {
@@ -48,5 +49,7 @@ final class FakeNotificationSystem: NotificationSystem {
     cleared()
   }
 
-  func requestSendingTime() async throws { sendingRequests += 1 }
+  func requestSendingTime() async throws { hasSendingRequest = true }
+
+  func cancelSendingTime() { hasSendingRequest = false }
 }

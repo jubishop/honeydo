@@ -254,11 +254,12 @@ struct NotificationsModelTests {
       #expect(try app.household.completed(.owner) == ["Pick up the cake"])
       #expect(try app.household.store.read(Outbox.summary).pendingEdits == 0)
       #expect(app.notifications.badge == 0)
-      #expect(app.notifications.sendingRequests == 0)
+      #expect(!app.notifications.hasSendingRequest)
     }
   }
 
-  // Once iOS gives the app time with a network, it goes.
+  // Once iOS gives the app time with a network, it goes. The app asks for that before its own time is
+  // up, since iOS can suspend it then.
   @Test func aButtonPressedOfflineAsksForTimeToSend() async throws {
     let offline = FakeHouseholdServer(sync: .offline)
     try await withApp(of: .owner, offline) { app in
@@ -267,15 +268,28 @@ struct NotificationsModelTests {
       let pressed = Task { await app.model.notifications.perform(.inAnHour, on: task) }
       // iOS's time runs out during the wait after the first failure.
       _ = await app.syncSleeper.sleeping()
+      #expect(app.notifications.hasSendingRequest)
       pressed.cancel()
       await pressed.value
-      #expect(app.notifications.sendingRequests == 1)
+      #expect(app.notifications.hasSendingRequest)
       #expect(try app.household.store.read(Outbox.summary).pendingEdits > 0)
 
       app.server.set(sync: .accepting)
       #expect(await app.model.notifications.sendWaiting(inBackgroundTask: true))
       #expect(try app.household.store.read(Outbox.summary).pendingEdits == 0)
-      #expect(app.notifications.sendingRequests == 1)
+      #expect(!app.notifications.hasSendingRequest)
+    }
+  }
+
+  // More time wouldn't help until the person updates the app.
+  @Test func aButtonPressedInAnOldBuildAsksForNoTime() async throws {
+    let old = FakeHouseholdServer(sync: .updateRequired)
+    try await withApp(of: .owner, old) { app in
+      try app.household.receiveAssigned("Pick up the cake")
+      let task = try app.household.task("Pick up the cake").id
+      await app.model.notifications.perform(.done, on: task)
+      #expect(try app.household.store.read(Outbox.summary).pendingEdits > 0)
+      #expect(!app.notifications.hasSendingRequest)
     }
   }
 

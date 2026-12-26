@@ -6,7 +6,7 @@ import UserNotifications
 // iOS's own notifications, for `NotificationsModel`.
 final class SystemNotifications: NotificationSystem {
   // The background task that sends the edits that wait, which Info.plist permits.
-  static let sendingTask = "\(Bundle.main.bundleIdentifier ?? "").sending"
+  nonisolated static let sendingTask = "\(Bundle.main.bundleIdentifier ?? "").sending"
 
   private var center: UNUserNotificationCenter { .current() }
 
@@ -40,7 +40,14 @@ final class SystemNotifications: NotificationSystem {
     center.removeDeliveredNotifications(withIdentifiers: notifications.map(\.id))
   }
 
-  func requestSendingTime() async throws {
+  func requestSendingTime() async throws { try await Self.submitSendingTask() }
+
+  func cancelSendingTime() {
+    BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.sendingTask)
+  }
+
+  // Off the main thread, which submitting can hold up.
+  @concurrent private static func submitSendingTask() async throws {
     let request = BGProcessingTaskRequest(identifier: Self.sendingTask)
     request.requiresNetworkConnectivity = true
     do {

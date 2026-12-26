@@ -72,7 +72,7 @@ hand-written pages to bypass failed checks.
   with its Swift checks, release commands, Sentry intake and triage, and
   AppTelemetry.
 - [Shared VPS deployment](vps-service/README.md): Project Starter's
-  `vps-service` bundle, which is to deploy the server to `knight`.
+  `vps-service` bundle, which deploys the server to `knight`.
 - [Project Starter foundation](foundation/README.md): shared engineering
   and knowledge search policy.
 - [Development workflow](development-workflow.md): this project's setup,

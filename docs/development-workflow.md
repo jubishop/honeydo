@@ -217,6 +217,8 @@ iPhone app need:
 - **Hummingbird 2.29.0** and **SQLiteNIO 1.13.3** or later: the bundle's
   `Packages/AppSyncServer/Package.swift`, with the resolved versions in
   `server/Package.resolved` and `harness/Package.resolved`.
+- **AsyncHTTPClient 1.37.1** and **swift-crypto 5.4.0** or later, which send and
+  sign notifications: `server/Package.swift`, resolved in the same two files.
 
 ## Deployment
 
@@ -264,7 +266,7 @@ runs on.
 ### Restoring a backup
 
 Restore as [restoring data](vps-service/README.md#restoring-data) describes,
-with one more step: after step 4 installs the restored database, and before step
+with two more steps. After step 4 installs the restored database, and before step
 5 starts the units, rotate the feeds as root, as
 [restoring a backup](sync-design.md#restoring-a-backup--2026-12-26) requires, so
 every phone reconciles:
@@ -280,6 +282,10 @@ It prints each feed's new ID. It needs the people's names, so it reads
 `app.env`, as the service does. Without the rotation, a phone that pulled past
 the restored `head` can silently skip the writes that reuse sequence numbers it
 already passed.
+
+Last, after step 5, open the app on each phone. The rotation also drops every
+push token, so a phone gets no notification until its app registers again, which
+it does each time it opens.
 
 ## Sentry intake and triage
 

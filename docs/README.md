@@ -61,8 +61,9 @@ hand-written pages to bypass failed checks.
 - [Sync design](sync-design.md): a task's fields, what each phone receives, merge
   outcomes, dates, notifications and the badge, restoring a backup, and what the
   shared sync code must let an app define.
-- [iPhone app guide](ios-app.md): the app's layout, variants, app key, and
-  Sentry reports, and how to test and run it.
+- [iPhone app guide](ios-app.md): the app's layout, screens, variants, app key,
+  database, sync, photos, notifications, and Sentry reports, and how to test and
+  run it.
 - [Running Honeydo](running-honeydo.md): the Apple, Sentry, and production server
   records, their identifiers, and where their secrets are kept.
 - [App sync](app-sync/README.md): Project Starter's `app-sync` bundle, the sync

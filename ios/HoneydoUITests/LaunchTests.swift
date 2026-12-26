@@ -47,4 +47,13 @@ final class LaunchTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["You're Offline"].waitForExistence(timeout: 10))
     try app.performHoneydoAudit()
   }
+
+  // iOS can launch the app in the background before the phone's first unlock after a restart, when it
+  // can't open its database. It does once someone opens the app.
+  @MainActor
+  func testALaunchBeforeTheFirstUnlockStillOpensTheLists() throws {
+    let app = XCUIApplication.honeydo(server: "sample-tasks", locked: true)
+    app.choose("Sam")
+    app.waitForTasks(["Book the dentist"])
+  }
 }

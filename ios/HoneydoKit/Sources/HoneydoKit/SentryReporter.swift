@@ -72,8 +72,7 @@ public struct SentryReporter: SyncReporter {
   // Reports a launch that couldn't open the database, by the error's domain and code alone, since
   // its description can quote the database's contents.
   public func reportLaunchFailure(_ error: any Error) {
-    let error = error as NSError
-    capture("LaunchFailure", "\(error.domain) \(error.code)")
+    capture("LaunchFailure", error.reportedName)
   }
 
   public func report(_ problem: SyncProblem) {

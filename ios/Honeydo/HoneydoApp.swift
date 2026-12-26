@@ -20,12 +20,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
   // What the app shows, made as it launches, before any scene reads it.
   private(set) lazy var launch = Self.start()
 
-  // Nil when the app couldn't open its database, so no notification does anything.
-  private var app: AppModel? {
-    guard case .ready(let app) = launch else { return nil }
-    return app
-  }
-
   // The app starts here rather than in HoneydoApp.init, where UIApplication doesn't exist yet and
   // Sentry can't tell that iOS launched the app in the background.
   func application(
@@ -33,6 +27,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     willFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     _ = launch
+    // Before the phone's first unlock after a restart, the launch waits for it.
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(unlocked),
+      name: UIApplication.protectedDataDidBecomeAvailableNotification,
+      object: nil
+    )
     // iOS hands the app a notification's tap or button as soon as launch is over.
     let center = UNUserNotificationCenter.current()
     center.delegate = self
@@ -46,10 +47,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     return true
   }
 
+  @objc private func unlocked() {
+    Task { await launch.unlocked() }
+  }
+
   // Sends the edits that wait, in time that iOS gave for it.
   private func sendWaiting(in task: BGTask) {
     let sending = Task {
-      let isSent = await app?.notifications.sendWaiting(inBackgroundTask: true) ?? false
+      let isSent = await launch.sendWaiting()
       task.setTaskCompleted(success: isSent)
     }
     task.expirationHandler = { sending.cancel() }
@@ -59,14 +64,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     _ application: UIApplication,
     didRegisterForRemoteNotificationsWithDeviceToken token: Data
   ) {
-    app?.notifications.received(token: token)
+    launch.app?.notifications.received(token: token)
   }
 
   func application(
     _ application: UIApplication,
     didFailToRegisterForRemoteNotificationsWithError error: any Error
   ) {
-    app?.notifications.tokenFailed(error)
+    launch.app?.notifications.tokenFailed(error)
   }
 
   // A notification that arrives while the app is open. The app keeps its icon's count itself.
@@ -75,7 +80,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     willPresent notification: UNNotification
   ) async -> UNNotificationPresentationOptions {
     let content = NotificationContent(notification.request.content)
-    return app?.notifications.shows(content) == true ? [.banner, .list, .sound] : []
+    return launch.app?.notifications.shows(content) == true ? [.banner, .list, .sound] : []
   }
 
   // A tap on a notification, or one of its buttons, which run in the background, possibly in an app
@@ -85,17 +90,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     _ center: UNUserNotificationCenter,
     didReceive response: UNNotificationResponse
   ) async {
-    guard let app, let content = NotificationContent(response.notification.request.content) else {
-      return
-    }
+    guard let content = NotificationContent(response.notification.request.content) else { return }
     if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
-      app.openTask(content.task)
+      launch.openTask(content.task)
     } else if let action = NotificationAction(rawValue: response.actionIdentifier) {
-      await app.notifications.perform(action, on: content.task)
+      await launch.perform(action, on: content.task)
     }
   }
 
-  private static func start() -> Launch {
+  private static func start() -> AppLaunch {
     let configuration: AppConfiguration
     do {
       configuration = try AppConfiguration(infoDictionary: Bundle.main.infoDictionary ?? [:])
@@ -112,8 +115,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
       variant: configuration.variant
     )
     if !test.animates { UIView.setAnimationsEnabled(false) }
-    do {
-      let directory = URL.applicationSupportDirectory.appending(path: "Database")
+    let directory = URL.applicationSupportDirectory.appending(path: "Database")
+    let notifications = test.notificationSystem ?? SystemNotifications()
+    var isLocked = test.isLocked
+    return AppLaunch(
+      holdingActionsIn: directory.appending(path: "HeldActions.json"),
+      notifications: notifications,
+      reporter: reporter,
+      onFailure: reporter.reportLaunchFailure
+    ) {
+      if isLocked {
+        isLocked = false
+        throw TestLaunch.lockedError
+      }
       let household = try test.openHousehold(
         in: directory,
         device: UIDevice.current.identifierForVendor
@@ -122,23 +136,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         household: household,
         server: server,
         transport: test.transport,
-        notifications: test.notificationSystem ?? SystemNotifications(),
+        notifications: notifications,
         target: NotificationsModel.Target(configuration),
         reporter: reporter,
         samplePicture: test.samplePicture
       )
       if let task = test.tapped { app.openTask(task) }
-      return .ready(app)
-    } catch {
-      reporter.reportLaunchFailure(error)
-      return .failed(error.localizedDescription)
+      return app
     }
   }
-}
-
-// What the app has to show once it starts: the household on its local database, which syncs, or why
-// that database didn't open.
-enum Launch {
-  case ready(AppModel)
-  case failed(String)
 }

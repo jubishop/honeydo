@@ -131,7 +131,7 @@ preprocesses that file, so Dev's local networking exception sits in an
 
 ## App key
 
-Every request to the server is to carry the app key, as the
+Every request to the server carries the app key, as the
 [app key gate](architecture.md#app-key-gate--2026-12-25) decided. Dev uses
 `honeydo-local-development-key`, which a
 [local server](development-workflow.md#server) runs with and the production
@@ -179,6 +179,12 @@ What sync's own tables hold changes only in Project Starter, as the sync
 engine does. When the database can't open, the app shows why instead of its
 lists. Tests open their own database in a temporary directory.
 
+iOS can launch the app before the phone's first unlock after a restart, as for a
+notification's button. Nothing can read the database then, and SQLite answers 23,
+authorization denied. HoneydoKit's `AppLaunch` waits, reporting nothing, and tries
+again when iOS says that the phone is unlocked, when someone opens the app, and
+when a notification or the background task needs the database.
+
 ## Sync
 
 `AppModel` is the app's state at the top. It makes the
@@ -222,6 +228,11 @@ and `FakeNotificationSystem` is for tests. `AppDelegate` passes it iOS's
 callbacks, which have to be in place before launch ends, since iOS may launch the
 app in the background for a button or the background task.
 
+A button pressed while the [database can't be read](#local-database) waits in
+`HeldActions.json` beside it, so its edit is made even if iOS ends the app first.
+That file has no protection of its own and names the task only by its ID. The edit
+is made as of when the button was pressed, so a snooze counts from then.
+
 `HONEYDO_APS_ENVIRONMENT` in each variant's `.xcconfig` file sets both the
 `aps-environment` entitlement in `Config/Honeydo.entitlements` and the
 environment the app registers with, since a token works in only one. The
@@ -246,9 +257,10 @@ move back.
   problem that sync or the request for the names meets, once a launch: a refused
   or rejected request, an answer it couldn't read, or a failure on the phone.
   Being offline isn't one.
-- **What it leaves out:** anyone's name and anything in a task. A failed launch
-  goes by its error's domain and code, since its description could quote the
-  database. A crash keeps its type, signal, and stacks and loses its reason and
+- **What it leaves out:** anyone's name and anything in a task. An error goes by
+  its domain and code, or by its type alone from the bundle's sync engine, since
+  its description could quote the database. A crash keeps its type, signal, and
+  stacks and loses its reason and
   [other text](../Packages/AppTelemetry/README.md#decisions). A sync problem says
   only the request's path, status, and error code, or the record's type and why
   the server rejected it. Breadcrumbs of screens and taps lose their titles and
@@ -293,6 +305,7 @@ env -u SDKROOT xcodebuild test -project ios/Honeydo.xcodeproj \
 
 UI tests launch Honeydo Dev with environment settings that only Dev reads:
 `HONEYDO_FRESH_DATA=1` empties its database first, as at first launch,
+`HONEYDO_LOCKED=1` fails the first try at it, as before the phone's first unlock,
 `HONEYDO_NOW` fixes its time, in milliseconds since the Unix epoch, and
 `HONEYDO_FAKE_SERVER` replaces the network with an in-process server, so no UI
 test needs a real one. The photo library then gives a made-up picture. The server

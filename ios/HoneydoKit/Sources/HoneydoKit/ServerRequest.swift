@@ -51,7 +51,7 @@ struct ServerRequest: Sendable {
     do {
       body = try JSONEncoder().encode(registration)
     } catch {
-      throw .unreachable(.failure(String(describing: type(of: error))))
+      throw .unreachable(.failure(error.reportedName))
     }
     _ = try await send("PUT", path, as: person, body: body)
   }

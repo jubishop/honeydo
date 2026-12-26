@@ -277,7 +277,7 @@ extension TestPhone {
     try household.move(task(title).id, before: next)
   }
 
-  // Writes fields of a task, held or not, that no screen writes yet, such as a snooze.
+  // Writes just these fields of a task, held or not, such as a snooze until a time the test chose.
   func write(_ id: UUID, _ values: [FieldName: FieldValue]) throws {
     try store.edit { $0.write(.task, id, values) }
   }

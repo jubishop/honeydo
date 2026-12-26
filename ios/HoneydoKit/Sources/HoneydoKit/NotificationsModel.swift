@@ -270,6 +270,19 @@ public final class NotificationsModel {
     _ = await sendWaiting(inBackgroundTask: false)
   }
 
+  // Does what buttons said before the app could open its database, as of when each was pressed.
+  func perform(_ held: [HeldAction]) {
+    guard !held.isEmpty else { return }
+    for press in held {
+      do {
+        try household.perform(press.action, on: press.task, at: press.time)
+      } catch {
+        report(error)
+      }
+    }
+    tidy()
+  }
+
   // Sends the edits that wait, and leaves iOS asked for more time when some still do. Returns
   // whether all got through.
   public func sendWaiting(inBackgroundTask: Bool) async -> Bool {
@@ -326,7 +339,7 @@ public final class NotificationsModel {
   }
 
   private func report(_ error: any Error) {
-    report(.failure(String(describing: type(of: error))))
+    report(.failure(error.reportedName))
   }
 
   private func report(_ problem: SyncProblem) {

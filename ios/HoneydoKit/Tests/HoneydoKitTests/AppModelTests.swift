@@ -31,7 +31,11 @@ struct AppModelTests {
       (.failure(.notConnectedToInternet), .offline, nil),
       (.failure(.cannotConnectToHost), .unreachable, nil),
       (.answer(503, ""), .unreachable, nil),
-      (.answer(401, "{}"), .unreachable, .refused(status: 401, code: nil)),
+      (
+        .answer(401, #"{"error":"Wrong app key.","code":"APP_KEY_INVALID"}"#), .unreachable,
+        .refused(status: 401, code: "APP_KEY_INVALID")
+      ),
+      (.answer(403, "<html>Blocked</html>"), .unreachable, .refused(status: 403, code: nil)),
       (.answer(200, "<html>Sign in</html>"), .unreachable, .unreadable(path: "/v1/people")),
       (.answer(200, #"{"people":[]}"#), .unreachable, .unreadable(path: "/v1/people")),
     ]

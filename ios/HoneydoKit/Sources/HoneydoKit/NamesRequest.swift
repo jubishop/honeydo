@@ -45,8 +45,18 @@ struct NamesRequest: Sendable {
       throw .unreachable(.unreadable(path: path))
     case 426: throw .updateRequired
     case let status where (400..<500).contains(status):
-      throw .unreachable(.refused(status: status, code: nil))
+      throw .unreachable(.refused(status: status, code: Self.errorCode(data)))
     default: throw .unreachable(nil)
+    }
+  }
+
+  // The code in the server's error, or nil for a body that isn't the server's, such as a proxy's
+  // error page.
+  private static func errorCode(_ data: Data) -> String? {
+    do {
+      return try JSONDecoder().decode(ErrorResponse.self, from: data).code.rawValue
+    } catch {
+      return nil
     }
   }
 }

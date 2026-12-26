@@ -31,7 +31,11 @@ final class TestPhone: HarnessPhone {
     of person: Person?,
     now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
   ) throws {
-    household = try Household(database: AppDatabase(directory: directory), time: time.source)
+    household = try Household(
+      database: AppDatabase(directory: directory),
+      device: UUID(),
+      time: time.source
+    )
     if let person { try household.choose(person) }
     guard let client = ClientHeader(version: "1.0", build: 10) else {
       fatalError("The harness's build can't name itself to the server")

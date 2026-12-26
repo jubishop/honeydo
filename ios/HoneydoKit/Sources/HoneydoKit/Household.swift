@@ -31,8 +31,15 @@ public struct Household: Sendable {
   // Where dates begin and end for this phone.
   let calendar: Calendar
 
-  public init(database: AppDatabase, time: TimeSource, calendar: Calendar = .phone) throws {
-    store = try PhoneStore(honeydo, writer: database.writer, time: time)
+  // `device` is what `UIDevice.current.identifierForVendor` gives, by which the phone tells that its
+  // database came from another phone's backup and needs an ID of its own.
+  public init(
+    database: AppDatabase,
+    device: UUID?,
+    time: TimeSource,
+    calendar: Calendar = .phone
+  ) throws {
+    store = try PhoneStore(honeydo, writer: database.writer, device: device, time: time)
     self.calendar = calendar
   }
 

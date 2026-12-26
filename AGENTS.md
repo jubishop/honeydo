@@ -33,27 +33,26 @@ take precedence over this block and the foundation pages wherever they differ.
 
 Honeydo is a native iPhone app where the two people of one household keep task
 lists and assign each other tasks, offline-first, with a sync server on the VPS
-`knight`. The app in `ios/`, with its own [rules](ios/AGENTS.md) and
-[guide](docs/ios-app.md), doesn't sync its lists yet, and the server isn't
-deployed yet. `shared/`, which like `server/` follows the app's
-[Swift](ios/AGENTS.md#swift) and [test](ios/AGENTS.md#tests) rules, defines the
-tasks both are to sync. Read
-the [product brief](docs/product-brief.md) before product work and the
-[architecture](docs/architecture.md) before technical work.
+`knight`. Read the [product brief](docs/product-brief.md) before product work
+and the [architecture](docs/architecture.md), which says what is built so far,
+before technical work.
 
+- **Code:** the app in `ios/` has its own [rules](ios/AGENTS.md) and
+  [guide](docs/ios-app.md). This project's Swift outside it, such as `server/`
+  and `shared/`, also follows the app's [Swift](ios/AGENTS.md#swift) and
+  [test](ios/AGENTS.md#tests) rules.
 - **Model:** follow [Groceries](https://github.com/jubishop/groceries), its
-  sibling app, for whatever these pages leave open, such as structure, checks,
-  and release steps.
-- **Shared code:** improve the synced bundles, the
-  [shared sync code](docs/architecture.md#shared-sync-code--2026-12-25)
-  included, in Project Starter, never in this repository's copy.
-- **Commands:** the [development workflow](docs/development-workflow.md)
-  describes this project's commands. Record new ones there, not here.
+  sibling app, for whatever this repository leaves open, such as structure,
+  checks, and release steps.
+- **Shared code:** improve the synced bundles, all of `Packages/` included, in
+  Project Starter, never through an override here: the owner wants
+  [no second copy](docs/architecture.md#shared-sync-code--2026-12-25).
+- **Commands:** find and record this project's commands in the
+  [development workflow](docs/development-workflow.md), not here.
 - **Mac checks:** run `bin/check --full` on a Mac before every push that
-  changes `ios/`, `shared/`, `server/`, or `Packages/`, Markdown aside. Hosted CI
-  runs on Linux, which can't check formatting or the app, and the push gate
-  refuses such a push without a recorded
-  [Swift check](docs/development-workflow.md#swift-checks).
+  changes `ios/` or a Swift package, Markdown aside. Hosted CI runs on Linux,
+  which can't check formatting or the app, and the push gate refuses such a push
+  without a recorded [Swift check](docs/development-workflow.md#swift-checks).
 - **Private details:** this repository is public. Keep secrets, such as the app
   key, in `~/.config/honeydo`. Keep household members' names and contact
   details, and their real tasks, out of commits, docs, issues, tests, and

@@ -24,6 +24,7 @@ public struct AppDatabase: Sendable {
     var migrator = DatabaseMigrator()
     migrator.registerMigration("tasks") { db in
       try SyncTables.create(in: db)
+      try SyncTables.addDevice(in: db)
       try SyncTables.createRecords(
         of: "task",
         [

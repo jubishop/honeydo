@@ -46,7 +46,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     if !test.animates { UIView.setAnimationsEnabled(false) }
     do {
       let directory = URL.applicationSupportDirectory.appending(path: "Database")
-      let household = try test.openHousehold(in: directory)
+      let household = try test.openHousehold(
+        in: directory,
+        device: UIDevice.current.identifierForVendor
+      )
       return .ready(
         AppModel(
           household: household,

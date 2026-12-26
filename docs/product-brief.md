@@ -7,7 +7,7 @@ status: current
 Honeydo is a native iPhone app for the two people of one household. Each
 manages their own task list, sees the other's, and can assign the other tasks.
 Its users are the owner and the second household member, and it has no plan to
-go public. The [architecture](architecture.md) records how it is to be built, the
+go public. The [architecture](architecture.md) records how it is built, the
 [sync design](sync-design.md) how these decisions work across two phones and the
 server, and [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1)
 tracks the first version, v1.

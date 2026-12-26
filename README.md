@@ -13,7 +13,7 @@ notify each person. The server runs in
 app to both people.
 [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1) tracks the
 first version. The [product brief](docs/product-brief.md) says what it does,
-and the [architecture](docs/architecture.md) how it is to be built.
+and the [architecture](docs/architecture.md) how it is built.
 
 ## Development
 

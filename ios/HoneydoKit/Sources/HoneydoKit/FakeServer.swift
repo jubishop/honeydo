@@ -30,31 +30,36 @@ enum FakeServer: String, Sendable, CaseIterable {
   }
 }
 
-// Answers the requests for the names and for the photo it holds, if any, and leaves the rest to
-// sync's own stand-in.
+// Answers Honeydo's own requests itself, and those for the photo it holds, if any, and leaves the rest
+// to sync's own stand-in.
 private struct NamingTransport: HTTPTransport {
   let sync: FakeServerTransport
   var photo: Data?
 
   func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
     guard let url = request.url else { throw URLError(.badURL) }
+    if url.path().hasPrefix(SyncAPI.Path.devices) { return (Data(), try Self.response(204, url)) }
     if let photo, request.httpMethod == "GET",
       url.path() == SyncAPI.Path.photo(PhotoAddress.of(photo))
     {
-      return (photo, try Self.response(to: url, type: "image/jpeg"))
+      return (photo, try Self.response(200, url, type: "image/jpeg"))
     }
     guard url.path() == SyncAPI.Path.people else { return try await sync.send(request) }
     let people = PeopleResponse(people: [
       .init(id: Person.owner.id, name: "Alex"), .init(id: Person.second.id, name: "Sam"),
     ])
-    return (try JSONEncoder().encode(people), try Self.response(to: url, type: "application/json"))
+    return (try JSONEncoder().encode(people), try Self.response(200, url))
   }
 
-  private static func response(to url: URL, type: String) throws -> HTTPURLResponse {
+  private static func response(
+    _ status: Int,
+    _ url: URL,
+    type: String = "application/json"
+  ) throws -> HTTPURLResponse {
     guard
       let response = HTTPURLResponse(
         url: url,
-        statusCode: 200,
+        statusCode: status,
         httpVersion: "HTTP/1.1",
         headerFields: ["Content-Type": type]
       )

@@ -87,7 +87,7 @@ public final class TaskFormModel: Identifiable {
   }
 
   public var hasDueTime: Bool {
-    get { draft.due?.isTime == true }
+    get { draft.hasDueTime }
     set {
       guard newValue != hasDueTime else { return }
       draft.due = newValue ? Due(at: suggestedTime) : .day(Day(dueDate, in: household.calendar))
@@ -110,6 +110,37 @@ public final class TaskFormModel: Identifiable {
     return calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: dueDate)
       ?? dueDate
   }
+
+  // Whom the task's reminders notify, as the form heads them.
+  public var notifyLabel: String {
+    draft.list == viewer.person ? "Notify" : "Notify \(viewer.names[draft.list])"
+  }
+
+  // Whether to notify them at another time than when it is due, which starts at the next hour.
+  public var hasNotifyTime: Bool {
+    get { draft.notifyAt != nil }
+    set {
+      guard newValue != hasNotifyTime else { return }
+      guard newValue else {
+        draft.notifyAt = nil
+        return
+      }
+      let now = household.now
+      notifyTime = household.calendar.dateInterval(of: .hour, for: now)?.end ?? now
+    }
+  }
+
+  // That other time, as its picker shows and sets it.
+  public var notifyTime: Date {
+    get {
+      draft.notifyAt.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? household.now
+    }
+    set { draft.notifyAt = Int(newValue.timeIntervalSince1970 * 1000) }
+  }
+
+  // The first time the picker offers. One that has passed would notify nobody, so only the task's
+  // own can be earlier than now.
+  public var earliestNotifyTime: Date { min(household.now, notifyTime) }
 
   // The photo the task has once it is saved.
   public var photo: TaskPhoto? {

@@ -53,11 +53,14 @@ public final class AppModel {
   public var failure: String?
   // Settings, while it is open.
   public var settings: SettingsModel?
+  public let notifications: NotificationsModel
+  // The task whose notification the person tapped, until its list opens it.
+  public var tapped: UUID?
   private var opening = Opening.loading
   // What stopped the last try at the names, or nil once one got through.
-  private var namesFailure: NamesRequest.Failure?
+  private var namesFailure: ServerRequest.Failure?
   private let engine: SyncEngine
-  private let namesRequest: NamesRequest
+  private let request: ServerRequest
   private let reporter: any SyncReporter
   private let sleeper: any SyncSleeper
   // Whether the server has told the names since the app launched.
@@ -74,6 +77,8 @@ public final class AppModel {
     household: Household,
     server: SyncServer,
     transport: any HTTPTransport,
+    notifications: any NotificationSystem,
+    target: NotificationsModel.Target,
     reporter: any SyncReporter,
     samplePicture: Data?
   ) {
@@ -87,7 +92,9 @@ public final class AppModel {
       household: household,
       engine: engine,
       sync: SyncModel(store: household.store, engine: engine),
-      namesRequest: NamesRequest(server: server, transport: transport),
+      request: ServerRequest(server: server, transport: transport),
+      notifications: notifications,
+      target: target,
       reporter: reporter,
       samplePicture: samplePicture
     )
@@ -97,7 +104,9 @@ public final class AppModel {
     household: Household,
     engine: SyncEngine,
     sync: SyncModel,
-    namesRequest: NamesRequest,
+    request: ServerRequest,
+    notifications: any NotificationSystem,
+    target: NotificationsModel.Target,
     reporter: any SyncReporter,
     sleeper: any SyncSleeper = TaskSleeper(),
     samplePicture: Data? = nil
@@ -105,15 +114,31 @@ public final class AppModel {
     self.household = household
     self.engine = engine
     self.sync = sync
-    self.namesRequest = namesRequest
+    self.request = request
     self.reporter = reporter
     self.sleeper = sleeper
+    self.notifications = NotificationsModel(
+      household: household,
+      sync: sync,
+      request: request,
+      system: notifications,
+      target: target,
+      reporter: reporter,
+      sleeper: sleeper
+    )
     photos = TaskPhotos(household: household, samplePicture: samplePicture)
     observation = household.store.observe(
       People.init,
       onError: { [weak self] error in self?.opening = .failed(error.localizedDescription) },
-      onChange: { [weak self] people in self?.opening = .open(people) }
+      onChange: { [weak self] people in self?.peopleChanged(to: people) }
     )
+  }
+
+  private func peopleChanged(to people: People) {
+    var before: Person?
+    if case .open(let last) = opening { before = last.user }
+    opening = .open(people)
+    if people.user != before { notifications.personChanged() }
   }
 
   public var phase: Phase {
@@ -147,13 +172,22 @@ public final class AppModel {
 
   public func openSettings(for viewer: Viewer) {
     guard settings == nil else { return }
-    settings = SettingsModel(viewer: viewer, engine: engine)
+    settings = SettingsModel(viewer: viewer, engine: engine, notifications: notifications)
+  }
+
+  // Opens the task of a notification that the person tapped, on its list. Settings closes for it,
+  // unless the phone is changing hands.
+  public func openTask(_ id: UUID) {
+    guard settings?.isChanging != true else { return }
+    settings = nil
+    tapped = id
   }
 
   // Follows whether the app is active, which is when it syncs and asks for the names.
   public func setActive(_ active: Bool) {
     sync.start()
     sync.setActive(active)
+    notifications.setActive(active)
     asking?.cancel()
     asking = nil
     guard active, !knowsNames else { return }
@@ -169,8 +203,8 @@ public final class AppModel {
   // the last answer tries again when the app is next active, and one without goes on trying.
   private func askForNames() async {
     repeat {
-      do throws(NamesRequest.Failure) {
-        let names = try await namesRequest.send()
+      do throws(ServerRequest.Failure) {
+        let names = try await request.names()
         guard !Task.isCancelled else { return }
         namesFailure = nil
         knowsNames = true

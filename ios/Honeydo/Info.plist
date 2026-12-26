@@ -8,6 +8,16 @@
   <string>$(HONEYDO_SERVER_URL)</string>
   <key>HoneydoAppKey</key>
   <string>$(HONEYDO_APP_KEY)</string>
+  <key>HoneydoAPSEnvironment</key>
+  <string>$(HONEYDO_APS_ENVIRONMENT)</string>
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>processing</string>
+  </array>
+  <key>BGTaskSchedulerPermittedIdentifiers</key>
+  <array>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER).sending</string>
+  </array>
 #if HONEYDO_DEV
   <key>NSAppTransportSecurity</key>
   <dict>

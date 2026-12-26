@@ -16,12 +16,8 @@ which describes the clocks, the merge, the change feed, requests, photos, and
 the phone's sync engine that the two apps
 [share](architecture.md#shared-sync-code--2026-12-25) in the
 [`app-sync` bundle](app-sync/README.md). Whatever this page leaves out works as
-it does there. So far three parts are built: the
-[shared package](development-workflow.md#shared-package), with the two people, a
-task's fields and limits, and which tasks each person receives; the
-[server](development-workflow.md#server), except for push tokens, notifications,
-the badge, and their part of a restore; and in the [app](ios-app.md), everything
-but snoozes and what a phone does about notifications, its push token included.
+it does there. The [shared package](development-workflow.md#shared-package), the
+[server](development-workflow.md#server), and the [app](ios-app.md) do all of it.
 
 The agent made every decision here on 2026-12-25, for
 [jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2), and
@@ -107,7 +103,7 @@ clock, so fields that change together stay together through a merge.
 | Add to one's own list | `title`, `list`, a `position` on top, and whatever else was set |
 | Assign, whether a new task or one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all four switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
 | Assign back | The same as assigning. The form starts with every switch off |
-| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue: true`, unless the form turned it off. A new `due` or `notifyAt` also writes `snoozedUntil: null` |
+| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. A new `due` or `notifyAt` also writes `snoozedUntil: null` |
 | Make private, or visible again | `private` |
 | Complete, or put back | `completedAt`: now, or `null`. A task put back returns to its old place |
 | Delete, or withdraw | `deleted: true`, for good |
@@ -265,8 +261,10 @@ took the push.
   phone that set or snoozed it could sync.
 - **Once:** a notification stays in the table, marked sent, until 24 hours after
   its time, past which nothing late goes. When two of a task's fall at one time,
-  one is sent. Completing a task again after putting it back is a new
-  completion, so it tells its assigner again.
+  one is sent. One that went to whoever's list the task was on before doesn't
+  count, so a task assigned offline before its time still reminds its new person.
+  Completing a task again after putting it back is a new completion, so it tells
+  its assigner again.
 - **Waking:** the sender sleeps until the next time in the table, the next
   midnight on any registered phone, or a commit.
 
@@ -337,9 +335,10 @@ can read it, since hiding it takes an app extension, which
 [v1 leaves out](product-brief.md#core-only-in-v1--2026-12-25).
 
 **Buttons** run in the background. The app writes an ordinary edit and pushes it
-in the time iOS gives it. When that fails, the edit waits, and the app asks iOS
-for a background task that needs a network. iOS chooses when that runs, so the
-edit goes at the latest when the app is next opened. Until then the server
+in the time iOS gives it. In case that fails, it first asks iOS for a background
+task that needs a network, since iOS can suspend it once that time is up, and it
+cancels the request once the edit is sent. iOS chooses when the task runs, so
+the edit goes at the latest when the app is next opened. Until then the server
 doesn't know, so a snooze can come late.
 
 ### The badge — 2026-12-25

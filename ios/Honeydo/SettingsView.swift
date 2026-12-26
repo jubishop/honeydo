@@ -1,10 +1,11 @@
 import HoneydoKit
 import SwiftUI
 
-// Settings: who uses this phone.
+// Settings: who uses this phone, and how to turn notifications back on.
 struct SettingsView: View {
   @Bindable var model: SettingsModel
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.openURL) private var openURL
 
   var body: some View {
     NavigationStack {
@@ -36,6 +37,7 @@ struct SettingsView: View {
             .foregroundStyle(.muted)
           }
         }
+        if model.hasNotificationsOff { notificationsOff }
       }
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
@@ -49,5 +51,23 @@ struct SettingsView: View {
     // A change that fails says so here.
     .interactiveDismissDisabled(model.isChanging)
     .failureAlert($model.failure)
+  }
+
+  private var notificationsOff: some View {
+    Section {
+      Button("Turn On in iPhone Settings") {
+        guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
+        openURL(url)
+      }
+    } header: {
+      Text("Notifications Are Off")
+        .foregroundStyle(.muted)
+    } footer: {
+      Text(
+        "This phone can't remind you of your tasks, or tell you when one is assigned to you or "
+          + "one you assigned is done."
+      )
+      .foregroundStyle(.muted)
+    }
   }
 }

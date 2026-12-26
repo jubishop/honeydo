@@ -27,7 +27,9 @@ the App Store Connect API with the "Agents" key below.
 **Push key:** the key came from the owner's signed-in Safari, since only the
 developer website creates keys. Apple allows one download, so
 `~/.config/honeydo/keys/AuthKey_H5842PW8XS.p8` on the owner's Mac is the
-original, and the owner's private home repository tracks it as a second copy.
+original, and the owner's private home repository tracks it as a second copy. The
+server reads it, the key ID, and the team ID from its
+[push settings](development-workflow.md#push-notifications).
 Apple allows each team two team-scoped keys per environment, and this one and
 Screenr's fill both, so another app needs topic-specific keys. Those cover one
 environment each, which is why Honeydo's one key is team scoped.

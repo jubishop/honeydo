@@ -60,6 +60,68 @@ struct ListModelTests {
     }
   }
 
+  // The person tapped its notification.
+  @Test func opensATaskByItsIDOnItsOwnList() throws {
+    try withHousehold { household, _ in
+      try household.receiveAssigned("Cake")
+      try household.add("Trash", to: .second)
+      try household.setCompleted(household.task("Cake").id, true)
+      let model = opened(household)
+      try model.open(household.task("Trash").id)
+      #expect(model.form?.draft.title == "Trash")
+      #expect(!model.showsOwnList)
+      try model.open(household.task("Cake").id)
+      #expect(model.form?.draft.title == "Cake")
+      #expect(model.showsOwnList)
+
+      // What the person has begun to change stays open.
+      model.form?.draft.title = "Pie"
+      try model.open(household.task("Trash").id)
+      #expect(model.form?.draft.title == "Pie")
+      #expect(model.showsOwnList)
+    }
+  }
+
+  // Its notification came first, as when the app was closed. Anything the person opens meanwhile
+  // takes its place.
+  @Test func opensATaskOnceThePhoneHasIt() throws {
+    try withHousehold { household, _ in
+      let model = opened(household)
+      func receive(_ id: UUID, _ title: String) throws {
+        let clock = SyncClock(time: 1, counter: 0, phone: UUID())
+        let values: [FieldName: FieldValue] = [
+          .title: .string(title), .list: .id(Person.owner.id), .assignedBy: .id(Person.second.id),
+        ]
+        try household.store.receive([
+          SyncRecord(type: .task, id: id, fields: values.mapValues { SyncField($0, clock: clock) })
+        ])
+      }
+      let (cake, trash) = (UUID(), UUID())
+      model.open(cake)
+      #expect(model.form == nil)
+      try receive(cake, "Cake")
+      // Any change shows what arrived.
+      try household.add("Dishes")
+      try model.setCompleted(household.task("Dishes"), true)
+      #expect(model.form?.draft.title == "Cake")
+
+      model.form = nil
+      model.open(trash)
+      model.add()
+      try receive(trash, "Trash")
+      try model.setCompleted(household.task("Dishes"), false)
+      #expect(model.form?.isNew == true)
+
+      // One that was open before the tap stays too, once the person has typed in it.
+      let rake = UUID()
+      model.open(rake)
+      model.form?.draft.title = "Gutters"
+      try receive(rake, "Rake")
+      try model.setCompleted(household.task("Dishes"), true)
+      #expect(model.form?.draft.title == "Gutters")
+    }
+  }
+
   @Test func aNewTaskStartsOnTheListThatShows() throws {
     try withHousehold { household, _ in
       let model = opened(household)
@@ -270,11 +332,76 @@ struct DueFormTests {
     }
   }
 
-  private func form(_ household: Household) -> TaskFormModel {
+  @Test func whenItsDueNeedsADueTimeWhichTurnsItOn() throws {
+    try withHousehold { household, _ in
+      let form = form(household)
+      form.hasDueDate = true
+      #expect(!form.draft.notifyWhenDue)
+      form.hasDueTime = true
+      #expect(form.draft.notifyWhenDue)
+      form.draft.notifyWhenDue = false
+      form.dueDate += hour
+      #expect(!form.draft.notifyWhenDue)
+      form.hasDueTime = false
+      form.hasDueTime = true
+      #expect(form.draft.notifyWhenDue)
+      form.hasDueDate = false
+      #expect(!form.draft.notifyWhenDue)
+      #expect(!form.hasChanges)
+    }
+  }
+
+  // A time that has passed would notify nobody, so the picker offers none but the one the task has.
+  @Test func anotherTimeStartsAtTheNextHour() throws {
+    try withHousehold { household, time in
+      time.advance(by: 90)
+      let form = form(household)
+      #expect(!form.hasNotifyTime)
+      form.hasNotifyTime = true
+      #expect(form.draft.notifyAt == milliseconds(noon + hour))
+      #expect(form.earliestNotifyTime == noon + 90)
+      form.notifyTime += 24 * hour
+      #expect(form.draft.notifyAt == milliseconds(noon + 25 * hour))
+      form.notifyTime = noon - hour
+      #expect(form.earliestNotifyTime == noon - hour)
+      form.hasNotifyTime = false
+      #expect(!form.hasChanges)
+    }
+  }
+
+  // Assigning a task back starts with its switches off, and choosing the person's own list again
+  // brings back what they were.
+  @Test func eachListOfAReturnedTaskKeepsItsSwitches() throws {
+    try withHousehold { household, _ in
+      try household.receiveAssigned(
+        "Cake",
+        [
+          .due: .integer(milliseconds(noon + hour)), .notifyWhenDue: .bool(true),
+          .notifyAt: .integer(milliseconds(noon)),
+        ]
+      )
+      let form = form(household, try household.task("Cake"))
+      #expect(form.notifyLabel == "Notify")
+      form.draft.list = .second
+      #expect(form.assigns)
+      #expect(form.notifyLabel == "Notify Sam")
+      #expect(!form.draft.notifyWhenDue && form.draft.notifyAt == nil)
+      form.hasNotifyTime = true
+      form.draft.list = .owner
+      #expect(form.draft.notifyWhenDue && form.draft.notifyAt == milliseconds(noon))
+      form.draft.list = .second
+      #expect(!form.draft.notifyWhenDue && form.draft.notifyAt == milliseconds(noon + hour))
+      form.hasNotifyTime = false
+      form.draft.list = .owner
+      #expect(!form.hasChanges)
+    }
+  }
+
+  private func form(_ household: Household, _ task: TaskItem? = nil) -> TaskFormModel {
     TaskFormModel(
       household: household,
       viewer: Viewer(person: .owner, names: testNames),
-      task: nil,
+      task: task,
       list: .owner
     ) {}
   }

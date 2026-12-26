@@ -6,11 +6,15 @@ extension XCUIApplication {
   // fixed time when `now` is given. From "sample-tasks", Sam has assigned Alex "Pick up the cake", due
   // a day from now, and has "Book the dentist" and a completed "Return the drill" on their own list.
   // The first two have the same photo.
+  // iOS asks nothing about notifications, which are "allowed" or "denied". `tapped` is the ID of a
+  // task whose notification launches the app.
   @MainActor
   static func honeydo(
     fresh: Bool = true,
     now: Date? = nil,
-    server: String = "accepting"
+    server: String = "accepting",
+    notifications: String = "allowed",
+    tapped: String? = nil
   ) -> XCUIApplication {
     let app = XCUIApplication()
     if fresh { app.launchEnvironment["HONEYDO_FRESH_DATA"] = "1" }
@@ -18,6 +22,8 @@ extension XCUIApplication {
     if let now {
       app.launchEnvironment["HONEYDO_NOW"] = String(Int(now.timeIntervalSince1970 * 1000))
     }
+    app.launchEnvironment["HONEYDO_NOTIFICATIONS"] = notifications
+    app.launchEnvironment["HONEYDO_NOTIFICATION_TAP"] = tapped
     app.launchEnvironment["HONEYDO_ANIMATIONS"] = "0"
     app.launch()
     return app
@@ -119,11 +125,33 @@ extension XCUIApplication {
     choice.tap()
   }
 
+  // One of the form's switches, scrolled up into view a little at a time, since the keyboard can cover
+  // much of the form, and a swipe would pass the row.
+  @MainActor
+  func formSwitch(_ name: String) -> XCUIElement {
+    let setting = switches[name]
+    let (start, end) = (CGVector(dx: 0.1, dy: 0.5), CGVector(dx: 0.1, dy: 0.35))
+    var drags = 0
+    while drags < 8, !setting.isHittable,
+      !setting.wait(for: \.isHittable, toEqual: true, timeout: 1)
+    {
+      drags += 1
+      coordinate(withNormalizedOffset: start)
+        .press(
+          forDuration: 0.05,
+          thenDragTo: coordinate(withNormalizedOffset: end),
+          withVelocity: .default,
+          thenHoldForDuration: 0.1
+        )
+    }
+    XCTAssertTrue(setting.isHittable, name)
+    return setting
+  }
+
   // Flips one of the form's switches.
   @MainActor
   func flip(_ name: String) {
-    let setting = switches[name]
-    XCTAssertTrue(setting.waitForExistence(timeout: 10), name)
+    let setting = formSwitch(name)
     let before = setting.text
     setting.switches.firstMatch.tap()
     XCTAssertTrue(setting.wait(for: \.text, toEqual: before == "1" ? "0" : "1", timeout: 10), name)

@@ -21,6 +21,21 @@ final class SettingsTests: XCTestCase {
     app.waitForTasks(["Book the dentist"])
   }
 
+  @MainActor
+  func testSaysWhenNotificationsAreOff() throws {
+    let app = XCUIApplication.honeydo(notifications: "denied")
+    app.choose("Alex")
+    app.openSettings()
+    XCTAssertTrue(app.staticTexts["Notifications Are Off"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["Turn On in iPhone Settings"].isHittable)
+    try app.performHoneydoAudit(pushedOff: [
+      "Turn On in iPhone Settings",
+      "This phone can't remind you of your tasks, or tell you when one is assigned to you or one "
+        + "you assigned is done.",
+    ])
+    app.closeSettings()
+  }
+
   // Edits that haven't synced hold the phone back, since they are still the first person's.
   @MainActor
   func testAnOfflinePhoneStaysItsPersons() throws {

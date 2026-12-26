@@ -12,12 +12,21 @@ public struct TestLaunch: Equatable, Sendable {
   // `HONEYDO_FAKE_SERVER=<accepting, sample-tasks, offline, or update-required>`: sync with an
   // in-process fake server instead of the network.
   let fakeServer: FakeServer?
+  // `HONEYDO_NOTIFICATIONS=<allowed or denied>`: notifications that never reach iOS, which then asks
+  // the person nothing.
+  let notifications: FakeNotificationSystem.Permission?
+  // `HONEYDO_NOTIFICATION_TAP=<task ID>`: open this task, as if the person had launched the app by
+  // tapping its notification.
+  public let tapped: UUID?
 
   public init(environment: [String: String], variant: AppConfiguration.Variant) {
     let environment = variant == .dev ? environment : [:]
     freshData = environment["HONEYDO_FRESH_DATA"] == "1"
     animates = environment["HONEYDO_ANIMATIONS"] != "0"
     fakeServer = environment["HONEYDO_FAKE_SERVER"].flatMap(FakeServer.init(rawValue:))
+    notifications = environment["HONEYDO_NOTIFICATIONS"]
+      .flatMap(FakeNotificationSystem.Permission.init(rawValue:))
+    tapped = environment["HONEYDO_NOTIFICATION_TAP"].flatMap(UUID.init(uuidString:))
     if let text = environment["HONEYDO_NOW"], let milliseconds = Int(text) {
       now = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
     } else {
@@ -30,6 +39,12 @@ public struct TestLaunch: Equatable, Sendable {
   // The fake server's transport, or the network's.
   public var transport: any HTTPTransport {
     fakeServer?.transport(at: time.milliseconds) ?? URLSessionTransport()
+  }
+
+  // The stand-in for iOS's notifications, or nil for iOS's own.
+  @MainActor public var notificationSystem: (any NotificationSystem)? {
+    guard let notifications else { return nil }
+    return FakeNotificationSystem(notifications)
   }
 
   // What the photo library gives beside a fake server, in place of the system's photo picker.

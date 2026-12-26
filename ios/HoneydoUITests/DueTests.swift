@@ -42,7 +42,8 @@ final class DueTests: XCTestCase {
     // Without its time, a task is due that day, and without its date, whenever.
     tomorrow.edit("Call the plumber")
     try tomorrow.performHoneydoAudit(pushedOff: [
-      "Due Time", "Time", one, "Private", "Sam can't see a private task.", "Delete Task",
+      "Due Time", "Time", one, "Notify", "When it's due", "At another time", "Private",
+      "Sam can't see a private task.", "Delete Task",
     ])
     tomorrow.flip("Due Time")
     tomorrow.finishForm("Save")

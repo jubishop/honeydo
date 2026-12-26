@@ -19,7 +19,9 @@ final class OwnListTests: XCTestCase {
     try app.performHoneydoAudit()
 
     app.edit("Clean the gutters")
-    try app.performHoneydoAudit(pushedOff: ["Sam can't see a private task.", "Delete Task"])
+    try app.performHoneydoAudit(pushedOff: [
+      "At another time", "Private", "Sam can't see a private task.", "Delete Task",
+    ])
     app.textFields["Title"].replaceText("Clean the back gutters")
     app.textFields["Note"].tap()
     app.textFields["Note"].typeText("The ladder is in the shed")

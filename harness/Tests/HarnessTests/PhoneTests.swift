@@ -4,7 +4,6 @@ import AppSyncPhone
 import AppSyncServer
 import Foundation
 import HoneydoSync
-import Observation
 import Testing
 
 @testable import HoneydoKit
@@ -65,7 +64,6 @@ struct PhoneTests {
 
       phone.link.reconnect()
       #expect(await phone.change(to: .second))
-      #expect(try phone.records().isEmpty)
       #expect(try await server.settle(phone, ann, ben) == [])
       #expect(try phone.open(.second) == ben.open(.second))
       #expect(Set(try phone.open(.second)) == ["Dishes", "Secret"])
@@ -143,20 +141,7 @@ struct PhoneTests {
     try ann.add("Dishes", to: .second)
     try await server.session([ann]) { #expect(await ann.sync() == .synced) }
     try await server.session([phone], minimumBuild: minimumBuild, clock: clock) { @MainActor in
-      let app = AppModel(
-        household: phone.household,
-        engine: phone.engine,
-        sync: SyncModel(
-          store: phone.store,
-          engine: phone.engine,
-          sleeper: clock,
-          photoSleeper: clock,
-          network: SteadyNetwork()
-        ),
-        namesRequest: NamesRequest(server: phone.server, transport: phone.link),
-        reporter: phone.reporter,
-        sleeper: clock
-      )
+      let app = phone.app(sleeper: clock)
       defer {
         app.setActive(false)
         app.sync.stop()
@@ -171,30 +156,12 @@ extension TestPhone {
   // Has Settings make the phone someone else's, and returns whether it did.
   @MainActor
   fileprivate func change(to person: Person) async -> Bool {
-    let settings = SettingsModel(viewer: Viewer(person: .owner, names: names), engine: engine)
+    let app = app()
+    app.openSettings(for: Viewer(person: .owner, names: names))
+    guard let settings = app.settings else { return false }
     settings.selection = person
     await settings.change?.value
     #expect((settings.failure == nil) == (settings.selection == person))
     return settings.selection == person
-  }
-}
-
-private struct SteadyNetwork: NetworkMonitor {
-  func paths() -> AsyncStream<Bool> {
-    AsyncStream { $0.yield(true) }
-  }
-}
-
-// Waits until `condition`, which reads a model, holds, or the test is cancelled.
-@MainActor
-private func until(_ condition: @escaping @MainActor () -> Bool) async {
-  while !condition(), !Task.isCancelled {
-    let (changes, change) = AsyncStream.makeStream(of: Void.self)
-    withObservationTracking {
-      _ = condition()
-    } onChange: {
-      change.finish()
-    }
-    for await _ in changes {}
   }
 }

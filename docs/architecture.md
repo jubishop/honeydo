@@ -10,8 +10,7 @@ sync code. So far the [app](ios-app.md), the
 [shared package](development-workflow.md#shared-package), the
 [server](development-workflow.md#server), and the
 [harness](development-workflow.md#harness) exist, and the server
-[deploys](development-workflow.md#deployment) to `knight`, but nothing notifies
-anyone. The
+[deploys](development-workflow.md#deployment) to `knight`. The
 [product brief](product-brief.md) defines what it does, and the
 [sync design](sync-design.md) its data model, what each phone receives, and how
 notifications are scheduled and sent.

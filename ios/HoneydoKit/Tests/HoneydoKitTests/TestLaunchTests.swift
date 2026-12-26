@@ -1,3 +1,4 @@
+import AppSync
 import AppSyncPhone
 import Foundation
 import HoneydoSync
@@ -8,10 +9,16 @@ import Testing
 struct TestLaunchTests {
   private let environment = [
     "HONEYDO_FRESH_DATA": "1", "HONEYDO_NOW": "1798228800000", "HONEYDO_ANIMATIONS": "0",
-    "HONEYDO_FAKE_SERVER": "sample-tasks",
+    "HONEYDO_FAKE_SERVER": "sample-tasks", "HONEYDO_NOTIFICATIONS": "denied",
+    "HONEYDO_NOTIFICATION_TAP": "5A000000-0000-4000-8000-000000000001",
   ]
 
-  @Test func devReadsTheEnvironment() throws {
+  @MainActor
+  @Test func devReadsTheEnvironment() async throws {
+    let launch = TestLaunch(environment: environment, variant: .dev)
+    let notifications = try #require(launch.notificationSystem)
+    #expect(await notifications.permission() == .denied)
+    #expect(launch.tapped == SampleTasks.records(at: 0).first?.id)
     try withTemporaryDirectory { directory in
       let launch = TestLaunch(environment: environment, variant: .dev)
       #expect(!launch.animates)
@@ -35,8 +42,8 @@ struct TestLaunchTests {
     let outcome = await engine.sync()
     let photo = await engine.movePhoto(.download)
     let names: PersonNames?
-    do throws(NamesRequest.Failure) {
-      names = try await NamesRequest(server: testServer, transport: launch.transport).send()
+    do throws(ServerRequest.Failure) {
+      names = try await ServerRequest(server: testServer, transport: launch.transport).names()
     } catch {
       #expect(error == (server == .offline ? .offline : .updateRequired))
       names = nil
@@ -99,11 +106,14 @@ struct TestLaunchTests {
     }
   }
 
+  @MainActor
   @Test func releaseIgnoresIt() {
     let launch = TestLaunch(environment: environment, variant: .release)
     #expect(launch == TestLaunch(environment: [:], variant: .release))
     #expect(launch.animates)
     #expect(launch.transport is URLSessionTransport)
+    #expect(launch.notificationSystem == nil)
+    #expect(launch.tapped == nil)
     #expect(launch.samplePicture == nil)
   }
 }

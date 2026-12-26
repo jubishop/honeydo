@@ -12,6 +12,7 @@ HONEYDO_APP_ICON = DevAppIcon
 HONEYDO_SERVER_URL = http:/$()/localhost:3100
 // Not a secret: a local server accepts it, and the production server never does.
 HONEYDO_APP_KEY = honeydo-local-development-key
+HONEYDO_APS_ENVIRONMENT = development
 // Honeydo/Info.plist allows local networking only for Dev.
 INFOPLIST_PREPROCESSOR_DEFINITIONS = HONEYDO_DEV=1
 

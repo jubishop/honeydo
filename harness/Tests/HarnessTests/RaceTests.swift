@@ -8,7 +8,7 @@ import Testing
 
 @testable import HoneydoKit
 
-// Each row of the design's merge outcomes, but those about notifications alone, and more edits at
+// Each row of the design's merge outcomes, but what they say of notifications, and more edits at
 // once. The phones act before any of them syncs again, then sync in either order, and all three show
 // the same outcome.
 struct RaceTests {

@@ -258,7 +258,7 @@ private struct TaskReadingView: View {
         if task.start != nil || task.due != nil {
           Section {
             if let start = model.start(task) {
-              LabeledContent(model.isWaiting(task) ? "Starts" : "Started") {
+              LabeledContent(model.startsLater(task) ? "Starts" : "Started") {
                 Text(start).foregroundStyle(.muted)
               }
             }

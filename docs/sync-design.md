@@ -112,7 +112,7 @@ clock, so fields that change together stay together through a merge.
 | Complete, or put back | `completedAt`: now, or `null`. A task put back returns to its old place |
 | Delete, or withdraw | `deleted: true`, for good |
 | Drag | `position` |
-| Sort | `position`, for each open task with a due date |
+| Sort | `position`, for each open task with a due date that isn't still to start |
 | Snooze | `snoozedUntil` |
 
 Withdrawing is deleting by whoever assigned the task. It doesn't move the task

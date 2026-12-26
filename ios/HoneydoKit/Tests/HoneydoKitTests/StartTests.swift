@@ -295,6 +295,21 @@ struct StartingTests {
     await until { model.list?.open.map(\.title) == ["Trip"] }
   }
 
+  // The sheet that reads the other person's task says when it starts, or that it has.
+  @Test func aTaskCompletedBeforeItStartsStillStartsLater() throws {
+    let time = FakeTime()
+    let household = try syncingHousehold(of: .owner, at: time)
+    try household.receiveSams(
+      "Trip",
+      [.start: .string("2026-12-26"), .completedAt: .integer(milliseconds(noon))]
+    )
+    let (model, _) = opened(household)
+    let trip = try household.task("Trip")
+    #expect(model.startsLater(trip) && !model.isWaiting(trip))
+    time.advance(by: 12 * hour)
+    #expect(!model.startsLater(trip))
+  }
+
   // One that starts sooner takes the wait over, and one that starts during a drag comes after it.
   @Test func theWaitFollowsTheListsAndHoldsForADrag() async throws {
     let time = FakeTime()

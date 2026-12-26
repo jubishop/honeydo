@@ -258,6 +258,11 @@ public final class ListModel {
     task.isWaiting(at: household.now, in: household.calendar)
   }
 
+  // Whether a task's start is still to come, which it can be for a completed one that no longer waits.
+  public func startsLater(_ task: TaskItem) -> Bool {
+    task.start?.isAhead(of: household.now, in: household.calendar) == true
+  }
+
   // When a task starts or started, as of now, or nil when it has no start date.
   public func start(_ task: TaskItem) -> String? {
     task.start?.text(at: household.now, in: household.calendar)

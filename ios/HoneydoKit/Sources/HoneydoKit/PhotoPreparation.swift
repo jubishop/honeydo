@@ -16,9 +16,9 @@ public struct PreparedPhoto: Hashable, Sendable {
 }
 
 // Turns a picture from the camera or library into a task's photo, or a screenshot into one that
-// feedback can carry: all of it, upright, at most 1,600 pixels on its long side, and encoded as a JPEG
-// of at most 1 MiB, lowering the quality and size until it fits. The JPEG is drawn from the pixels alone, so the original's metadata, such as where
-// it was taken, stays on the phone.
+// feedback can carry: all of it, upright, at most 1,600 pixels on its long side, and encoded as a
+// JPEG of at most 1 MiB, lowering the quality and size until it fits. The JPEG is drawn from the
+// pixels alone, so the original's metadata, such as where it was taken, stays on the phone.
 enum PhotoPreparation {
   enum Failure: Error, Equatable {
     case unreadable

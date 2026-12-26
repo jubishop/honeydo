@@ -13,14 +13,18 @@ It ends with
 It records only what differs from Groceries'
 [sync design](https://github.com/jubishop/groceries/blob/main/docs/sync-design.md),
 which describes the clocks, the merge, the change feed, requests, photos, and
-the phone's sync engine that the two apps are to
-[share](architecture.md#shared-sync-code--2026-12-25). Whatever this page leaves
-out works as it does there. None of it is built yet.
+the phone's sync engine that the two apps
+[share](architecture.md#shared-sync-code--2026-12-25) in the
+[`app-sync` bundle](app-sync/README.md). Whatever this page leaves out works as
+it does there. So far only the
+[shared package](development-workflow.md#shared-package) is built: the two
+people, a task's fields and limits, and which tasks each person receives.
 
 The agent made every decision here on 2026-12-25, for
 [jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2), and
 corrected some on 2026-12-26, for
-[jubishop/honeydo#19](https://github.com/jubishop/honeydo/issues/19). They rest
+[jubishop/honeydo#19](https://github.com/jubishop/honeydo/issues/19) and
+[jubishop/honeydo#7](https://github.com/jubishop/honeydo/issues/7). They rest
 on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -28,9 +32,8 @@ on the owner's in the [product brief](product-brief.md) and the
 
 **Decision (agent):** The shared package names exactly two people by fixed
 random IDs. Each install of the app makes an ID of its own, which stamps its
-clocks and names its push token, apart from who uses it. Groceries is moving to
-the same split in
-[jubishop/groceries#152](https://github.com/jubishop/groceries/issues/152).
+clocks and names its push token, apart from who uses it. The bundle and
+Groceries, which have the same split, call that the phone ID.
 
 - **Names** come from the server's environment, as `HONEYDO_OWNER_NAME` and
   `HONEYDO_SECOND_PERSON_NAME`, and it won't start without both. The app asks
@@ -47,7 +50,8 @@ the same split in
   photo it holds and its feed cursor, and becomes the other person's, keeping
   its install ID and latest clock. Then it registers its token again and pulls
   from the beginning. After that sync it clears its delivered notifications once
-  more, since a push already sent can still arrive.
+  more, since a push already sent can still arrive. An edit made during the
+  change stops it, and the phone then only registers its token again.
 
 **Why:** Two installs that shared a clock ID could each keep a different write
 for good. A phone that changes hands must not go on holding, showing, or being
@@ -157,11 +161,16 @@ transaction:
   everything written meanwhile, and the phone then fetches its photo.
 - **Photos:** the server gives a person a photo only while their feed carries a
   task that names it, and otherwise answers 404, as for one it lacks.
+- **A replaced photo** leaves the task on the server as soon as the rest of the
+  edit arrives, and the new one takes its place once it uploads. Until then the
+  other phone shows none. Otherwise a task shared meanwhile would show the photo
+  it had while it was private.
 - **Rejections:** the server's copy goes back with a rejection only if the
   person's feed carries it.
 - **Never sent too soon:** a phone creates a task in one write and pushes edits
-  oldest first. So the server learns that a task is private no later than it
-  learns anything written while it was.
+  oldest first. A write that has to go again, because the server lacks a photo
+  it names, takes the task's later ones along. So the server learns that a task
+  is private no later than it learns anything written while it was.
 - **When a phone pushes a task its person's feed doesn't carry,** as after a
   restore or a write to a task it no longer holds, the server adds the task's
   removal to that feed, unless one is still on its way to that phone. If a
@@ -393,10 +402,10 @@ Photos keep Groceries' limits but aren't cropped.
 ## What the shared code must let an app define
 
 [jubishop/project-starter#249](https://github.com/jubishop/project-starter/issues/249)
-builds the shared bundle from this list. For each part it gives what the app
+built the [`app-sync` bundle](app-sync/README.md) from this list, and the
+bundle's page gives the interface. For each part, the list says what the app
 supplies, what the shared code guarantees, and how Groceries fits with its
-behavior, stored data, and wire format unchanged. The interface's names and the
-bundle's own storage are that issue's to choose.
+behavior, stored data, and wire format unchanged.
 
 ### Feeds
 
@@ -465,10 +474,16 @@ and makes the JPEG itself, since Groceries crops and Honeydo doesn't.
   and drops a download that finishes later.
 - **When it is carried again,** the phone fetches the photo as for a new record,
   even if an earlier `GET` got 404.
+- **Replacing one,** when feeds differ, clears the field on the server until the
+  new photo uploads. The clear has the clock just before the edit's, which every
+  edit leaves unused, so the new photo wins. A photo field that can change must
+  therefore allow `null`.
+- **A record that names a photo the server lacks** goes again with the later
+  writes to it that are ready, so none of them arrives first.
 - **The sweep** keeps a photo that any record names, whichever feeds carry it.
 
 **Groceries** has one feed, so a `GET` answers any member for any photo the
-server holds, as now.
+server holds, and a photo stays until the one that replaces it uploads.
 
 ### Records
 
@@ -520,7 +535,8 @@ its old member ID as its install ID.
   before, if any, and after, the fields the phone pushed with their clocks, the
   member, the client header, and the time of arrival. It can read records and use
   the app's tables, but not change records. If it throws, the whole push rolls
-  back. Honeydo's updates its notifications and badge counts there.
+  back, even when it throws a reason to reject the record. Honeydo's updates its
+  notifications and badge counts there.
 - **A rotation hook,** in the transaction that rotates the feeds. Honeydo's does
   its part of [a restore](#restoring-a-backup--2026-12-26) there.
 - Its own routes, each saying whether it needs a member, and its own
@@ -542,9 +558,9 @@ and time source for tests, and what to do with sync's problems, as Groceries
 does now.
 
 **The shared code guarantees** that an edit made while the app isn't active,
-even one iOS launched it for, can run cycles until the outbox is sent or time
-runs out, and says whether anything still waits. Honeydo calls that from a
-notification's button and a background task, as Groceries does from Siri. An app
+even one iOS launched it for, can run cycles until nothing waits to be sent, the
+full push that follows a restore included, or time runs out, and says which.
+Honeydo calls that from a notification's button and a background task. An app
 sees what sync changed by observing the database, so it needs no hook there.
 
 ### The harness

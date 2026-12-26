@@ -15,6 +15,9 @@ struct BuildSettingsTests {
     #expect(commit.wholeMatch(of: /[0-9a-f]{40}/) != nil)
     let security = info["NSAppTransportSecurity"] as? [String: Any]
     #expect(security?["NSAllowsLocalNetworking"] as? Bool == true)
+    let icons = info["CFBundleIcons"] as? [String: Any]
+    let primaryIcon = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+    #expect(primaryIcon?["CFBundleIconName"] as? String == "DevAppIcon")
   }
 
   @Test func runsOnIPhoneInPortraitOnly() {

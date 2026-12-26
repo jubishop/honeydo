@@ -21,6 +21,7 @@ Simulator runtime, which `xcodebuild -downloadPlatform iOS` installs.
 | `ios/Honeydo.xcodeproj` | The Honeydo app, the HoneydoAppTests and HoneydoUITests targets, and the shared Honeydo scheme. |
 | `ios/Config/` | The `.xcconfig` build settings. |
 | `ios/Honeydo/` | The app target: the app lifecycle, its SwiftUI views, assets, and `Info.plist`. |
+| `ios/Icons/` | The script that draws the [app icons](#app-icons). |
 | `ios/HoneydoAppTests/` | Hosted tests, which run inside Honeydo Dev. |
 | `ios/HoneydoUITests/` | XCUITest UI tests. |
 | `ios/HoneydoKit/` | A local Swift package of the app's logic: `Sources/HoneydoKit` and `Tests/HoneydoKitTests`. |
@@ -45,6 +46,7 @@ configuration named Debug, so the names stay Debug and Release.
 | Runs on | The Simulator | iPhones, through TestFlight |
 | Server | `http://localhost:3100` | `https://honeydo.jubishop.com` |
 | App key | The local server's development key | From `Config/AppKey.xcconfig`; see [app key](#app-key) |
+| Icon | `DevAppIcon`, light honey | `AppIcon`, honey |
 
 `Config/Base.xcconfig` holds the shared settings, `Dev.xcconfig` and
 `Release.xcconfig` the variant values, and `Honeydo.xcconfig`,
@@ -81,6 +83,18 @@ target's Check App Key build phase runs only when archiving, and fails the
 archive when the key is empty or has any other character, which
 `AppConfiguration` would reject at launch, so no build for testers lacks a
 usable key. Release builds for the Simulator, such as the checks', need no key.
+
+## App icons
+
+`swift ios/Icons/generate-app-icons.swift` draws both app icons into
+`Honeydo/Assets.xcassets`: a white honeycomb cell whose outline runs on into a
+checkmark, on honey, `#D07C00`, for Honeydo, and on the lighter dark-mode
+accent, `#FFC24D`, for Honeydo Dev. After changing the drawing, run it and
+commit the images. Each is one opaque 1024-pixel PNG, since App Store Connect
+rejects an icon with an alpha channel, and iOS rounds the corners.
+`HONEYDO_APP_ICON` in each variant's `.xcconfig` file picks the variant's icon.
+The drawing isn't an SF Symbol, since Apple's SF Symbols license excludes app
+icons.
 
 ## Local database
 

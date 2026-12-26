@@ -5,10 +5,10 @@ status: current
 # Running Honeydo
 
 This page lists the Apple and Sentry records Honeydo runs on, created on
-2026-12-25 for jubishop/honeydo#5 and jubishop/honeydo#6. App IDs, record IDs,
-key IDs, and the iOS DSN identify records and are not secret. Never put a
-private key, token, or the server DSN in this public repository, an issue, a
-PR, or a log.
+2026-12-25 for jubishop/honeydo#5 and jubishop/honeydo#6, and its
+[production server](#production-server)'s. App IDs, record IDs, key IDs, and the
+iOS DSN identify records and are not secret. Never put a private key, token, or
+the server DSN in this public repository, an issue, a PR, or a log.
 
 ## Apple Developer
 
@@ -66,7 +66,7 @@ feedback spam detection off. `honeydo-ios` also has the
 | Record | Purpose |
 | --- | --- |
 | Project `honeydo-ios` (Apple iOS), ID `4512666709983232` | App crashes, errors, and feedback |
-| Project `honeydo-server` (Other), ID `4512666710048768` | The Swift server's failure reports |
+| Project `honeydo-server` (Other), ID `4512666710048768` | The Swift server's failure reports; its DSN is in production's `app.env` |
 | Internal integration "honeydo GitHub Sentry intake", slug `honeydo-github-sentry-intake-0146fa`, with `org:read`, `project:read`, `event:read`, and `event:write` | Its token, ID `11282768`, is the `SENTRY_AUTH_TOKEN` secret of this repository's GitHub `sentry` environment, which accepts only `main`, for the [Sentry intake](development-workflow.md#sentry-intake-and-triage); no other copy exists |
 
 The `honeydo-ios` DSN is public, because the Release app is to contain it:
@@ -81,3 +81,26 @@ one came from the owner's signed-in Safari, through Sentry's
 token, created the integration. To replace the token, mint a new one the same
 way, store it with `gh secret set SENTRY_AUTH_TOKEN --env sentry`, and delete
 the old one.
+
+## Production server
+
+The server runs on the shared VPS `knight`, as
+[deployment](development-workflow.md#deployment) describes, on these records,
+created on 2026-12-26 for jubishop/honeydo#11. Their credentials stay in
+`/etc/honeydo` on `knight`, the owner's `~/.config/honeydo`, and the GitHub
+environment's secrets.
+
+| Record | Purpose |
+| --- | --- |
+| Cloudflare DNS record `honeydo.jubishop.com`, a proxied `A` record to `knight` | The public hostname, with no Cloudflare Access, since the server checks its own app key |
+| Configuration Rule "Honeydo strict origin TLS" in `jubishop.com` | Full (strict) TLS to the origin for that hostname |
+| Cloudflare Origin CA certificate for `honeydo.jubishop.com`, ECDSA, expiring 2041-12-22 | The certificate Caddy serves from `/etc/caddy/certs/honeydo.pem` |
+| R2 bucket `honeydo-backups`, private, Standard, in western North America | The restic repository for backups |
+| Cloudflare account token "Honeydo VPS backups", with Workers R2 Storage Bucket Item Write on that bucket only | The backups' object credential in `backup.env` |
+| GitHub environment `production`, deploying only from `main` | The deploy job's secrets: `VPS_DEPLOY_HOST`, `VPS_DEPLOY_KEY`, `VPS_DEPLOY_KNOWN_HOSTS`, `TS_OAUTH_CLIENT_ID`, and `TS_AUDIENCE` |
+| Deploy key `honeydo-github-actions-production`, Ed25519 | `VPS_DEPLOY_KEY`, whose forced command on `knight` runs only `/usr/local/sbin/honeydo-receive-release` |
+| Tailscale federated identity "Honeydo", `Ts7bVv4Bq611CNTRL-kfpu2GcGiA21CNTRL`, with the writable `auth_keys` scope and `tag:ci`, limited to the subject `repo:jubishop@13165/honeydo@1512208748:environment:production` | Lets the deploy job join the tailnet as an ephemeral `tag:ci` node; its client ID and audience are `TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE` |
+| UptimeRobot keyword monitor "Keyword on honeydo.jubishop.com/health", ID `805170732` | Sends `GET https://honeydo.jubishop.com/health` every five minutes and emails the owner when the answer lacks `ok`. Keep it on `GET`, since the server answers `HEAD /health` with 401 |
+
+Agents created all of them, with the keys in the owner's `~/.env`, the `gh`
+sign-in, and SSH, and can replace them the same way.

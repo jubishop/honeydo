@@ -1,0 +1,7 @@
+# Honeydo's site in knight's shared Caddyfile. Apply a change there by hand,
+# keeping every other site; deployment stops while the two differ.
+honeydo.jubishop.com {
+    tls /etc/caddy/certs/honeydo.pem /etc/caddy/certs/honeydo.key
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3100
+}

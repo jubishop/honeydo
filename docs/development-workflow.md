@@ -29,10 +29,11 @@ Follow the [check schedule](foundation/engineering-policy.md#checks).
 `bin/check --full` runs the foundation checks, then `bin/check-application`,
 which on a Mac with Xcode runs `bin/check-ios --reuse`, the
 [Swift checks](#swift-checks). Elsewhere it runs only the
-[shared package](#shared-package)'s and the [server](#server)'s tests. Hosted CI
-does that on Linux, in the `swift:latest` container, so it checks neither the
-formatting nor the app. Beside it, CI's `release` job builds and smoke tests the
-server's [static binary](#static-binary).
+[shared package](#shared-package)'s and the [server](#server)'s tests. Hosted
+CI's `repository` job does that on Linux, in the `swift:latest` container, so it
+checks neither the formatting nor the app. Its `release` job builds and smoke
+tests the server's [static binary](#static-binary), and its `check` job passes
+only when both others do, before a push to `main` [deploys](#deployment).
 
 ### Swift checks
 
@@ -183,13 +184,64 @@ iPhone app need:
 
 ## Deployment
 
-Nothing deploys yet. The server is to deploy to the VPS `knight` through the
-[`vps-service` bundle](vps-service/README.md), whose settings are recorded but
-whose host setup isn't done. Those settings run the server's
-[static binary](#static-binary), which CI builds but doesn't package yet. When
-the project first deploys, describe how it deploys, how nonfunctional changes
-skip deployment, and the manual override, following the
-[deployment policy](foundation/engineering-policy.md#deployment-decisions).
+The server runs on the VPS `knight` as `honeydo-web.service`, deployed by
+Project Starter's `vps-service` bundle, whose [page](vps-service/README.md)
+describes the deploy kit, releases, isolation, backups, and recovery. Its
+settings are under `bundles.vps-service` in `.project-starter.json`: the
+`honeydo` user, loopback port 3100, `HONEYDO_DATA_DIRECTORY=/var/lib/honeydo`,
+and backups of `honeydo.sqlite` and `photos/`.
+[Running Honeydo](running-honeydo.md#production-server) lists the records it
+runs on.
+
+- **Deploys:** a push to `main` runs the check workflow, whose `release` job
+  packages the [static binary](#static-binary) with its `REVISION`. Once the
+  `check` job, which gathers the other jobs' results, passes, the `deploy` job
+  hands the release to `knight`. There the database is backed up,
+  `/opt/honeydo/current` switches to the release, and `honeydo-web` restarts,
+  rolling back unless `/health` answers. The job then requires
+  `https://honeydo.jubishop.com/health` to answer through Cloudflare. The server
+  migrates its database when it starts, so the settings list no activation
+  commands, and a rollback keeps the migrations, so keep each compatible with
+  the release before it.
+- **Skipping:** a push of only Markdown runs no checks and deploys nothing. Any
+  other commit that changes nothing a release or the deploy kit holds, such as
+  one to the iPhone app, a test, or tooling, skips deployment when it ends with
+  the trailers `Honeydo-Deploy: skip` and `Honeydo-Deploy-Reason: <why>`, as
+  [skipping a deployment](vps-service/README.md#skipping-a-deployment)
+  describes. Project Starter's syncs take them from `syncCommitTrailers` in
+  `.project-starter.json`.
+- **Manual override:** run the Repository checks workflow on `main`, as
+  `gh workflow run check.yml --ref main` does, which always deploys.
+- **Deploy kit:** a change to `ops/vps-service/`, `ops/Caddyfile`, or the
+  bundle's settings changes the kit, so install it before that change deploys,
+  from a trusted checkout, with
+  `bin/install-deploy-kit root@<knight's tailnet address> <revision>`.
+- **Secrets:** `/etc/honeydo/app.env`, readable only by root, holds
+  `HONEYDO_APP_KEY`, the two people's names, and `SENTRY_DSN`, plus
+  `HONEYDO_IOS_MINIMUM_BUILD` when one is set. `/etc/honeydo/backup.env` holds
+  the backup and alert settings. The owner's `~/.config/honeydo` has recovery
+  copies of both, and vps-infra's alert settings sync keeps `backup.env`'s alert
+  lines current in both places. After changing `app.env`, restart `honeydo-web`.
+
+### Restoring a backup
+
+Restore as [restoring data](vps-service/README.md#restoring-data) describes,
+with one more step: after step 4 installs the restored database, and before step
+5 starts the units, rotate the feeds as root, as
+[restoring a backup](sync-design.md#restoring-a-backup--2026-12-26) requires, so
+every phone reconciles:
+
+```sh
+systemd-run --quiet --wait --pipe --uid=honeydo --gid=honeydo \
+  --property=EnvironmentFile=/etc/honeydo/app.env \
+  --setenv=HONEYDO_DATA_DIRECTORY=/var/lib/honeydo \
+  /opt/honeydo/current/honeydo-server rotate-feed
+```
+
+It prints each feed's new ID. It needs the people's names, so it reads
+`app.env`, as the service does. Without the rotation, a phone that pulled past
+the restored `head` can silently skip the writes that reuse sequence numbers it
+already passed.
 
 ## Sentry intake and triage
 

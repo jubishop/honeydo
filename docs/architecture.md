@@ -1,0 +1,93 @@
+---
+status: current
+---
+
+# Architecture
+
+Honeydo is to be a Swift iPhone app and a Swift sync server on the VPS `knight`,
+modeled on [Groceries](https://github.com/jubishop/groceries) and sharing its
+sync code. None of it is built yet. The [product brief](product-brief.md)
+defines what it does.
+
+The owner made these decisions on 2026-12-25, except those marked as the
+agent's.
+
+## Accepted decisions
+
+### Groceries' stack — 2026-12-25
+
+**Decision:** The app is native Swift with a local database, and works offline.
+It syncs through Honeydo's own server, separate from Groceries', written in
+Swift with SQLite and running on `knight`. The app uses GRDB and the server
+Hummingbird and SQLiteNIO, as Groceries' do (agent).
+
+**Why:** Groceries already proves this design and its tooling for the same
+household, and a server can send push notifications.
+
+**Rejected:** CloudKit sharing, which needs no server but can't be tested
+automatically and is hard to debug.
+
+### Shared sync code — 2026-12-25
+
+**Decision:** Groceries' sync code moves into a Project Starter bundle first,
+Groceries moves onto it, and Honeydo is built on it. It covers what isn't about
+groceries: clocks, merging, the phone's offline queue and sync engine, and the
+server's change feed.
+
+**Why:** The owner wants no second copy to drift, as with the `ios-app` and
+`vps-service` bundles. The accepted cost is that Honeydo waits for it, and that
+Groceries' working code changes.
+
+**Rejected:** starting from a copy and sharing later, which the agent
+recommended for a sooner v1.
+
+### What each phone may see and change — 2026-12-25
+
+**Decision (agent):** The server decides both. It sends each phone only the
+tasks its person may see, so a private task never reaches the other phone, and
+it refuses a change that the
+[product brief](product-brief.md#each-persons-own-list--2026-12-25) doesn't
+allow. A task made private after the other phone has it disappears there.
+
+**Why:** Groceries sends every phone everything, so this is the main way
+Honeydo's sync differs, and the shared code has to allow for it. A task that is
+only hidden by the app would still sit in the other phone's database.
+
+### The server sends every notification — 2026-12-25
+
+**Decision (agent):** The server sends all notifications through Apple's push
+service, including those at a task's due date or time, rather than the phone
+scheduling its own.
+
+**Why:** A phone that hasn't opened the app since a task was assigned doesn't
+know of the task, so it couldn't schedule its notification. One sender also
+can't notify twice. The accepted cost is that a task created offline can't
+notify until the phone syncs.
+
+### App key gate — 2026-12-25
+
+**Decision (agent):** As in Groceries, a build-time app key, injected from
+`~/.config/honeydo` and never committed, goes with every request, and the server
+rejects any request without it. The two people's names live only in the server's
+own configuration.
+
+**Why:** With no sign-in, the server still has to refuse other clients, and this
+repository is public.
+
+### Repository layout — 2026-12-25
+
+**Decision (agent):** As in Groceries, `ios/` holds the Xcode project, a thin
+app target, and the HoneydoKit package; `shared/` the record types and rules the
+app and server share; `server/` the server; and `harness/` the tests that sync
+two phones with it. Bundles sync their Swift packages into `Packages/`.
+
+**Why:** One test run can then cover two phones and the server.
+
+### Names and identifiers — 2026-12-25
+
+**Decision (agent, routine):** The domain is `honeydo.jubishop.com`, the server
+listens on loopback port 3100, the bundle ID is
+`com.artisanalsoftware.Honeydo`, and the Sentry projects are to be `honeydo-ios`
+and `honeydo-server` in the `artisanal-software` organization.
+
+**Why:** They follow Groceries' pattern, and no app on `knight` uses that port.

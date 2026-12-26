@@ -62,6 +62,9 @@ public final class AppModel {
   private let engine: SyncEngine
   private let request: ServerRequest
   private let reporter: any SyncReporter
+  // Where the Send Feedback form sends, or nil in a build that sends none.
+  private let feedback: (any FeedbackSender)?
+  private let onPerson: @MainActor (Person) -> Void
   private let sleeper: any SyncSleeper
   // Whether the server has told the names since the app launched.
   @ObservationIgnored private var knowsNames = false
@@ -72,7 +75,7 @@ public final class AppModel {
   @ObservationIgnored private var observation: AnyDatabaseCancellable?
 
   // Tests set what sync and the tries at the names wait by. `samplePicture` takes the place of the
-  // photo library.
+  // photo library. `onPerson` gets whoever uses the phone, at launch and whenever that changes.
   public convenience init(
     household: Household,
     server: SyncServer,
@@ -80,7 +83,9 @@ public final class AppModel {
     notifications: any NotificationSystem,
     target: NotificationsModel.Target,
     reporter: any SyncReporter,
-    samplePicture: Data?
+    feedback: (any FeedbackSender)?,
+    samplePicture: Data?,
+    onPerson: @escaping @MainActor (Person) -> Void
   ) {
     let engine = SyncEngine(
       store: household.store,
@@ -96,7 +101,9 @@ public final class AppModel {
       notifications: notifications,
       target: target,
       reporter: reporter,
-      samplePicture: samplePicture
+      feedback: feedback,
+      samplePicture: samplePicture,
+      onPerson: onPerson
     )
   }
 
@@ -108,14 +115,18 @@ public final class AppModel {
     notifications: any NotificationSystem,
     target: NotificationsModel.Target,
     reporter: any SyncReporter,
+    feedback: (any FeedbackSender)? = nil,
     sleeper: any SyncSleeper = TaskSleeper(),
-    samplePicture: Data? = nil
+    samplePicture: Data? = nil,
+    onPerson: @escaping @MainActor (Person) -> Void = { _ in }
   ) {
     self.household = household
     self.engine = engine
     self.sync = sync
     self.request = request
     self.reporter = reporter
+    self.feedback = feedback
+    self.onPerson = onPerson
     self.sleeper = sleeper
     self.notifications = NotificationsModel(
       household: household,
@@ -138,7 +149,9 @@ public final class AppModel {
     var before: Person?
     if case .open(let last) = opening { before = last.user }
     opening = .open(people)
-    if people.user != before { notifications.personChanged() }
+    guard people.user != before else { return }
+    notifications.personChanged()
+    if let user = people.user { onPerson(user) }
   }
 
   public var phase: Phase {
@@ -172,13 +185,18 @@ public final class AppModel {
 
   public func openSettings(for viewer: Viewer) {
     guard settings == nil else { return }
-    settings = SettingsModel(viewer: viewer, engine: engine, notifications: notifications)
+    settings = SettingsModel(
+      viewer: viewer,
+      engine: engine,
+      notifications: notifications,
+      feedbackSender: feedback
+    )
   }
 
   // Opens the task of a notification that the person tapped, on its list. Settings closes for it,
-  // unless the phone is changing hands.
+  // unless the phone is changing hands or feedback is half written.
   public func openTask(_ id: UUID) {
-    guard settings?.isChanging != true else { return }
+    guard settings?.isChanging != true, settings?.feedback?.hasDraft != true else { return }
     settings = nil
     tapped = id
   }

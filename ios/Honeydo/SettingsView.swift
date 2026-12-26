@@ -1,7 +1,7 @@
 import HoneydoKit
 import SwiftUI
 
-// Settings: who uses this phone, and how to turn notifications back on.
+// Settings: who uses this phone, how to turn notifications back on, and Send Feedback.
 struct SettingsView: View {
   @Bindable var model: SettingsModel
   @Environment(\.dismiss) private var dismiss
@@ -38,6 +38,13 @@ struct SettingsView: View {
           }
         }
         if model.hasNotificationsOff { notificationsOff }
+        Section {
+          Button("Send Feedback") { model.openFeedback() }
+            .disabled(model.isChanging)
+        } footer: {
+          Text("Tell us what works, what doesn't, and what you'd like Honeydo to do.")
+            .foregroundStyle(.muted)
+        }
       }
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
@@ -51,6 +58,7 @@ struct SettingsView: View {
     // A change that fails says so here.
     .interactiveDismissDisabled(model.isChanging)
     .failureAlert($model.failure)
+    .keyboardSafeSheet(item: $model.feedback) { FeedbackView(model: $0) }
   }
 
   private var notificationsOff: some View {

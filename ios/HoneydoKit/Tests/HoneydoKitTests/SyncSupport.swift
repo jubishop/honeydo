@@ -154,6 +154,12 @@ final class RecordingReporter: SyncReporter {
   }
 }
 
+// What the app told its caller, in order.
+@MainActor
+final class Recorded<Value> {
+  var values: [Value] = []
+}
+
 // Sleeps that last until the test ends them. Cancelling a sleep's task ends it too.
 final class ManualSleeper: SyncSleeper {
   private struct State {
@@ -214,6 +220,7 @@ struct TestApp {
   let reporter = RecordingReporter()
   let notifications: FakeNotificationSystem
   let time: FakeTime
+  let people = Recorded<Person>()
   // The waits between tries at the names, and at telling the server where notifications go.
   let namesSleeper = ManualSleeper()
   // Sync's own waits.
@@ -248,7 +255,8 @@ struct TestApp {
       notifications: notifications,
       target: NotificationsModel.Target(environment: .sandbox, topic: "com.example.Honeydo"),
       reporter: reporter,
-      sleeper: namesSleeper
+      sleeper: namesSleeper,
+      onPerson: { [people] in people.values.append($0) }
     )
   }
 

@@ -56,18 +56,6 @@ final class SettingsTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  @MainActor
-  fileprivate func openSettings() {
-    navigationBars.buttons["Settings"].tap()
-    XCTAssertTrue(navigationBars["Settings"].waitForExistence(timeout: 10))
-  }
-
-  @MainActor
-  fileprivate func closeSettings() {
-    navigationBars["Settings"].buttons["Close"].tap()
-    XCTAssertTrue(navigationBars["Settings"].waitForNonExistence(timeout: 10))
-  }
-
   // One of the two people in Settings.
   @MainActor
   fileprivate func settingsChoice(_ name: String) -> XCUIElement {

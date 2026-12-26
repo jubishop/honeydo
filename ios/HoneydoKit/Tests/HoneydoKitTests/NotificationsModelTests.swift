@@ -442,4 +442,20 @@ struct NotificationsModelTests {
       #expect(app.model.tapped == task)
     }
   }
+
+  @Test func aTapLeavesHalfWrittenFeedbackOpen() async throws {
+    try await withApp(of: .owner) { app in
+      app.model.openSettings(for: Self.alex)
+      let settings = try #require(app.model.settings)
+      settings.openFeedback()
+      let feedback = try #require(settings.feedback)
+      feedback.message = "The sort button"
+      app.model.openTask(UUID())
+      #expect(app.model.settings === settings && app.model.tapped == nil)
+
+      feedback.message = ""
+      app.model.openTask(UUID())
+      #expect(app.model.settings == nil && app.model.tapped != nil)
+    }
+  }
 }

@@ -19,6 +19,7 @@ struct TestLaunchTests {
     let notifications = try #require(launch.notificationSystem)
     #expect(await notifications.permission() == .denied)
     #expect(launch.tapped == SampleTasks.records(at: 0).first?.id)
+    #expect(launch.feedback(nil) is FakeFeedbackSender)
     try withTemporaryDirectory { directory in
       let launch = TestLaunch(environment: environment, variant: .dev)
       #expect(!launch.animates)
@@ -115,5 +116,6 @@ struct TestLaunchTests {
     #expect(launch.notificationSystem == nil)
     #expect(launch.tapped == nil)
     #expect(launch.samplePicture == nil)
+    #expect(launch.feedback(nil) == nil)
   }
 }

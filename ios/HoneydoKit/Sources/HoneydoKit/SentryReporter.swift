@@ -1,6 +1,7 @@
 import AppSyncPhone
 import AppTelemetry
 import Foundation
+import HoneydoSync
 import Sentry
 
 #if canImport(UIKit)
@@ -8,8 +9,9 @@ import UIKit
 #endif
 
 // What the app tells Sentry: crashes and hangs, which the SDK catches itself, a launch that can't
-// open the database, and sync's problems. Only a Release build on a phone reports; Dev and the
-// Simulator never start Sentry. Nothing it sends names a person or a task.
+// open the database, sync's problems, and people's feedback. Only a Release build on a phone reports;
+// Dev and the Simulator never start Sentry. Nothing it sends names a person or a task, except what
+// someone puts in their feedback: the user is only the person's ID.
 public struct SentryReporter: SyncReporter {
   // The honeydo-ios project's DSN. It is public: every Release build contains it.
   static let dsn =
@@ -69,6 +71,16 @@ public struct SentryReporter: SyncReporter {
     return SentryReporter(telemetry: telemetry)
   }
 
+  // Says by ID who uses this phone in what Sentry gets, so feedback has a sender.
+  public func setPerson(_ person: Person) {
+    telemetry.setUser(id: person.id.uuidString)
+  }
+
+  // Sends the Send Feedback form's reports, or nil in a build that doesn't report.
+  public var feedback: (any FeedbackSender)? {
+    telemetry.isReporting ? SentryFeedbackSender(telemetry: telemetry) : nil
+  }
+
   // Reports a launch that couldn't open the database, by the error's domain and code alone, since
   // its description can quote the database's contents.
   public func reportLaunchFailure(_ error: any Error) {
@@ -107,5 +119,22 @@ public struct SentryReporter: SyncReporter {
       breadcrumb.setData(value: nil, key: key)
     }
     return breadcrumb
+  }
+}
+
+// Sends feedback as Sentry user feedback, with its screenshots as attachments and no name or email,
+// since the user's ID says who sent it. Sentry keeps a report made offline until the phone is back
+// online.
+private struct SentryFeedbackSender: FeedbackSender {
+  let telemetry: Telemetry
+
+  func send(_ feedback: Feedback) {
+    telemetry.sendFeedback(
+      feedback.message,
+      attachments: feedback.screenshots.enumerated()
+        .map { index, jpeg in
+          Attachment(data: jpeg, filename: "screenshot-\(index + 1).jpg", contentType: "image/jpeg")
+        }
+    )
   }
 }

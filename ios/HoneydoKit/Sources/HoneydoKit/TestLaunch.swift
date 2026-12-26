@@ -50,6 +50,12 @@ public struct TestLaunch: Equatable, Sendable {
   // What the photo library gives beside a fake server, in place of the system's photo picker.
   public var samplePicture: Data? { fakeServer == nil ? nil : SamplePicture.fromLibrary }
 
+  // Beside a fake server, feedback goes nowhere. Otherwise it goes by the build's own sender, which
+  // only a build that reports has.
+  public func feedback(_ sender: (any FeedbackSender)?) -> (any FeedbackSender)? {
+    fakeServer == nil ? sender : FakeFeedbackSender()
+  }
+
   // Opens the household on the app's database in `directory`, which it empties first for fresh data,
   // on the phone that iOS identifies as `device`.
   public func openHousehold(in directory: URL, device: UUID?) throws -> Household {

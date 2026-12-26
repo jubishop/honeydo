@@ -1,5 +1,6 @@
 import AppSyncPhone
 import Foundation
+import HoneydoSync
 import Sentry
 import Testing
 
@@ -106,6 +107,34 @@ struct SentryReporterTests {
     #expect(!sent.text.contains("Fix the gate"))
   }
 
+  // Feedback takes breadcrumbs too, without Sentry's last look at an event.
+  @Test func sendsFeedbackWithItsScreenshotsWithoutNamingATask() async throws {
+    defer { capture.close() }
+    let reporter = try start()
+    reporter.setPerson(.second)
+    let screen = Breadcrumb(level: .info, category: "ui.lifecycle")
+    screen.setData(value: "UIHostingController", key: "screen")
+    screen.setData(value: "Fix the gate", key: "title")
+    SentrySDK.addBreadcrumb(screen)
+    let sender = try #require(reporter.feedback)
+
+    sender.send(
+      Feedback(message: "The sort button is hard to find", screenshots: [Data([1, 2]), Data([3])])
+    )
+
+    let feedback = try #require(try await capture.items(ofType: "feedback").first)
+    let json = try feedback.json()
+    let contexts = try #require(json["contexts"] as? [String: Any])
+    let context = try #require(contexts["feedback"] as? [String: Any])
+    #expect(context["message"] as? String == "The sort button is hard to find")
+    #expect(Set(context.keys) == ["message", "source"])
+    #expect(json["user"] as? [String: String] == ["id": Person.second.id.uuidString])
+    #expect(feedback.text.contains("UIHostingController"))
+    #expect(!feedback.text.contains("Fix the gate"))
+    let attachments = try await capture.items(ofType: "attachment", count: 2)
+    #expect(attachments.map(\.payload) == [Data([1, 2]), Data([3])])
+  }
+
   @Test(arguments: [("dev", false), ("dev", true), ("release", true)])
   func devAndSimulatorBuildsSendNothing(variant: String, inSimulator: Bool) throws {
     defer { capture.close() }
@@ -113,7 +142,9 @@ struct SentryReporterTests {
 
     reporter.reportLaunchFailure(CocoaError(.fileWriteOutOfSpace))
     reporter.report(.refused(status: 401, code: nil))
+    reporter.setPerson(.owner)
 
+    #expect(reporter.feedback == nil)
     #expect(!SentrySDK.isEnabled)
     #expect(try capture.sent().isEmpty)
   }

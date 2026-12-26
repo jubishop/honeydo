@@ -261,8 +261,10 @@ took the push.
   phone that set or snoozed it could sync.
 - **Once:** a notification stays in the table, marked sent, until 24 hours after
   its time, past which nothing late goes. When two of a task's fall at one time,
-  one is sent. Completing a task again after putting it back is a new
-  completion, so it tells its assigner again.
+  one is sent. One that went to whoever's list the task was on before doesn't
+  count, so a task assigned offline before its time still reminds its new person.
+  Completing a task again after putting it back is a new completion, so it tells
+  its assigner again.
 - **Waking:** the sender sleeps until the next time in the table, the next
   midnight on any registered phone, or a commit.
 

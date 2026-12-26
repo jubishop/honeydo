@@ -299,6 +299,28 @@ struct ScheduleTests {
     }
   }
 
+  // A phone that had no connection assigned a task whose time passed before it could sync, when the
+  // server had reminded whoever's list it was on.
+  @Test func aTaskAssignedOfflineRemindsItsNewPersonToo() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        let due: [FieldName: FieldValue] = [
+          .due: .integer(noon + hour), .notifyWhenDue: .bool(true),
+        ]
+        try await run.ann.add(task, "Pick up the cake", at: noon, due)
+        run.advance(by: hour)
+        try await run.expectSent(["Ann: Pick up the cake / Due now (1)"])
+        run.advance(by: minute)
+        try await run.ann.assign(task, nil, to: .second, at: noon + minute, due)
+        try await run.expectSent(["Ben: Pick up the cake / Due now (1)"])
+        try await run.ben.edit(task, at: run.clock.time, [.title: .string("Pick up the pie")])
+        try await run.expectSent([])
+      }
+    }
+  }
+
   // The buttons' writes. Neither snooze changes when the task is due.
   @Test func aSnoozeRepeatsTheNotification() async throws {
     try await NotifiedHousehold.with { household in

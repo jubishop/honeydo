@@ -176,7 +176,8 @@ extension Transaction {
           !isAssignment && task.isLive && task.isCompleted && task.bool(.notifyWhenDone)
             && person == task.assigner
         }
-      if isWanted || sent { known.insert(time) }
+      // One sent to someone else, as before the task was assigned, told its person nothing.
+      if isWanted || (sent && person == task.id(.list)) { known.insert(time) }
       if isWanted { continue }
       try await execute("DELETE FROM pushes WHERE task = ? AND time = ?", [id, .integer(time)])
       if sent { continue }
@@ -209,6 +210,7 @@ extension Transaction {
     try await add(kind, of: task, at: time, to: person)
   }
 
+  // Adds a notification, in place of any that went to someone else at that time.
   private func add(
     _ kind: NotificationKind,
     of task: SyncRecord,
@@ -216,7 +218,7 @@ extension Transaction {
     to person: UUID
   ) async throws {
     try await execute(
-      "INSERT INTO notifications (task, time, kind, person) VALUES (?, ?, ?, ?)",
+      "REPLACE INTO notifications (task, time, kind, person) VALUES (?, ?, ?, ?)",
       [
         .text(task.id.uuidString), .integer(time), .text(kind.rawValue), .text(person.uuidString),
       ]

@@ -5,9 +5,9 @@ task list, see each other's, and assign each other tasks. Each phone keeps a
 copy and works offline, and edits sync through a small Swift server. It is to
 ship only through TestFlight.
 
-The [iPhone app](docs/ios-app.md) so far keeps both lists on one phone, without
-syncing them, and the [server](docs/development-workflow.md#server) runs but
-isn't deployed yet.
+The [iPhone app](docs/ios-app.md) and the
+[server](docs/development-workflow.md#server) keep both lists in sync, without
+photos or notifications so far, and neither has shipped yet.
 [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1) tracks the
 first version. The [product brief](docs/product-brief.md) says what it does,
 and the [architecture](docs/architecture.md) how it is to be built.

@@ -1,3 +1,4 @@
+import AppSyncPhone
 import Foundation
 import Sentry
 import Testing
@@ -30,6 +31,27 @@ struct SentryReporterTests {
       inSimulator: inSimulator,
       configure: { capture.configure($0) }
     )
+  }
+
+  // Each kind and detail makes its own Sentry issue.
+  @Test func reportsSyncProblemsByKindAndDetail() async throws {
+    defer { capture.close() }
+    let reporter = try start()
+
+    reporter.report(.refused(status: 401, code: "APP_KEY_INVALID"))
+    reporter.report(.rejected(type: "task", reason: "OUTSIDE_LIMITS"))
+    reporter.report(.unreadable(path: "/v1/changes"))
+    reporter.report(.failure("GRDB.DatabaseError"))
+
+    let events = try await capture.items(ofType: "event", count: 4)
+    let prints = try events.map { try #require(try $0.json()["fingerprint"] as? [String]) }
+    #expect(
+      prints.sorted { $0[0] < $1[0] } == [
+        ["SyncFailure", "GRDB.DatabaseError"], ["SyncRefused", "401 APP_KEY_INVALID"],
+        ["SyncRejected", "task OUTSIDE_LIMITS"], ["SyncUnreadable", "/v1/changes"],
+      ]
+    )
+    #expect(events.allSatisfy { !$0.text.contains("secret-app-key") })
   }
 
   // A database error's description can quote what the database holds.
@@ -89,6 +111,7 @@ struct SentryReporterTests {
     let reporter = try start(variant, inSimulator: inSimulator)
 
     reporter.reportLaunchFailure(CocoaError(.fileWriteOutOfSpace))
+    reporter.report(.refused(status: 401, code: nil))
 
     #expect(!SentrySDK.isEnabled)
     #expect(try capture.sent().isEmpty)

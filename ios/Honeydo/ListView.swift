@@ -6,9 +6,11 @@ import SwiftUI
 struct ListView: View {
   @State private var model: ListModel
   @State private var completedExpanded = false
+  private let openSettings: () -> Void
 
-  init(model: @autoclosure @escaping () -> ListModel) {
+  init(model: @autoclosure @escaping () -> ListModel, openSettings: @escaping () -> Void) {
     _model = State(initialValue: model())
+    self.openSettings = openSettings
   }
 
   var body: some View {
@@ -17,11 +19,8 @@ struct ListView: View {
         .navigationTitle("Honeydo")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-          if model.showsOwnList {
-            ToolbarItem(placement: .topBarLeading) {
-              Button("Sort by Due Date", systemImage: "arrow.up.arrow.down") { model.sortByDue() }
-                .disabled(!model.canSort)
-            }
+          ToolbarItem(placement: .topBarLeading) {
+            Button("Settings", systemImage: "gear", action: openSettings)
           }
           ToolbarItem(placement: .principal) {
             Picker("List", selection: $model.person) {
@@ -31,7 +30,11 @@ struct ListView: View {
             }
             .pickerStyle(.segmented)
           }
-          ToolbarItem(placement: .topBarTrailing) {
+          ToolbarItemGroup(placement: .topBarTrailing) {
+            if model.showsOwnList {
+              Button("Sort by Due Date", systemImage: "arrow.up.arrow.down") { model.sortByDue() }
+                .disabled(!model.canSort)
+            }
             Button("New Task", systemImage: "plus") { model.add() }
           }
         }

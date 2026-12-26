@@ -1,3 +1,4 @@
+import AppSyncPhone
 import HoneydoKit
 import SwiftUI
 
@@ -12,19 +13,48 @@ struct RootView: View {
   }
 }
 
-// First launch's choice of who uses the phone, then the lists.
+// First launch's wait for the names and choice of who uses the phone, then the lists, which sync
+// while the app is active, until the server requires an update.
 private struct PhaseView: View {
   let app: AppModel
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
-    switch app.phase {
-    case .loading: Color.clear
-    case .choosing: WelcomeView(app: app)
-    case .chosen(let person):
-      ListView(model: ListModel(household: app.household, viewer: person))
-        .id(person)
-    case .failed(let reason): FailureView(reason: reason)
+    Group {
+      switch app.phase {
+      case .loading: Color.clear
+      case .naming(let problem): NamingView(problem: problem)
+      case .choosing(let names): WelcomeView(app: app, names: names)
+      case .chosen(let viewer): HomeView(app: app, viewer: viewer)
+      case .updateRequired: RequiredUpdateView()
+      case .failed(let reason): FailureView(reason: reason)
+      }
     }
+    .onChange(of: scenePhase, initial: true) { _, phase in
+      switch phase {
+      case .active: app.setActive(true)
+      case .background: app.enterBackground()
+      default: app.setActive(false)
+      }
+    }
+  }
+}
+
+// The lists, with what sync can't keep up with below them, and Settings, which stays open as the
+// phone changes hands and the lists become the other person's.
+private struct HomeView: View {
+  @Bindable var app: AppModel
+  let viewer: Viewer
+
+  var body: some View {
+    ListView(model: ListModel(household: app.household, viewer: viewer)) {
+      app.openSettings(for: viewer)
+    }
+    .id(viewer)
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      if let notice = app.sync.notice { SyncNoticeBar(notice: notice) }
+    }
+    .keyboardSafeSheet(item: $app.settings) { SettingsView(model: $0) }
   }
 }
 
@@ -46,12 +76,13 @@ private struct FailureView: View {
 // First launch: someone says which of the household's two people they are, which opens the lists.
 private struct WelcomeView: View {
   @Bindable var app: AppModel
+  let names: PersonNames
 
   var body: some View {
     NavigationStack {
       Form {
         Section {
-          ForEach(app.choices) { choice in
+          ForEach(names.choices) { choice in
             Button(choice.label) { app.choose(choice) }
           }
         } header: {

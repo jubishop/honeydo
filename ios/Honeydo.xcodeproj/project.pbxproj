@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
     7D0000000000000000000017 /* HoneydoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7D0000000000000000000016 /* HoneydoKit */; };
+    7D0000000000000000000040 /* AppSyncPhone in Frameworks */ = {isa = PBXBuildFile; productRef = 7D0000000000000000000041 /* AppSyncPhone */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -78,6 +79,7 @@
       buildActionMask = 2147483647;
       files = (
         7D0000000000000000000017 /* HoneydoKit in Frameworks */,
+        7D0000000000000000000040 /* AppSyncPhone in Frameworks */,
       );
       runOnlyForDeploymentPostprocessing = 0;
     };
@@ -158,6 +160,7 @@
       name = Honeydo;
       packageProductDependencies = (
         7D0000000000000000000016 /* HoneydoKit */,
+        7D0000000000000000000041 /* AppSyncPhone */,
       );
       productName = Honeydo;
       productReference = 7D0000000000000000000008 /* Honeydo.app */;
@@ -243,6 +246,7 @@
       minimizedProjectReferenceProxies = 1;
       packageReferences = (
         7D0000000000000000000015 /* XCLocalSwiftPackageReference "HoneydoKit" */,
+        7D0000000000000000000042 /* XCLocalSwiftPackageReference "../Packages/AppSyncPhone" */,
       );
       preferredProjectObjectVersion = 77;
       productRefGroup = 7D0000000000000000000003 /* Products */;
@@ -484,12 +488,21 @@
       isa = XCLocalSwiftPackageReference;
       relativePath = HoneydoKit;
     };
+    7D0000000000000000000042 /* XCLocalSwiftPackageReference "../Packages/AppSyncPhone" */ = {
+      isa = XCLocalSwiftPackageReference;
+      relativePath = ../Packages/AppSyncPhone;
+    };
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
     7D0000000000000000000016 /* HoneydoKit */ = {
       isa = XCSwiftPackageProductDependency;
       productName = HoneydoKit;
+    };
+    7D0000000000000000000041 /* AppSyncPhone */ = {
+      isa = XCSwiftPackageProductDependency;
+      package = 7D0000000000000000000042 /* XCLocalSwiftPackageReference "../Packages/AppSyncPhone" */;
+      productName = AppSyncPhone;
     };
 /* End XCSwiftPackageProductDependency section */
   };

@@ -8,18 +8,6 @@ import Testing
 
 @MainActor
 struct ListModelTests {
-  @Test func firstLaunchAsksWhoUsesThePhoneOnce() throws {
-    try withHousehold(nil) { household, _ in
-      let app = AppModel(household: household)
-      #expect(app.phase == .choosing)
-      #expect(app.choices.map(\.label) == ["Alex", "Sam"])
-      app.choose(app.choices[1])
-      let person = try household.store.read(Household.person)
-      #expect(person == .second)
-      #expect(AppModel(household: household).phase == .chosen(.second))
-    }
-  }
-
   @Test func opensToOnesOwnListAndSwitchesToTheOther() throws {
     try withHousehold(.second) { household, _ in
       try household.receiveSams("Dentist")
@@ -230,8 +218,8 @@ struct ListModelTests {
   }
 
   // Shows the lists as the app does.
-  private func opened(_ household: Household, by viewer: Person = .owner) -> ListModel {
-    let model = ListModel(household: household, viewer: viewer)
+  private func opened(_ household: Household, by person: Person = .owner) -> ListModel {
+    let model = ListModel(household: household, viewer: Viewer(person: person, names: testNames))
     model.start()
     return model
   }
@@ -283,6 +271,11 @@ struct DueFormTests {
   }
 
   private func form(_ household: Household) -> TaskFormModel {
-    TaskFormModel(household: household, viewer: .owner, task: nil, list: .owner) {}
+    TaskFormModel(
+      household: household,
+      viewer: Viewer(person: .owner, names: testNames),
+      task: nil,
+      list: .owner
+    ) {}
   }
 }

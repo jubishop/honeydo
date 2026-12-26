@@ -5,6 +5,8 @@ import SwiftUI
 struct TaskFormView: View {
   @Bindable var model: TaskFormModel
   @State private var confirmsDeletion = false
+  // The picker that shows beneath its row, if any.
+  @State private var openPicker: DuePicker?
   @FocusState private var editsTitle: Bool
   @Environment(\.dismiss) private var dismiss
 
@@ -39,10 +41,19 @@ struct TaskFormView: View {
         Section {
           Toggle("Due Date", isOn: $model.hasDueDate)
           if model.hasDueDate {
-            DatePicker("Date", selection: $model.dueDate, displayedComponents: .date)
+            row(.date, "Date", .dateTime.month().day().year())
+            if openPicker == .date {
+              DatePicker("Date", selection: $model.dueDate, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+            }
             Toggle("Due Time", isOn: $model.hasDueTime)
             if model.hasDueTime {
-              DatePicker("Time", selection: $model.dueDate, displayedComponents: .hourAndMinute)
+              row(.time, "Time", .dateTime.hour().minute())
+              if openPicker == .time {
+                DatePicker("Time", selection: $model.dueDate, displayedComponents: .hourAndMinute)
+                  .datePickerStyle(.wheel)
+                  .labelsHidden()
+              }
             }
           }
         }
@@ -92,6 +103,30 @@ struct TaskFormView: View {
       .task { if model.isNew { editsTitle = true } }
     }
     .interactiveDismissDisabled(model.hasChanges)
+  }
+
+  private enum DuePicker {
+    case date
+    case time
+  }
+
+  // A row that opens and closes its picker in the form. A compact picker's popover would bring back
+  // the keyboard as it closes, which can deadlock the app.
+  private func row(
+    _ picker: DuePicker,
+    _ label: String,
+    _ format: Date.FormatStyle
+  ) -> some View {
+    Button {
+      endEditing()
+      openPicker = openPicker == picker ? nil : picker
+    } label: {
+      LabeledContent {
+        Text(model.dueDate, format: format).foregroundStyle(Color.accentColor)
+      } label: {
+        Text(label).foregroundStyle(Color.primary)
+      }
+    }
   }
 
   private var confirmation: String {

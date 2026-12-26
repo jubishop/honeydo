@@ -53,7 +53,8 @@ task. The agent chose how on 2026-12-26, for
   or one on the person's own list. A completed task has to be put back first.
 - **Completed tasks** show the latest completed first.
 - **A due date** starts at today, and its time at the next hour, or at 9:00 AM on
-  another day.
+  another day. Each picker opens beneath its row in the form rather than in a
+  popover, which would bring the keyboard back as it closes.
 - **Notifications** have no switches yet, but each edit already
   [writes them](sync-design.md#what-each-action-writes) as the form will start
   them: a due time turns "When it's due" on, and the rest stay off.

@@ -37,15 +37,15 @@ struct ListView: View {
         }
     }
     .keyboardSafeSheet(item: $model.form) { TaskFormView(model: $0) }
-    .sheet(isPresented: isReading) { TaskReadingView(model: model) }
+    .keyboardSafeSheet(item: readTask) { TaskReadingView(opened: $0, model: model) }
     .failureAlert($model.failure)
     .onAppear { model.start() }
     .onChange(of: model.person) { completedExpanded = false }
   }
 
-  // Whether a task of the other person's own shows.
-  private var isReading: Binding<Bool> {
-    Binding(get: { model.readTask != nil }, set: { if !$0 { model.reading = nil } })
+  // The task of the other person's own that is open to read, which closing its sheet clears.
+  private var readTask: Binding<TaskItem?> {
+    Binding(get: { model.readTask }, set: { if $0 == nil { model.reading = nil } })
   }
 
   @ViewBuilder private var content: some View {
@@ -201,22 +201,23 @@ private struct TaskRow: View {
 
 // A task of the other person's own, which only they can change.
 private struct TaskReadingView: View {
+  // The task as it opened, which still shows while the sheet closes and the model has none.
+  let opened: TaskItem
   let model: ListModel
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
+    let task = model.readTask ?? opened
     NavigationStack {
       Form {
-        if let task = model.readTask {
+        Section {
+          Text(task.title)
+          if !task.note.isEmpty { Text(task.note) }
+        }
+        if let due = model.due(task) {
           Section {
-            Text(task.title)
-            if !task.note.isEmpty { Text(task.note) }
-          }
-          if let due = model.due(task) {
-            Section {
-              LabeledContent(model.isOverdue(task) ? "Overdue" : "Due") {
-                Text(due).foregroundStyle(model.isOverdue(task) ? .danger : .muted)
-              }
+            LabeledContent(model.isOverdue(task) ? "Overdue" : "Due") {
+              Text(due).foregroundStyle(model.isOverdue(task) ? .danger : .muted)
             }
           }
         }

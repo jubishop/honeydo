@@ -101,16 +101,10 @@
         "iPhone"
       ],
       "packageTests": [
-        "shared",
-        "server",
-        "ios/HoneydoKit",
-        "harness"
+        "ios/HoneydoKit"
       ],
       "lintRoots": [
-        "ios",
-        "shared",
-        "server",
-        "harness"
+        "ios"
       ],
       "checkedPaths": [
         "ios",

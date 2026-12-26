@@ -25,23 +25,54 @@ it before running `direnv allow`; search does not need it.
 
 ## Checks
 
-Follow the [check schedule](foundation/engineering-policy.md#checks). This
-project has no application yet, so it has no `bin/check-application`, and
-`bin/check --full` runs only the foundation checks. When application code
-arrives, add `bin/check-application` and describe what it runs here.
+Follow the [check schedule](foundation/engineering-policy.md#checks).
+`bin/check --full` runs the foundation checks, then `bin/check-application`,
+which on a Mac with Xcode runs `bin/check-ios --reuse`, the
+[Swift checks](#swift-checks). Elsewhere, such as in GitHub Actions on Linux, it
+skips them, so hosted CI doesn't check the app.
 
-The [`ios-app` bundle](ios-app/README.md#adopting)'s Swift checks and push gate
-aren't wired in yet, since they need the Xcode project. Its settings in
-`.project-starter.json` name the planned
-[layout](architecture.md#repository-layout--2026-12-25).
+### Swift checks
+
+`bin/check-ios`, from the [`ios-app` bundle](ios-app/README.md), checks the
+[iPhone app](ios-app.md) under the settings in `.project-starter.json`:
+
+1. The Swift formatting of `ios/`.
+2. [HoneydoKit](ios-app.md#layout)'s tests, with `swift test`.
+3. A Release build of the app for the Simulator.
+4. The `Honeydo` test plan, which runs HoneydoKit's tests again on iOS, the
+   hosted tests, and the UI tests, in an iPhone Simulator that it creates and
+   deletes afterward.
+
+Those settings leave `shared`, `server`, and `harness` out of `packageTests` and
+`lintRoots` until each folder of the planned
+[layout](architecture.md#repository-layout--2026-12-25) arrives, and the change
+that adds a folder puts it back.
+
+A pass is recorded for the committed files that `checkedPaths` names, those
+folders except their Markdown, and for the `.swift-format` and AppTelemetry code
+that Project Starter syncs, and lasts seven days. `bin/check-ios --reuse` skips
+a check that has passed, and `bin/pre-push-application` refuses a push from a
+Mac that changes those files without a recorded pass, so run `bin/check --full`
+or `bin/check-ios` first. Evidence from the last three runs is in
+`.build/xcode/check/`.
+
+At most two such checks run on the primary Mac at once, across every repository
+that uses the bundle; another waits. The Git config value `honeydo.testHost`
+names a second Mac to run them on; set it once in a clone, with
+`git config honeydo.testHost mac-mini`, and every worktree shares it.
 
 ## Runtime and toolchain versions
 
-No application runtime is declared yet; the foundation tools under
-[Setup](#setup) are the only requirements. When the project adds a runtime or
-toolchain, list its minimum supported version and where it is declared,
-following the
+Follow the
 [version policy](foundation/engineering-policy.md#runtime-and-toolchain-versions).
+Beside the foundation tools under [Setup](#setup), the iPhone app needs:
+
+- **Swift 6.4** or later, which comes with **Xcode 27** or later on macOS 27:
+  HoneydoKit's `Package.swift` declares `swift-tools-version: 6.4`.
+- **iOS 27:** `IPHONEOS_DEPLOYMENT_TARGET` in `ios/Config/Base.xcconfig` and
+  the package's platforms. The checks need an iOS 27 or later Simulator runtime.
+- **GRDB 7.12.1** or later: `ios/HoneydoKit/Package.swift`, with the resolved
+  version in `ios/HoneydoKit/Package.resolved`.
 
 ## Deployment
 

@@ -58,6 +58,8 @@ hand-written pages to bypass failed checks.
   product decisions.
 - [Architecture](architecture.md): the stack, the shared sync code, private
   tasks, and notifications.
+- [iPhone app guide](ios-app.md): the app's layout, variants, app key, and
+  Sentry reports, and how to test and run it.
 - [iOS app tooling](ios-app/README.md): Project Starter's `ios-app` bundle,
   with its Swift checks, release commands, Sentry intake and triage, and
   AppTelemetry.

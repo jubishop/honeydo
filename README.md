@@ -5,7 +5,8 @@ task list, see each other's, and assign each other tasks. Each phone keeps a
 copy and works offline, and edits sync through a small Swift server. It is to
 ship only through TestFlight.
 
-There is no application yet.
+The [iPhone app](docs/ios-app.md) so far only opens to an empty list, and the
+server isn't built yet.
 [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1) tracks the
 first version. The [product brief](docs/product-brief.md) says what it does,
 and the [architecture](docs/architecture.md) how it is to be built.
@@ -17,7 +18,8 @@ when the project has an `.envrc`. See the
 [development workflow](docs/development-workflow.md) for this project's
 commands and the [check schedule](docs/foundation/engineering-policy.md#checks)
 for when to run `bin/check --documents-only`, `bin/check`, and
-`bin/check --full`. The checks need ShellCheck; `bin/doctor` diagnoses setup.
+`bin/check --full`. The checks need ShellCheck, and on a Mac, Xcode;
+`bin/doctor` diagnoses setup.
 
 Hosted projects record their primary remote in
 [Git remotes](docs/git-remotes.md); `bin/setup` never publishes repositories.

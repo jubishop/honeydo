@@ -1,0 +1,45 @@
+{
+  "configurations" : [
+    {
+      "id" : "7D000000-0000-4000-8000-00000000003C",
+      "name" : "Test Scheme Action",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Honeydo.xcodeproj",
+      "identifier" : "7D000000000000000000000A",
+      "name" : "Honeydo"
+    }
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:HoneydoKit",
+        "identifier" : "HoneydoKitTests",
+        "name" : "HoneydoKitTests"
+      }
+    },
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:Honeydo.xcodeproj",
+        "identifier" : "7D0000000000000000000032",
+        "name" : "HoneydoAppTests"
+      }
+    },
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:Honeydo.xcodeproj",
+        "identifier" : "7D000000000000000000000B",
+        "name" : "HoneydoUITests"
+      }
+    }
+  ],
+  "version" : 2
+}

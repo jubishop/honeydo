@@ -31,7 +31,8 @@ which on a Mac with Xcode runs `bin/check-ios --reuse`, the
 [Swift checks](#swift-checks). Elsewhere it runs only the
 [shared package](#shared-package)'s and the [server](#server)'s tests. Hosted CI
 does that on Linux, in the `swift:latest` container, so it checks neither the
-formatting nor the app.
+formatting nor the app. Beside it, CI's `release` job builds and smoke tests the
+server's [static binary](#static-binary).
 
 ### Swift checks
 
@@ -107,16 +108,52 @@ most one an hour that counts the rest.
 A migration in `server/Sources/HoneydoServer/HoneydoServer.swift` never changes
 once a deployed server has run it; change the schema with a new one.
 
+### Static binary
+
+The server ships as one static binary for x86-64 Linux. `bin/build-server` builds
+it into `.build/server/`, and `bin/smoke-server` serves the API from it on a
+temporary database, syncing a private task with a photo as the owner's phone
+would. CI runs both. The `app-sync` settings in `.project-starter.json` name the
+package, the product, and that task, whose person is one of the IDs in
+`shared/Sources/HoneydoSync/Person.swift`; the bundle's page
+[describes them](app-sync/README.md#the-static-binary). A new setting that the
+server requires goes in their `environment` too, with a made-up value.
+
+To smoke test the server on a Mac, give the command a native build:
+
+```sh
+swift build --package-path server --product honeydo-server
+bin/smoke-server server/.build/debug/honeydo-server
+```
+
+`bin/build-server` refuses Xcode's Swift, so to do on a Mac what CI does, run
+both commands on the last commit in Docker, which must be able to run x86-64
+programs. The container gets the commit on its standard input, so it needs no
+folder shared with the Mac:
+
+```sh
+git bundle create --quiet - HEAD |
+  docker run --rm --interactive --init --pull always swift:latest sh -euc '
+    cat > /tmp/honeydo.bundle
+    git clone --quiet /tmp/honeydo.bundle /checkout
+    cd /checkout
+    apt-get update
+    apt-get install --yes --no-install-recommends python3
+    bin/build-server
+    bin/smoke-server'
+```
+
 ## Harness
 
 `harness/` runs phones against the server's application in process: each phone is
 HoneydoKit on a database of its own, with a link to the server that a test can
 cut, on the bundle's [`AppSyncHarness`](app-sync/README.md#the-harness). Its tests
 cover Honeydo's own rules, such as each
-[merge outcome](sync-design.md#merge-outcomes--2026-12-25) but those about notifications,
-which tasks reach which phone, and a phone that changes hands. The bundle's own
-tests, in Project Starter, cover the engine. It needs HoneydoKit, so it runs only
-on the Mac. Run it, or one suite with `--filter`, from the repository root:
+[merge outcome](sync-design.md#merge-outcomes--2026-12-25) but those about
+notifications, which tasks reach which phone, and a phone that changes hands. The
+bundle's own tests, in Project Starter, cover the engine. It needs HoneydoKit, so
+it runs only on the Mac. Run it, or one suite with `--filter`, from the
+repository root:
 
 ```sh
 swift test --package-path harness --filter RaceTests
@@ -148,8 +185,8 @@ iPhone app need:
 
 Nothing deploys yet. The server is to deploy to the VPS `knight` through the
 [`vps-service` bundle](vps-service/README.md), whose settings are recorded but
-whose host setup isn't done. The static Linux binary they run is still to come,
-in [jubishop/honeydo#23](https://github.com/jubishop/honeydo/issues/23). When
+whose host setup isn't done. Those settings run the server's
+[static binary](#static-binary), which CI builds but doesn't package yet. When
 the project first deploys, describe how it deploys, how nonfunctional changes
 skip deployment, and the manual override, following the
 [deployment policy](foundation/engineering-policy.md#deployment-decisions).

@@ -17,6 +17,8 @@ final class FakeNotificationSystem: NotificationSystem {
   private(set) var badge: Int?
   // What Notification Center shows.
   var shown: [DeliveredNotification] = []
+  // Runs each time the app clears some.
+  var cleared: () -> Void = {}
   private(set) var sendingRequests = 0
 
   // `isDecided` says whether iOS has asked already.
@@ -43,6 +45,7 @@ final class FakeNotificationSystem: NotificationSystem {
 
   func remove(_ notifications: [DeliveredNotification]) {
     shown.removeAll(where: notifications.contains)
+    cleared()
   }
 
   func requestSendingTime() async throws { sendingRequests += 1 }

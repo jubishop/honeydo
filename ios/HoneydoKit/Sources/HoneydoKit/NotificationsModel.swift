@@ -107,12 +107,8 @@ public final class NotificationsModel {
     open()
   }
 
-  // Someone chose who uses the phone, or it changed hands, after which nothing stays of the person
-  // before.
-  func personChanged(isFirst: Bool) {
-    if !isFirst { clear() }
-    open()
-  }
+  // Someone chose who uses the phone, or it changed hands.
+  func personChanged() { open() }
 
   // Clears every notification that Notification Center still shows.
   func clear() { tidy(clearsAll: true) }
@@ -243,13 +239,15 @@ public final class NotificationsModel {
     told = device
   }
 
-  // Has the server send nothing more here, before the phone becomes someone else's. Until
-  // `changeEnded`, it tells the server nothing else.
+  // Has the server send nothing more here, and clears what it sent, before the phone becomes someone
+  // else's. Until `changeEnded`, it tells the server nothing else.
   func leave() async throws {
     isChangingHands = true
     stopTelling()
     guard let device = currentDevice(with: nil) else { return }
     try await send(device)
+    clear()
+    await tidying?.value
   }
 
   // The phone changed hands, or stays its person's after all.

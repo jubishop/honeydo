@@ -191,6 +191,34 @@ struct NotificationsModelTests {
     }
   }
 
+  // An edit made once the server has dropped the phone stops the change, and the server gets the
+  // phone back. By then the notifications are cleared, so none of the first person's stay on a phone
+  // that does change hands.
+  @Test func anEditStopsAChangeOfHands() async throws {
+    let allowed = FakeNotificationSystem(.allowed)
+    try await withApp(of: .owner, notifications: allowed) { app in
+      app.model.setActive(true)
+      await app.model.notifications.opening?.value
+      app.model.notifications.received(token: Self.token)
+      _ = await app.server.registrations(1)
+      allowed.shown = [notification(.reminder, UUID())]
+      allowed.cleared = {
+        #expect(app.server.devices.map(\.method) == ["PUT", "DELETE"])
+        #expect(throws: Never.self) { try app.household.add("Dishes") }
+      }
+      app.model.openSettings(for: Self.alex)
+      let settings = try #require(app.model.settings)
+      settings.selection = .second
+      await settings.change?.value
+      #expect(settings.selection == .owner)
+      #expect(settings.failure?.hasPrefix("This phone is still Alex's") == true)
+      #expect(allowed.shown.isEmpty)
+      let sent = await app.server.registrations(3)
+      #expect(sent.map(\.method) == ["PUT", "DELETE", "PUT"])
+      #expect(Set(sent.map(\.person)) == [Person.owner.id])
+    }
+  }
+
   // The phone stays its person's when the server can't be told, and so do its notifications.
   @Test func aChangeThatTheServerDoesNotHearOfDoesNotHappen() async throws {
     let allowed = FakeNotificationSystem(.allowed)

@@ -132,7 +132,7 @@ public final class AppModel {
     var before: Person?
     if case .open(let last) = opening { before = last.user }
     opening = .open(people)
-    if people.user != before { notifications.personChanged(isFirst: before == nil) }
+    if people.user != before { notifications.personChanged() }
   }
 
   public var phase: Phase {

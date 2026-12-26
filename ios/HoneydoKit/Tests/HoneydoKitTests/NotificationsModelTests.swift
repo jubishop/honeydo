@@ -1,6 +1,7 @@
 import AppSync
 import AppSyncPhone
 import Foundation
+import GRDB
 import HoneydoSync
 import Testing
 import UserNotifications
@@ -136,6 +137,27 @@ struct NotificationsModelTests {
       app.model.setActive(true)
       #expect(await app.server.registrations(2).count == 2)
       #expect(app.reporter.reported == [.refused(status: 400, code: nil)])
+    }
+  }
+
+  // Only the report says why Apple refused a token, or what else went wrong, so it names each error
+  // apart from others of its type, without the text that iOS gives it.
+  @Test func eachSystemErrorIsReportedOnceByItsDomainAndCode() async throws {
+    try await withApp { app in
+      let text = [NSLocalizedDescriptionKey: "Fix the gate"]
+      for code in [3000, 3010, 3000] {
+        app.model.notifications.tokenFailed(
+          NSError(domain: NSCocoaErrorDomain, code: code, userInfo: text)
+        )
+      }
+      app.model.notifications.tokenFailed(DatabaseError(resultCode: .SQLITE_FULL))
+      app.model.notifications.tokenFailed(URLError(.timedOut))
+      #expect(
+        app.reporter.reported == [
+          .failure("NSCocoaErrorDomain 3000"), .failure("NSCocoaErrorDomain 3010"),
+          .failure("GRDB.DatabaseError 13"),
+        ]
+      )
     }
   }
 

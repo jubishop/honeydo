@@ -10,7 +10,7 @@ struct TestLaunchTests {
   private let environment = [
     "HONEYDO_FRESH_DATA": "1", "HONEYDO_NOW": "1798228800000", "HONEYDO_ANIMATIONS": "0",
     "HONEYDO_FAKE_SERVER": "sample-tasks", "HONEYDO_NOTIFICATIONS": "denied",
-    "HONEYDO_NOTIFICATION_TAP": "5A000000-0000-4000-8000-000000000001",
+    "HONEYDO_NOTIFICATION_TAP": "5A000000-0000-4000-8000-000000000001", "HONEYDO_LOCKED": "1",
   ]
 
   @MainActor
@@ -23,6 +23,7 @@ struct TestLaunchTests {
     try withTemporaryDirectory { directory in
       let launch = TestLaunch(environment: environment, variant: .dev)
       #expect(!launch.animates)
+      #expect(launch.isLocked)
       let household = try launch.openHousehold(in: directory, device: UUID())
       #expect(household.now == noon)
       #expect(!(launch.transport is URLSessionTransport))
@@ -112,6 +113,7 @@ struct TestLaunchTests {
     let launch = TestLaunch(environment: environment, variant: .release)
     #expect(launch == TestLaunch(environment: [:], variant: .release))
     #expect(launch.animates)
+    #expect(!launch.isLocked)
     #expect(launch.transport is URLSessionTransport)
     #expect(launch.notificationSystem == nil)
     #expect(launch.tapped == nil)

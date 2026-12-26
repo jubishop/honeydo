@@ -1,10 +1,13 @@
 import AppSyncPhone
 import Foundation
+import GRDB
 
 // What a UI test asks of Honeydo Dev at launch, through its environment. Release builds ignore it.
 public struct TestLaunch: Equatable, Sendable {
   // `HONEYDO_FRESH_DATA=1`: start from an empty database, as on first launch.
   let freshData: Bool
+  // `HONEYDO_LOCKED=1`: fail the first try at the database as before the phone's first unlock.
+  public let isLocked: Bool
   // `HONEYDO_ANIMATIONS=0`: change UIKit's views without animating them.
   public let animates: Bool
   // `HONEYDO_NOW=<milliseconds since the Unix epoch>`: the app's fixed time.
@@ -22,6 +25,7 @@ public struct TestLaunch: Equatable, Sendable {
   public init(environment: [String: String], variant: AppConfiguration.Variant) {
     let environment = variant == .dev ? environment : [:]
     freshData = environment["HONEYDO_FRESH_DATA"] == "1"
+    isLocked = environment["HONEYDO_LOCKED"] == "1"
     animates = environment["HONEYDO_ANIMATIONS"] != "0"
     fakeServer = environment["HONEYDO_FAKE_SERVER"].flatMap(FakeServer.init(rawValue:))
     notifications = environment["HONEYDO_NOTIFICATIONS"]
@@ -33,6 +37,9 @@ public struct TestLaunch: Equatable, Sendable {
       now = nil
     }
   }
+
+  // What opening the database throws until the phone's first unlock.
+  public static let lockedError: any Error = DatabaseError(resultCode: .SQLITE_AUTH)
 
   private var time: TimeSource { now.map(TimeSource.fixed) ?? .system }
 

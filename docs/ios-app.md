@@ -53,16 +53,26 @@ task. The agent chose how on 2026-12-26, for
 - **Assigning** is choosing the other person's list in the form, for a new task
   or one on the person's own list. A completed task has to be put back first.
 - **Completed tasks** show the latest completed first.
-- **A due date** starts at today, and its time at the next hour, or at 9:00 AM on
+- **A due date** begins at today, and its time at the next hour, or at 9:00 AM on
   another day. Each picker opens beneath its row in the form rather than in a
   popover, which would bring the keyboard back as it closes.
+- **A start date** sits above the due date and works as it does, but begins at
+  tomorrow, since a task that starts today waits for nothing. The pickers offer no
+  start after the due date, and turning either date or its time on keeps to that.
+  Edits on two phones can still merge into one, which the form shows as it is
+  (agent, for [jubishop/honeydo#42](https://github.com/jubishop/honeydo/issues/42)).
+- **Tasks still to start** wait in a collapsed Upcoming group above Completed, and
+  each says when it starts, to VoiceOver too. `ListModel` sleeps until the next
+  one starts and then shows the lists again, so it comes onto the list while the
+  app is open. It also does so when the day, the clock, or the time zone changes.
 - **A photo** shows whole in the form or reading sheet, where a tap opens it full
   screen to zoom, and as a small square, filled, beside the task's title. The
   form's photo menu takes, picks, replaces, or removes it, for whoever may edit
   the task (agent, 2026-12-26, for
   [jubishop/honeydo#12](https://github.com/jubishop/honeydo/issues/12)).
 - **Notification switches** sit under "Notify", or "Notify Sam" for a task on
-  Sam's list, with "When it's done" under "Notify Me". Assigning a task back
+  Sam's list, with "When it's done" under "Notify Me". "When it starts" and "When
+  it's due" say so when the task lacks the time they need. Assigning a task back
   starts them off, and choosing one's own list again brings back what they were.
   The picker for another time offers only times still ahead, since one that has
   passed notifies nobody (agent, 2026-12-26, for

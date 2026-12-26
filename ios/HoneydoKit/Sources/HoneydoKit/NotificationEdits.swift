@@ -46,11 +46,13 @@ extension Household {
     return task.awaits(person.id)
   }
 
-  // How many open tasks on the person's own list are due today or overdue, for the app's icon.
+  // How many open tasks of the person's own are due today or overdue, for the app's icon, whether or
+  // not they have started.
   func dueCount(in db: Database) throws -> Int {
     guard let person = try Self.person(db) else { return 0 }
     let today = Day(now, in: calendar)
-    return try TaskList.fetch(of: person, in: db).open
+    let list = try list(of: person, in: db)
+    return (list.open + list.upcoming)
       .count { task in
         guard let due = task.due else { return false }
         return Day(due.date(in: calendar), in: calendar) <= today

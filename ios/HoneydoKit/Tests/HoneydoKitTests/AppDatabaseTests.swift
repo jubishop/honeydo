@@ -1,5 +1,8 @@
+import AppSync
+import AppSyncPhone
 import Foundation
 import GRDB
+import HoneydoSync
 import Testing
 
 @testable import HoneydoKit
@@ -22,5 +25,31 @@ struct AppDatabaseTests {
       }
       #expect(value == "saved")
     }
+  }
+
+  // The build before start dates kept its tasks without them, so the phone pulls them all again.
+  @Test func anUpdateBringsTheStartDatesOfTasksThePhoneHeld() throws {
+    let queue = try DatabaseQueue()
+    try AppDatabase.migrator.migrate(queue, upTo: "personNames")
+    let task = RecordType("task", [.title: .mutable(.name(1...200)), .list: .mutable(.id)])
+    let store = try PhoneStore(
+      SyncDefinition(name: honeydo.name, members: honeydo.members, types: [task]),
+      writer: queue,
+      device: nil
+    )
+    try store.choose(Person.owner.id)
+    try store.edit { edit in
+      edit.write(task, UUID(), [.title: .string("Dishes"), .list: .id(Person.owner.id)])
+    }
+    #expect(try !store.isReconciling())
+
+    let household = try Household(
+      database: AppDatabase(writer: queue),
+      device: nil,
+      time: .fixed(noon),
+      calendar: losAngeles
+    )
+    #expect(try household.open(.owner) == ["Dishes"])
+    #expect(try household.store.isReconciling())
   }
 }

@@ -24,8 +24,10 @@ The agent made every decision here on 2026-12-25, for
 corrected some on 2026-12-26, for
 [jubishop/honeydo#19](https://github.com/jubishop/honeydo/issues/19),
 [jubishop/honeydo#7](https://github.com/jubishop/honeydo/issues/7), and
-[jubishop/honeydo#26](https://github.com/jubishop/honeydo/issues/26). They rest
-on the owner's in the [product brief](product-brief.md) and the
+[jubishop/honeydo#26](https://github.com/jubishop/honeydo/issues/26), and added
+[start dates](product-brief.md#start-dates-and-upcoming--2026-12-26) the same day,
+for [jubishop/honeydo#42](https://github.com/jubishop/honeydo/issues/42). They
+rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
 ## People and phones — 2026-12-25
@@ -77,9 +79,11 @@ leave one person's private edits to be sent as the other.
 | `assignedBy` | The person who assigned it | Nobody: it is its person's own |
 | `private` | Boolean | Visible to both |
 | `position` | Its [place in the list](#order-of-a-list--2026-12-25) | Below every task that has one |
-| `due` | A date or a time, as [Dates and times](#dates-and-times--2026-12-25) says, or `null` | No due date |
+| `start` | A date or a time, as [Dates and times](#dates-and-times--2026-12-25) says, or `null` | No start date |
+| `due` | The same, or `null` | No due date |
 | `photo` | A photo address or `null` | No photo |
 | `completedAt` | When it was completed, or `null` | Open |
+| `notifyWhenStarts` | Boolean | Off |
 | `notifyWhenDue` | Boolean | Off |
 | `notifyAt` | The time chosen for "At another time", or `null` | Off |
 | `notifyNow` | Boolean, for "Right now" | Off |
@@ -101,14 +105,14 @@ clock, so fields that change together stay together through a merge.
 | Action | Writes |
 | --- | --- |
 | Add to one's own list | `title`, `list`, a `position` on top, and whatever else was set |
-| Assign, whether a new task or one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all four switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
+| Assign, whether a new task or one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all five switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
 | Assign back | The same as assigning. The form starts with every switch off |
-| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. A new `due` or `notifyAt` also writes `snoozedUntil: null` |
+| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be |
 | Make private, or visible again | `private` |
 | Complete, or put back | `completedAt`: now, or `null`. A task put back returns to its old place |
 | Delete, or withdraw | `deleted: true`, for good |
 | Drag | `position` |
-| Sort | `position`, for each open task with a due date |
+| Sort | `position`, for each open task with a due date that isn't still to start |
 | Snooze | `snoozedUntil` |
 
 Withdrawing is deleting by whoever assigned the task. It doesn't move the task
@@ -123,9 +127,13 @@ which orders them as decimal fractions. Ties go by task ID.
 - **On top:** a new, assigned, or dragged task that goes on top takes the 13
   digits of the action's clock time, or of the top task's time plus a
   millisecond if that is later, then six random digits.
+- **Until a task starts,** its key holds the start's time in place of the
+  action's, so once it starts, it is on top. A date's time is midnight where the
+  phone that writes it is. The top task is the top one on the list, never one that
+  waits, so what is added meanwhile stays below.
 - **Between two tasks,** or below the last, a drag takes a random key from the
   middle half of the gap, with enough digits to leave a million choices there.
-- **Sorting** gives the open tasks with due dates keys on top, all from that
+- **Sorting** gives the tasks on the list with due dates keys on top, all from that
   action's time, soonest due first. A date without a time sorts after that day's
   times, and equal ones keep their order. It writes nothing when they are
   already so. The other tasks keep their keys, and so their order.
@@ -197,6 +205,7 @@ person's list.
 | Assigned back while its first assigner edits it | On the first assigner's list, with the edit. A switch both changed keeps the later write |
 | Assigned back while its first assigner withdraws it | Gone |
 | Completed on one phone and assigned back on another of the same person's | On the other list, in Completed |
+| Given a start on one phone and an earlier due date on another | It waits for its start |
 | Snoozed while its assigner changes when it is due | It notifies at the new time, and at the snooze's too if that was the later edit |
 | Marked done from a notification while its assigner moves the due time | Done, with the moved notification canceled once the server knows |
 | Marked done or snoozed from a notification after it was withdrawn | Gone, with no notification |
@@ -209,7 +218,7 @@ person's list.
 
 ## Dates and times — 2026-12-25
 
-**Decision (agent):** `due` holds either a calendar date, such as
+**Decision (agent):** `due` and `start` each hold either a calendar date, such as
 `"2026-12-25"`, or a time in milliseconds since the epoch. `notifyAt` and
 `snoozedUntil` are always such times.
 
@@ -220,6 +229,9 @@ person's list.
   timed task is overdue once its time passes, and a dated one once its date
   does. The badge uses the zone its phone last
   [registered](#push-tokens--2026-12-25).
+- **A task starts** at its time, or at midnight of its date in the zone of the
+  phone that shows it. Each phone works that out for itself, so a start writes
+  nothing.
 - **Tomorrow at 8:00 AM** is that time on the next calendar day in the zone of
   the phone where someone snoozes.
 
@@ -243,6 +255,7 @@ took the push.
 | Notification | Comes | Goes to |
 | --- | --- | --- |
 | Due | At `due`, when that is a time and `notifyWhenDue` is on | The person whose list it is on |
+| Start | At `start`, when that is a time and `notifyWhenStarts` is on | The same person |
 | Chosen | At `notifyAt` | The same person |
 | Snoozed | At `snoozedUntil` | The same person |
 | Assigned | At once, when a push brings a new assignment with `notifyNow` on | The same person |
@@ -252,7 +265,7 @@ took the push.
   Completing, deleting, or withdrawing the task drops what waits, and assigning
   it leaves only what its new switches ask for. "Done" waits only while the task
   stays completed.
-- **Only times still ahead:** due, chosen, and snoozed ones come only if the
+- **Only times still ahead:** due, start, chosen, and snoozed ones come only if the
   latest write they rest on, by its clock, came before their time. They rest on
   their own fields, `list`, and `completedAt`. So a time set in the past, or a
   task put back after its time, notifies no one.
@@ -261,10 +274,10 @@ took the push.
   phone that set or snoozed it could sync.
 - **Once:** a notification stays in the table, marked sent, until 24 hours after
   its time, past which nothing late goes. When two of a task's fall at one time,
-  one is sent. One that went to whoever's list the task was on before doesn't
-  count, so a task assigned offline before its time still reminds its new person.
-  Completing a task again after putting it back is a new completion, so it tells
-  its assigner again.
+  only the first in the table above is sent. One that went to whoever's list the
+  task was on before doesn't count, so a task assigned offline before its time
+  still reminds its new person. Completing a task again after putting it back is a
+  new completion, so it tells its assigner again.
 - **Waking:** the sender sleeps until the next time in the table, the next
   midnight on any registered phone, or a commit.
 
@@ -326,6 +339,7 @@ retrying until the server has it.
 | Notification | Title | Body | Category | Buttons |
 | --- | --- | --- | --- | --- |
 | Due | The task's | "Due now", or "Overdue" when over 10 minutes late | `REMINDER` | Done, In an hour, Tomorrow at 8:00 AM |
+| Start | The task's | "Starts now", or "Started" when over 10 minutes late | `REMINDER` | The same |
 | Chosen or snoozed | The task's | "Reminder" | `REMINDER` | The same |
 | Assigned | "*Name* assigned you a task" | The task's title | `ASSIGNED` | Done |
 | Done | "*Name* finished a task" | The task's title | `DONE` | None |

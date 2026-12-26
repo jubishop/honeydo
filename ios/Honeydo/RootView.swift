@@ -45,13 +45,7 @@ private struct PhaseView: View {
       default: app.setActive(false)
       }
     }
-    // At midnight, among others.
-    .onReceive(
-      NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
-    ) { _ in app.notifications.timeChanged() }
-    .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
-      app.notifications.timeChanged()
-    }
+    .onTimeChange { app.notifications.timeChanged() }
   }
 }
 

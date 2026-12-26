@@ -20,7 +20,9 @@ final class OwnListTests: XCTestCase {
 
     app.edit("Clean the gutters")
     try app.performHoneydoAudit(pushedOff: [
-      "At another time", "Private", "Sam can't see a private task.", "Delete Task",
+      "Notify", "When it starts", "Add a start time to use this.", "When it's due",
+      "Add a due time to use this.", "At another time", "Private", "Sam can't see a private task.",
+      "Delete Task",
     ])
     app.textFields["Title"].replaceText("Clean the back gutters")
     app.textFields["Note"].tap()
@@ -30,6 +32,7 @@ final class OwnListTests: XCTestCase {
     app.edit("Clean the back gutters")
     XCTAssertEqual(app.textFields["Note"].text, "The ladder is in the shed")
 
+    app.swipeUp()
     app.buttons["Delete Task"].tap()
     let confirm = app.buttons.matching(identifier: "Delete Task").element(boundBy: 1)
     XCTAssertTrue(confirm.waitForExistence(timeout: 10))

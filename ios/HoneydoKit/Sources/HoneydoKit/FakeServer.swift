@@ -68,8 +68,8 @@ private struct NamingTransport: HTTPTransport {
   }
 }
 
-// Made-up tasks by the second person: one assigned to the owner, and an open one and a completed one
-// on their own list. The two open ones have the same photo.
+// Made-up tasks by the second person: one assigned to the owner, and an open one, a completed one, and
+// one that starts in three days on their own list. The first two have the same photo.
 enum SampleTasks {
   static func records(at now: Int) -> [SyncRecord] {
     let hour = 3_600_000
@@ -90,6 +90,7 @@ enum SampleTasks {
         ]
       ),
       (.second, [.title: .string("Return the drill"), .completedAt: .integer(now - hour)]),
+      (.second, [.title: .string("Plan the garden"), .start: .integer(now + 72 * hour)]),
     ]
     return tasks.enumerated()
       .map { index, task in

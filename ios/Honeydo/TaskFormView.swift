@@ -40,22 +40,19 @@ struct TaskFormView: View {
         }
         TaskPhotoSection(model: model)
         Section {
+          Toggle("Start Date", isOn: $model.hasStartDate)
+          if model.hasStartDate {
+            datePicker(.startDate, $model.startDate, in: model.startDates)
+            Toggle("Start Time", isOn: $model.hasStartTime)
+            if model.hasStartTime {
+              timePicker(.startTime, $model.startDate, in: model.startDates)
+            }
+          }
           Toggle("Due Date", isOn: $model.hasDueDate)
           if model.hasDueDate {
-            row(.date, "Date", model.dueDate, .dateTime.month().day().year())
-            if openPicker == .date {
-              DatePicker("Date", selection: $model.dueDate, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-            }
+            datePicker(.dueDate, $model.dueDate, in: model.dueDates)
             Toggle("Due Time", isOn: $model.hasDueTime)
-            if model.hasDueTime {
-              row(.time, "Time", model.dueDate, .dateTime.hour().minute())
-              if openPicker == .time {
-                DatePicker("Time", selection: $model.dueDate, displayedComponents: .hourAndMinute)
-                  .datePickerStyle(.wheel)
-                  .labelsHidden()
-              }
-            }
+            if model.hasDueTime { timePicker(.dueTime, $model.dueDate, in: model.dueDates) }
           }
         }
         reminders
@@ -118,6 +115,13 @@ struct TaskFormView: View {
   // When to notify whoever's list the task goes on.
   private var reminders: some View {
     Section {
+      Toggle(isOn: $model.draft.notifyWhenStarts) {
+        Text("When it starts")
+        if !model.hasStartTime {
+          Text("Add a start time to use this.").foregroundStyle(.muted)
+        }
+      }
+      .disabled(!model.hasStartTime)
       Toggle(isOn: $model.draft.notifyWhenDue) {
         Text("When it's due")
         if !model.hasDueTime {
@@ -150,9 +154,40 @@ struct TaskFormView: View {
   private func header(_ text: String) -> some View { Text(text).foregroundStyle(.muted) }
 
   private enum TimePicker {
-    case date
-    case time
+    case startDate
+    case startTime
+    case dueDate
+    case dueTime
     case notifyTime
+  }
+
+  // The rows for the day of a start or due date, and for its time, each with its picker while that is
+  // open.
+  @ViewBuilder
+  private func datePicker(
+    _ picker: TimePicker,
+    _ date: Binding<Date>,
+    in dates: ClosedRange<Date>
+  ) -> some View {
+    row(picker, "Date", date.wrappedValue, .dateTime.month().day().year())
+    if openPicker == picker {
+      DatePicker("Date", selection: date, in: dates, displayedComponents: .date)
+        .datePickerStyle(.graphical)
+    }
+  }
+
+  @ViewBuilder
+  private func timePicker(
+    _ picker: TimePicker,
+    _ date: Binding<Date>,
+    in dates: ClosedRange<Date>
+  ) -> some View {
+    row(picker, "Time", date.wrappedValue, .dateTime.hour().minute())
+    if openPicker == picker {
+      DatePicker("Time", selection: date, in: dates, displayedComponents: .hourAndMinute)
+        .datePickerStyle(.wheel)
+        .labelsHidden()
+    }
   }
 
   // A row that opens and closes its picker in the form. A compact picker's popover would bring back

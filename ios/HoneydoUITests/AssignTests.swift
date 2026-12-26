@@ -90,5 +90,12 @@ final class AssignTests: XCTestCase {
     app.buttons["Completed (1)"].tap()
     XCTAssertTrue(app.task("Return the drill").waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["Put Back Return the drill"].exists)
+
+    app.buttons["Upcoming (1)"].tap()
+    app.waitForTasks(["Book the dentist", "Plan the garden", "Return the drill"])
+    XCTAssertTrue(app.task("Plan the garden").text.hasPrefix("Starts "))
+    app.task("Plan the garden").tap()
+    XCTAssertTrue(app.staticTexts["Starts"].waitForExistence(timeout: 10))
+    try app.performHoneydoAudit()
   }
 }

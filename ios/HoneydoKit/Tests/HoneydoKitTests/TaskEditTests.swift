@@ -9,7 +9,7 @@ import Testing
 // What each action writes, on a phone that Alex uses.
 struct TaskEditTests {
   private static let switches: Set<FieldName> = [
-    .notifyWhenDue, .notifyAt, .notifyNow, .notifyWhenDone, .snoozedUntil,
+    .notifyWhenStarts, .notifyWhenDue, .notifyAt, .notifyNow, .notifyWhenDone, .snoozedUntil,
   ]
 
   @Test func addsATaskToOnesOwnList() throws {
@@ -104,6 +104,7 @@ struct TaskEditTests {
   @Test func assignsATaskBack() throws {
     try withHousehold { household, _ in
       let on: [FieldName: FieldValue] = [
+        .start: .integer(milliseconds(noon - hour)), .notifyWhenStarts: .bool(true),
         .due: .integer(milliseconds(noon + hour)), .notifyWhenDue: .bool(true),
         .notifyAt: .integer(milliseconds(noon)), .notifyNow: .bool(true),
         .notifyWhenDone: .bool(true), .snoozedUntil: .integer(milliseconds(noon)),
@@ -115,7 +116,7 @@ struct TaskEditTests {
       #expect(try household.open(.owner) == ["Ice"])
       #expect(try household.task("Cake").assignedBy == .owner)
       let record = try household.record("Cake")
-      for field in [FieldName.notifyWhenDue, .notifyNow, .notifyWhenDone] {
+      for field in [FieldName.notifyWhenStarts, .notifyWhenDue, .notifyNow, .notifyWhenDone] {
         #expect(!record.bool(field), "\(field)")
       }
       #expect(record.integer(.notifyAt) == nil)

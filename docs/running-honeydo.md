@@ -7,9 +7,8 @@ status: current
 This page lists the Apple and Sentry records Honeydo runs on, created on
 2026-12-25 for jubishop/honeydo#5 and jubishop/honeydo#6, and its
 [production server](#production-server)'s. App IDs, record IDs, key IDs, and the
-iOS DSN identify records and are not secret. Never put a
-private key, token, or the server DSN in this public repository, an issue, a
-PR, or a log.
+iOS DSN identify records and are not secret. Never put a private key, token, or
+the server DSN in this public repository, an issue, a PR, or a log.
 
 ## Apple Developer
 
@@ -103,5 +102,5 @@ environment's secrets.
 | Tailscale federated identity "Honeydo", `Ts7bVv4Bq611CNTRL-kfpu2GcGiA21CNTRL`, with the writable `auth_keys` scope and `tag:ci`, limited to the subject `repo:jubishop@13165/honeydo@1512208748:environment:production` | Lets the deploy job join the tailnet as an ephemeral `tag:ci` node; its client ID and audience are `TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE` |
 | UptimeRobot keyword monitor "Keyword on honeydo.jubishop.com/health", ID `805170732` | Sends `GET https://honeydo.jubishop.com/health` every five minutes and emails the owner when the answer lacks `ok`. Keep it on `GET`, since the server answers `HEAD /health` with 401 |
 
-Agents created all of them through each service's API, with the keys in the
-owner's `~/.env` and the `gh` sign-in, and can replace them the same way.
+Agents created all of them, with the keys in the owner's `~/.env`, the `gh`
+sign-in, and SSH, and can replace them the same way.

@@ -52,11 +52,17 @@ from the owner's signed-in Safari, as
 
 **Testers:** the group has both household members: the owner, and the second
 member, a Marketing-role App Store Connect user with only Groceries and Honeydo
-visible. App Store Connect lists both as `NOT_INVITED` until a build exists, so
-once the first one reaches the group, run
-`bin/testflight --add-tester <email>` for each still listed that way, which
-sends TestFlight's invitation. The member's name and email stay in
-`~/.config/honeydo/testflight.env`, outside this repository.
+visible. TestFlight invited both itself once the first build finished
+processing. `bin/testflight --add-tester <email>` adds and invites anyone new.
+The second member's name and email stay in `~/.config/honeydo/testflight.env`,
+outside this repository.
+
+**First build:** 1.0.1 (1), tagged `ios-v1.0.1b1`, reached the group on
+2026-12-26 for jubishop/honeydo#14. Only Simulators had run the app until then,
+so nobody had tried four things: a push to a real iPhone through Apple's
+production service, sending offline edits in the background, taking a photo with
+the camera, and setting up a phone from another's backup. jubishop/honeydo#36
+checks what the first phones show.
 
 ## Sentry
 

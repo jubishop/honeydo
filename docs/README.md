@@ -63,8 +63,8 @@ hand-written pages to bypass failed checks.
   shared sync code must let an app define.
 - [iPhone app guide](ios-app.md): the app's layout, variants, app key, and
   Sentry reports, and how to test and run it.
-- [Running Honeydo](running-honeydo.md): the Apple and Sentry records, their
-  identifiers, and where their secrets are kept.
+- [Running Honeydo](running-honeydo.md): the Apple, Sentry, and production server
+  records, their identifiers, and where their secrets are kept.
 - [App sync](app-sync/README.md): Project Starter's `app-sync` bundle, the sync
   code shared with Groceries: how to define records, and to build the server, the
   phone, and the tests on it.
@@ -72,7 +72,7 @@ hand-written pages to bypass failed checks.
   with its Swift checks, release commands, Sentry intake and triage, and
   AppTelemetry.
 - [Shared VPS deployment](vps-service/README.md): Project Starter's
-  `vps-service` bundle, which is to deploy the server to `knight`.
+  `vps-service` bundle, which deploys the server to `knight`.
 - [Project Starter foundation](foundation/README.md): shared engineering
   and knowledge search policy.
 - [Development workflow](development-workflow.md): this project's setup,

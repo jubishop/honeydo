@@ -58,6 +58,8 @@ hand-written pages to bypass failed checks.
   product decisions.
 - [Architecture](architecture.md): the stack, the shared sync code, private
   tasks, and notifications.
+- [Running Honeydo](running-honeydo.md): the Apple records, their identifiers,
+  and where their secrets are kept.
 - [iOS app tooling](ios-app/README.md): Project Starter's `ios-app` bundle,
   with its Swift checks, release commands, Sentry intake and triage, and
   AppTelemetry.

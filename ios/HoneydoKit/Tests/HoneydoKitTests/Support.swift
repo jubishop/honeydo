@@ -90,6 +90,7 @@ private func household(
 ) throws -> Household {
   let household = try Household(
     database: AppDatabase(directory: directory),
+    device: UUID(),
     time: time.source,
     names: PersonNames(owner: "Alex", second: "Sam"),
     calendar: losAngeles

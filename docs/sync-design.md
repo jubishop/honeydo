@@ -42,8 +42,11 @@ Groceries, which have the same split, call that the phone ID.
   `HONEYDO_SECOND_PERSON_NAME`, and it won't start without both. The app asks
   for them at each launch and keeps the last answer, so only the first launch
   needs a connection.
-- **After a reinstall,** or on another phone, the same person has a new install
-  ID and pulls everything they may see from the beginning.
+- **After a reinstall,** or a first install on another phone, the same person
+  has a new install ID and pulls everything they may see from the beginning.
+- **A phone set up from another's backup** starts with a copy of its database,
+  so the app makes a new install ID there and
+  [keeps everything else](app-sync/README.md#a-phone-set-up-from-anothers-backup).
 - **Changing who uses a phone,** in Settings, corrects a wrong pick. It needs a
   connection. The phone syncs first, and refuses the change unless that succeeds
   and leaves nothing to send: no edit, no photo, and none of the

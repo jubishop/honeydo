@@ -130,7 +130,9 @@ They make and change every table in the database, using the
 [`app-sync` bundle's helpers](app-sync/README.md#its-database) for the tasks' and
 sync's own. The bundle never migrates the database, and its
 `PhoneStore` refuses to open on one whose migrations left out something it
-needs. What sync's own tables hold changes only in Project Starter, as the sync
+needs. The app gives it iOS's `identifierForVendor`, by which it tells
+[a copy of another phone's database](app-sync/README.md#a-phone-set-up-from-anothers-backup).
+What sync's own tables hold changes only in Project Starter, as the sync
 engine does. When the database can't open, the app shows why instead of its
 lists. Tests open their own database in a temporary directory.
 

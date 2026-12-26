@@ -27,14 +27,16 @@ public struct TestLaunch: Equatable, Sendable {
     }
   }
 
-  // Opens the household on the app's database in `directory`, which it empties first for fresh data.
-  public func openHousehold(in directory: URL) throws -> Household {
+  // Opens the household on the app's database in `directory`, which it empties first for fresh data,
+  // on the phone that iOS identifies as `device`.
+  public func openHousehold(in directory: URL, device: UUID?) throws -> Household {
     if freshData, FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) {
       try FileManager.default.removeItem(at: directory)
     }
     let time = now.map(TimeSource.fixed) ?? .system
     let household = try Household(
       database: AppDatabase(directory: directory),
+      device: device,
       time: time,
       names: .madeUp
     )

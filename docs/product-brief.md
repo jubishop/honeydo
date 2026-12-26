@@ -125,8 +125,8 @@ snooze it, and an unfinished task then shows as overdue in the app.
 The rest is the agent's:
 
 - "At another time" works on a task with no due date.
-- Snoozing repeats the notification in an hour or at 9:00 AM the next day, and
-  doesn't change the due date.
+- Snoozing repeats the notification in an hour or at 8:00 AM the next day (the
+  owner chose 8:00), and doesn't change the due date.
 - Completing, deleting, or withdrawing a task cancels its notifications, and
   assigning it back clears them.
 - "Right now" and "When it's done" have no snooze.

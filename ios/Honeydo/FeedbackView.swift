@@ -36,7 +36,9 @@ struct FeedbackView: View {
         }
       }
       Section {
+        // A field that wraps loses its name once it holds text, unless it has a label too.
         TextField("Your Feedback", text: $model.message, axis: .vertical)
+          .accessibilityLabel("Your Feedback")
           .lineLimit(5...)
       } footer: {
         messageFooter

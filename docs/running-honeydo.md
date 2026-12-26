@@ -59,10 +59,11 @@ outside this repository.
 
 **First build:** 1.0.1 (1), tagged `ios-v1.0.1b1`, reached the group on
 2026-12-26 for jubishop/honeydo#14. Only Simulators had run the app until then,
-so nobody had tried four things: a push to a real iPhone through Apple's
+so nobody had tried five things: a push to a real iPhone through Apple's
 production service, sending offline edits in the background, taking a photo with
-the camera, and setting up a phone from another's backup. jubishop/honeydo#36
-checks what the first phones show.
+the camera, setting up a phone from another's backup, and a launch before the
+phone's first unlock after a restart, as for a notification's button.
+jubishop/honeydo#36 checks what the first phones show.
 
 ## Sentry
 

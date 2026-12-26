@@ -256,10 +256,11 @@ Dev stops at launch when it would start that early, so the UI tests catch a
 move back.
 
 - **What it reports:** crashes, fatal hangs, and MetricKit's diagnostics, which
-  AppTelemetry sets up, a launch that couldn't open the database, and each
-  problem that sync or the request for the names meets, once a launch: a refused
-  or rejected request, an answer it couldn't read, or a failure on the phone.
-  Being offline isn't one.
+  AppTelemetry sets up, a launch that couldn't open the database, a notification's
+  button that couldn't be kept until it opened, and each problem that sync,
+  notifications, or the request for the names meets, once a launch: a refused or
+  rejected request, an answer it couldn't read, or a failure on the phone, such as
+  a push token that Apple refused. Being offline isn't one.
 - **What it leaves out:** anyone's name and anything in a task. The user is only
   the ID of whoever uses the phone. An error goes by its domain and code, or by
   its type alone from the bundle's sync engine, since its description could quote

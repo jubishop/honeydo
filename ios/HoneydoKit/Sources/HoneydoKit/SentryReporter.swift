@@ -9,9 +9,9 @@ import UIKit
 #endif
 
 // What the app tells Sentry: crashes and hangs, which the SDK catches itself, a launch that can't
-// open the database, sync's problems, and people's feedback. Only a Release build on a phone reports;
-// Dev and the Simulator never start Sentry. Nothing it sends names a person or a task, except what
-// someone puts in their feedback: the user is only the person's ID.
+// open the database, the problems of sync and notifications, and people's feedback. Only a Release
+// build on a phone reports; Dev and the Simulator never start Sentry. Nothing it sends names a person
+// or a task, except what someone puts in their feedback: the user is only the person's ID.
 public struct SentryReporter: SyncReporter {
   // The honeydo-ios project's DSN. It is public: every Release build contains it.
   static let dsn =

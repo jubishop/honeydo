@@ -12,8 +12,8 @@ go public. The [architecture](architecture.md) records how it is built, the
 server, and [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1)
 tracks the first version, v1.
 
-The owner made every decision below on 2026-12-25, except those marked as the
-agent's, which fill in what the owner's leave open.
+The owner made every decision below on the date in its heading, except those
+marked as the agent's, which fill in what the owner's leave open.
 
 ## Accepted decisions
 
@@ -90,7 +90,8 @@ one with no sorting.
 
 ### What a task holds — 2026-12-25
 
-**Decision:** A task has a title, and optionally a note, a due date with or
+**Decision:** A task has a title, and optionally a note, a
+[start date](#start-dates-and-upcoming--2026-12-26) and a due date, each with or
 without a time, [notifications](#notifications-chosen-task-by-task--2026-12-25),
 and a photo. It shows who assigned it when the other person did.
 A task holds one photo, uncropped (agent). Completed tasks leave the list for a
@@ -102,6 +103,29 @@ today (agent).
 **Why:** The owner chose photos and [private tasks](#private-tasks--2026-12-25)
 from the extras the agent offered, and left out repeating tasks, which the agent
 had recommended, and groups or tags.
+
+### Start dates and Upcoming — 2026-12-26
+
+**Decision:** Any task can have a start date, with or without a time. While its
+start is still ahead, the task waits in a collapsed Upcoming group, and it comes
+onto the list when the start arrives. A task with no start date is on the list,
+however far off its due date is.
+
+The rest is the agent's:
+
+- **The group** sits between the open tasks and Completed on both lists, with the
+  soonest start first, and nothing in it can be dragged or sorted. Each task says
+  when it starts instead of when it is due, and can be opened, edited, completed,
+  or deleted as on the list.
+- **Coming onto the list,** a task goes on top, as a new one does.
+- **A date** starts at midnight where the phone is, and a time is one moment for
+  both people, as for due dates.
+- **The form** allows no start after the due date.
+- **Assigning** a task whose start is ahead puts it in the other person's
+  Upcoming, and "Right now" still notifies them at once.
+- **The badge** still counts by due date alone.
+
+**Why:** A task nobody can act on yet shouldn't sit among today's.
 
 ### Private tasks — 2026-12-25
 
@@ -120,7 +144,8 @@ adds or assigns the task sets them:
 
 | Switch | Notifies | Starts |
 | --- | --- | --- |
-| When it's due | The person whose list it is on, at the due time | On once a due time is set |
+| When it starts (2026-12-26) | The person whose list it is on, at the start time | Off |
+| When it's due | The same person, at the due time | On once a due time is set |
 | At another time | The same person, at a date and time chosen for it | Off |
 | Right now, only when assigning | The person it is assigned to | Off |
 | When it's done, only when assigning | Whoever assigned it | Off |

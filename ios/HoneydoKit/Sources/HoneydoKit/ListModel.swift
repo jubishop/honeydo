@@ -5,7 +5,7 @@ import HoneydoSync
 import Observation
 
 // Both people's lists, of which one shows at a time: the person's own, which they arrange and
-// complete, or the other person's.
+// complete, or the other person's. A task that is still to start comes onto its list once it does.
 @MainActor
 @Observable
 public final class ListModel {
@@ -18,9 +18,14 @@ public final class ListModel {
     fileprivate let own: TaskList
     fileprivate let other: TaskList
 
-    fileprivate init(for person: Person, in db: Database) throws {
-      own = try TaskList.fetch(of: person, in: db)
-      other = try TaskList.fetch(of: person.other, in: db)
+    fileprivate init(for person: Person, of household: Household, in db: Database) throws {
+      own = try household.list(of: person, in: db)
+      other = try household.list(of: person.other, in: db)
+    }
+
+    // When the next task on either list starts, or nil when none waits to.
+    fileprivate func nextStart(in calendar: Calendar) -> Date? {
+      [own, other].compactMap { $0.upcoming.first?.start?.date(in: calendar) }.min()
     }
 
     fileprivate func task(_ id: UUID) -> TaskItem? { own.task(id) ?? other.task(id) }
@@ -44,7 +49,10 @@ public final class ListModel {
   public var failure: String?
   private let viewer: Viewer
   private let household: Household
+  private let sleeper: any SyncSleeper
   @ObservationIgnored private var observation: AnyDatabaseCancellable?
+  // The wait for the next task to start.
+  @ObservationIgnored private var starting: Task<Void, Never>?
   @ObservationIgnored private var isDragging = false
   // What changed while the person was dragging a task, which waits until they let go.
   @ObservationIgnored private var waiting: Lists?
@@ -52,20 +60,38 @@ public final class ListModel {
   // open something else first.
   @ObservationIgnored private var tapped: UUID?
 
-  public init(household: Household, viewer: Viewer) {
+  // Tests set what the wait for the next task to start waits by.
+  public init(household: Household, viewer: Viewer, sleeper: any SyncSleeper = TaskSleeper()) {
     self.household = household
     self.viewer = viewer
+    self.sleeper = sleeper
     person = viewer.person
   }
+
+  deinit { starting?.cancel() }
 
   // Starts showing the lists, once.
   public func start() {
     guard observation == nil else { return }
     observation = household.store.observe(
-      { [viewer] db in try Lists(for: viewer.person, in: db) },
+      { [viewer, household] db in try Lists(for: viewer.person, of: household, in: db) },
       onError: { [weak self] error in self?.failure = error.localizedDescription },
       onChange: { [weak self] lists in self?.update(lists) }
     )
+  }
+
+  // The time, or the phone's time zone, may have moved past a task's start, which changes nothing in
+  // the database.
+  public func timeChanged() {
+    do {
+      update(try readLists())
+    } catch {
+      failure = error.localizedDescription
+    }
+  }
+
+  private func readLists() throws -> Lists {
+    try household.store.read { db in try Lists(for: viewer.person, of: household, in: db) }
   }
 
   private func update(_ lists: Lists) {
@@ -84,6 +110,24 @@ public final class ListModel {
     if readTask == nil { reading = nil }
     form?.followPhoto(lists.task)
     openTapped()
+    awaitStart(lists.nextStart(in: household.calendar))
+  }
+
+  // Shows the lists again at this time, when a task starts.
+  private func awaitStart(_ start: Date?) {
+    starting?.cancel()
+    starting = start.map { start in
+      let wait = Duration.seconds(start.timeIntervalSince(household.now))
+      return Task { [weak self, sleeper] in
+        do {
+          try await sleeper.sleep(for: wait)
+        } catch {
+          // Cancelled, as when the lists change.
+          return
+        }
+        self?.timeChanged()
+      }
+    }
   }
 
   // Whose lists the control at the top offers, the person's own first.
@@ -163,7 +207,7 @@ public final class ListModel {
     perform { try household.delete(task.id) }
   }
 
-  // Whether any open task on the list that shows has a due date to sort by.
+  // Whether any task in the list's order has a due date to sort by.
   public var canSort: Bool { showsOwnList && list?.open.contains { $0.due != nil } == true }
 
   public func sortByDue() {
@@ -209,6 +253,16 @@ public final class ListModel {
     }
   }
 
+  // Whether a task is still to start, as of now.
+  public func isWaiting(_ task: TaskItem) -> Bool {
+    task.isWaiting(at: household.now, in: household.calendar)
+  }
+
+  // When a task starts or started, as of now, or nil when it has no start date.
+  public func start(_ task: TaskItem) -> String? {
+    task.start?.text(at: household.now, in: household.calendar)
+  }
+
   public func isOverdue(_ task: TaskItem) -> Bool {
     guard !task.isCompleted, let due = task.due else { return false }
     return due.isOverdue(at: household.now, in: household.calendar)
@@ -230,7 +284,7 @@ public final class ListModel {
   private func perform(_ change: () throws -> Void) {
     do {
       try change()
-      show(try household.store.read { [viewer] db in try Lists(for: viewer.person, in: db) })
+      show(try readLists())
     } catch {
       failure = error.localizedDescription
     }

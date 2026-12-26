@@ -46,6 +46,7 @@ struct RaceTests {
     var anns: [String] = []
     var annsCompleted: [String] = []
     var bens = ["Gift", "Taxes"]
+    var bensUpcoming: [String] = []
     var bensCompleted: [String] = []
     // What some of the dishes' fields come to.
     var dishes: [FieldName: FieldValue] = [:]
@@ -143,6 +144,17 @@ struct RaceTests {
       ],
       bensCompleted: ["Dishes"],
       dishes: [.due: .integer(milliseconds(minute(120)))]
+    ),
+    Race(
+      testDescription: "Given a start on one phone and an earlier due time on the other",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.edit("Dishes") { $0.start = Due(at: minute(50)) } },
+        .ben(at: 20) { ben, _ in try ben.edit("Dishes") { $0.due = Due(at: minute(40)) } },
+      ],
+      bensUpcoming: ["Dishes"],
+      dishes: [
+        .start: .integer(milliseconds(minute(50))), .due: .integer(milliseconds(minute(40))),
+      ]
     ),
     Race(
       testDescription: "Snoozed after it was withdrawn",
@@ -278,6 +290,7 @@ struct RaceTests {
         #expect(try phone.open(.owner) == race.anns)
         #expect(try phone.completed(.owner) == race.annsCompleted)
         #expect(try phone.open(.second) == race.bens)
+        #expect(try phone.upcoming(.second) == race.bensUpcoming)
         #expect(try phone.completed(.second) == race.bensCompleted)
         let record = try #require(try phone.record(.task, dishes))
         for (field, value) in race.dishes { #expect(record.value(field) == value, "\(field)") }

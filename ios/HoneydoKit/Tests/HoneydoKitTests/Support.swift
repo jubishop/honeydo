@@ -116,20 +116,19 @@ func until(_ condition: @escaping @MainActor () -> Bool) async {
 
 extension Household {
   func list(_ person: Person) throws -> TaskList {
-    try store.read { db in try TaskList.fetch(of: person, in: db) }
+    try store.read { db in try list(of: person, in: db) }
   }
 
   // The titles of the open tasks on a person's list, from the top.
   func open(_ person: Person) throws -> [String] { try list(person).open.map(\.title) }
 
+  func upcoming(_ person: Person) throws -> [String] { try list(person).upcoming.map(\.title) }
+
   func completed(_ person: Person) throws -> [String] { try list(person).completed.map(\.title) }
 
   // The task with this title on either list.
   func task(_ title: String) throws -> TaskItem {
-    let tasks = try Person.allCases.flatMap { person in
-      let list = try list(person)
-      return list.open + list.completed
-    }
+    let tasks = try Person.allCases.flatMap { try list($0).all }
     return try #require(tasks.first { $0.title == title }, "No task \(title)")
   }
 
@@ -143,12 +142,14 @@ extension Household {
     _ title: String,
     to list: Person = .owner,
     note: String = "",
+    start: Due? = nil,
     due: Due? = nil,
     isPrivate: Bool = false
   ) throws {
     var draft = TaskDraft(list: list)
     draft.title = title
     draft.note = note
+    draft.start = start
     draft.due = due
     draft.isPrivate = isPrivate
     try add(draft)

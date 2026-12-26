@@ -31,6 +31,40 @@ struct ScheduleTests {
     }
   }
 
+  // Once, and a snooze repeats it. Assigning a task that is still to start tells its person at once.
+  @Test func aStartTimeNotifiesWhoseListItIsOn() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.assign(
+          task,
+          "Hang the shelves",
+          to: .second,
+          at: noon,
+          [
+            .start: .integer(noon + hour), .notifyWhenStarts: .bool(true),
+            .notifyNow: .bool(true),
+          ]
+        )
+        try await run.expectSent(["Ben: Ann assigned you a task / Hang the shelves (0)"])
+        run.clock.advance(to: noon + hour - 1)
+        try await run.expectSent([])
+        run.clock.advance(to: noon + hour)
+        try await run.expectSent(["Ben: Hang the shelves / Starts now (0)"])
+        try await run.ben.edit(
+          task,
+          at: run.clock.time,
+          [.snoozedUntil: .integer(noon + 2 * hour)]
+        )
+        run.advance(by: hour)
+        try await run.expectSent(["Ben: Hang the shelves / Reminder (0)"])
+        run.advance(by: hour)
+        try await run.expectSent([])
+      }
+    }
+  }
+
   // It comes without any due date too.
   @Test func anotherTimeNotifiesWhoseListItIsOn() async throws {
     try await NotifiedHousehold.with { household in
@@ -146,7 +180,7 @@ struct ScheduleTests {
     }
   }
 
-  // Even with the switch on, as when another phone took the time away.
+  // Even with the switches on, as when another phone took the times away.
   @Test func aDateWithoutATimeNeverNotifies() async throws {
     try await NotifiedHousehold.with { household in
       try await household.session { run in
@@ -155,7 +189,10 @@ struct ScheduleTests {
           UUID(),
           "Renew passport",
           at: noon,
-          [.due: .string("2026-12-25"), .notifyWhenDue: .bool(true)]
+          [
+            .start: .string("2026-12-26"), .notifyWhenStarts: .bool(true),
+            .due: .string("2026-12-25"), .notifyWhenDue: .bool(true),
+          ]
         )
         run.advance(by: 3 * day)
         try await run.expectSent([])
@@ -163,21 +200,26 @@ struct ScheduleTests {
     }
   }
 
+  // What the task is due for says the most, then what it starts for.
   @Test func twoAtOneTimeComeOnce() async throws {
     try await NotifiedHousehold.with { household in
       try await household.session { run in
         try await run.register()
+        let start: [FieldName: FieldValue] = [
+          .start: .integer(noon + hour), .notifyWhenStarts: .bool(true),
+          .notifyAt: .integer(noon + hour),
+        ]
+        try await run.ann.add(UUID(), "Hang the shelves", at: noon, start)
         try await run.ann.add(
           UUID(),
           "Call the plumber",
           at: noon,
-          [
-            .due: .integer(noon + hour), .notifyWhenDue: .bool(true),
-            .notifyAt: .integer(noon + hour),
-          ]
+          start.merging([.due: .integer(noon + hour), .notifyWhenDue: .bool(true)]) { $1 }
         )
         run.advance(by: hour)
-        try await run.expectSent(["Ann: Call the plumber / Due now (1)"])
+        try await run.expectSent([
+          "Ann: Call the plumber / Due now (1)", "Ann: Hang the shelves / Starts now (1)",
+        ])
       }
     }
   }
@@ -185,12 +227,13 @@ struct ScheduleTests {
   private static let changes: [[FieldName: FieldValue]] = [
     [.completedAt: .integer(noon + minute)],
     [.deleted: .bool(true)],
-    [.due: .null, .notifyAt: .null],
-    [.notifyWhenDue: .bool(false), .notifyAt: .null],
+    [.start: .null, .due: .null, .notifyAt: .null],
+    [.notifyWhenStarts: .bool(false), .notifyWhenDue: .bool(false), .notifyAt: .null],
     // Assigned back, which starts with every switch off.
     [
       .list: .id(Person.owner.id), .assignedBy: .id(Person.second.id),
-      .notifyWhenDue: .bool(false), .notifyAt: .null, .notifyWhenDone: .bool(false),
+      .notifyWhenStarts: .bool(false), .notifyWhenDue: .bool(false), .notifyAt: .null,
+      .notifyWhenDone: .bool(false),
     ],
   ]
 
@@ -209,6 +252,7 @@ struct ScheduleTests {
           to: .second,
           at: noon,
           [
+            .start: .integer(noon + day - hour), .notifyWhenStarts: .bool(true),
             .due: .integer(noon + 2 * day), .notifyWhenDue: .bool(true),
             .notifyAt: .integer(noon + day),
           ]
@@ -255,6 +299,7 @@ struct ScheduleTests {
         try await run.register()
         let (late, assigned, back) = (UUID(), UUID(), UUID())
         let due: [FieldName: FieldValue] = [
+          .start: .integer(noon + minute), .notifyWhenStarts: .bool(true),
           .due: .integer(noon + hour), .notifyWhenDue: .bool(true),
         ]
         for task in [assigned, back] {
@@ -317,6 +362,34 @@ struct ScheduleTests {
         try await run.expectSent(["Ben: Pick up the cake / Due now (1)"])
         try await run.ben.edit(task, at: run.clock.time, [.title: .string("Pick up the pie")])
         try await run.expectSent([])
+      }
+    }
+  }
+
+  // The start moves on its own switch, and a time that passed offline comes late.
+  @Test func aMovedStartNotifiesOnlyThen() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.add(
+          task,
+          "Hang the shelves",
+          at: noon,
+          [.start: .integer(noon + hour), .notifyWhenStarts: .bool(true)]
+        )
+        try await run.ann.edit(task, at: noon + 1, [.start: .integer(noon + 2 * hour)])
+        run.advance(by: hour)
+        try await run.expectSent([])
+        run.advance(by: hour)
+        try await run.expectSent(["Ann: Hang the shelves / Starts now (0)"])
+        run.advance(by: hour)
+        try await run.ann.edit(
+          task,
+          at: noon + 2 * hour + 1,
+          [.start: .integer(noon + 160 * minute)]
+        )
+        try await run.expectSent(["Ann: Hang the shelves / Started (0)"])
       }
     }
   }

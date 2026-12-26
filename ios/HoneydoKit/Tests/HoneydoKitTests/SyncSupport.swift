@@ -196,6 +196,20 @@ final class ManualSleeper: SyncSleeper {
     return state.withLock { $0.sleeping.values.first?.duration }
   }
 
+  // Returns once something sleeps for this long, or the test is cancelled.
+  func sleeps(for duration: Duration) async {
+    while !Task.isCancelled {
+      let (began, begin) = AsyncStream.makeStream(of: Void.self)
+      let isAsleep = state.withLock { state in
+        if state.sleeping.values.contains(where: { $0.duration == duration }) { return true }
+        state.watches.append(begin)
+        return false
+      }
+      if isAsleep { return }
+      for await _ in began {}
+    }
+  }
+
   // Ends every sleep.
   func wake() {
     let ends = state.withLock { state in
@@ -313,7 +327,7 @@ func withApp(
 extension Household {
   // Returns once the open tasks on a person's list have these titles.
   func shows(_ titles: [String], on person: Person) async throws {
-    let lists = ValueObservation.tracking { db in try TaskList.fetch(of: person, in: db) }
+    let lists = ValueObservation.tracking { db in try list(of: person, in: db) }
       .values(in: store.writer)
     for try await list in lists where list.open.map(\.title) == titles { return }
   }

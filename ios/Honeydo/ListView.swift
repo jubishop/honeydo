@@ -2,9 +2,11 @@ import HoneydoKit
 import SwiftUI
 
 // One person's list, which a control at the top switches between the two people's: its open tasks,
-// which a long press picks up to drag on one's own list, and a collapsed Completed group.
+// which a long press picks up to drag on one's own list, and collapsed groups of those that are still
+// to start and those that are completed.
 struct ListView: View {
   @State private var model: ListModel
+  @State private var upcomingExpanded = false
   @State private var completedExpanded = false
   // The task whose notification the person tapped, until the list opens it.
   @Binding private var tapped: UUID?
@@ -50,7 +52,11 @@ struct ListView: View {
     .keyboardSafeSheet(item: readTask) { TaskReadingView(opened: $0, model: model) }
     .failureAlert($model.failure)
     .onAppear { model.start() }
-    .onChange(of: model.person) { completedExpanded = false }
+    .onTimeChange { model.timeChanged() }
+    .onChange(of: model.person) {
+      upcomingExpanded = false
+      completedExpanded = false
+    }
     .onChange(of: tapped, initial: true) { _, task in
       guard let task else { return }
       tapped = nil
@@ -72,6 +78,13 @@ struct ListView: View {
               .reorderable()
           } else {
             ForEach(list.open) { TaskRow(task: $0, model: model) }
+          }
+        }
+        if !list.upcoming.isEmpty {
+          Section {
+            DisclosureGroup("Upcoming (\(list.upcoming.count))", isExpanded: $upcomingExpanded) {
+              ForEach(list.upcoming) { TaskRow(task: $0, model: model) }
+            }
           }
         }
         if !list.completed.isEmpty {
@@ -97,7 +110,7 @@ struct ListView: View {
         }
       }
       .overlay {
-        if list.open.isEmpty, list.completed.isEmpty {
+        if list.open.isEmpty, list.upcoming.isEmpty, list.completed.isEmpty {
           ContentUnavailableView("No Tasks", systemImage: "checklist")
         }
       }
@@ -106,7 +119,8 @@ struct ListView: View {
 }
 
 // A task: on one's own list, a circle that completes it or puts it back, then its title, when it is
-// due, who assigned it, whether it is private, and its photo, which opens it.
+// due, or until it starts, when it does, who assigned it, whether it is private, and its photo, which
+// opens it.
 private struct TaskRow: View {
   let task: TaskItem
   let model: ListModel
@@ -182,12 +196,19 @@ private struct TaskRow: View {
 
   private var isOverdue: Bool { model.isOverdue(task) }
 
-  // When it is due and who assigned it, or nil for neither.
+  // "Starts" and when, until it does.
+  private var starts: String? {
+    guard model.isWaiting(task) else { return nil }
+    return model.start(task).map { "Starts \($0)" }
+  }
+
+  // When it starts or is due, and who assigned it, or nil for neither.
   private var summary: Text? {
     let due = model.due(task).map { isOverdue ? overdue($0) : Text($0) }
+    let when = starts.map { Text($0) } ?? due
     let assigner = model.assigner(of: task).map { Text("From \($0)") }
-    guard let due, let assigner else { return due ?? assigner }
-    return Text("\(due) \u{00B7} \(assigner)")
+    guard let when, let assigner else { return when ?? assigner }
+    return Text("\(when) \u{00B7} \(assigner)")
   }
 
   private func overdue(_ due: String) -> Text {
@@ -197,7 +218,7 @@ private struct TaskRow: View {
   // The same as VoiceOver reads it, with whether it is private and has a photo.
   private var spokenSummary: String {
     [
-      model.due(task).map { "\(isOverdue ? "Overdue:" : "Due") \($0)" },
+      starts ?? model.due(task).map { "\(isOverdue ? "Overdue:" : "Due") \($0)" },
       model.assigner(of: task).map { "From \($0)" },
       task.isPrivate ? "Private" : nil,
       task.photo == nil ? nil : "Has a photo",
@@ -234,10 +255,17 @@ private struct TaskReadingView: View {
           if !task.note.isEmpty { Text(task.note) }
           if let photo = task.photo { TaskPhotoView(photo: photo) }
         }
-        if let due = model.due(task) {
+        if task.start != nil || task.due != nil {
           Section {
-            LabeledContent(model.isOverdue(task) ? "Overdue" : "Due") {
-              Text(due).foregroundStyle(model.isOverdue(task) ? .danger : .muted)
+            if let start = model.start(task) {
+              LabeledContent(model.isWaiting(task) ? "Starts" : "Started") {
+                Text(start).foregroundStyle(.muted)
+              }
+            }
+            if let due = model.due(task) {
+              LabeledContent(model.isOverdue(task) ? "Overdue" : "Due") {
+                Text(due).foregroundStyle(model.isOverdue(task) ? .danger : .muted)
+              }
             }
           }
         }

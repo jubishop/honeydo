@@ -387,21 +387,26 @@ struct NotificationsModelTests {
       try app.household.add("Tomorrow", due: day("2026-12-26"))
       try app.household.add("Someday")
       try app.household.add("Sam's", to: .second, due: day("2026-12-25"))
+      // Edits on two phones can come to a start after the due date, by which alone it counts.
+      try app.household.receiveAssigned(
+        "Not started",
+        [.start: .string("2026-12-28"), .due: .string("2026-12-25")]
+      )
       @MainActor func badge() async -> Int? {
         await app.model.notifications.tidying?.value
         return app.notifications.badge
       }
       app.model.setActive(true)
       await app.model.notifications.opening?.value
-      #expect(await badge() == 3)
+      #expect(await badge() == 4)
 
       try app.household.setCompleted(app.household.task("Today").id, true)
       app.model.notifications.timeChanged()
-      #expect(await badge() == 2)
+      #expect(await badge() == 3)
 
       app.time.advance(by: 12 * hour)
       app.model.notifications.timeChanged()
-      #expect(await badge() == 4)
+      #expect(await badge() == 5)
     }
   }
 

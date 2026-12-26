@@ -13,6 +13,7 @@ public enum PhotoEdit: Equatable, Sendable {
 public struct TaskDraft: Equatable, Sendable {
   // When to notify whoever's list the task is on.
   private struct Reminders: Equatable {
+    var whenStarts = false
     var whenDue = false
     var at: Int?
   }
@@ -23,12 +24,24 @@ public struct TaskDraft: Equatable, Sendable {
   public var list: Person {
     didSet {
       guard list != oldValue, let others = otherReminders else { return }
-      otherReminders = Reminders(whenDue: notifyWhenDue, at: notifyAt)
-      (notifyWhenDue, notifyAt) = (others.whenDue, others.at)
+      otherReminders = Reminders(
+        whenStarts: notifyWhenStarts,
+        whenDue: notifyWhenDue,
+        at: notifyAt
+      )
+      (notifyWhenStarts, notifyWhenDue, notifyAt) = (others.whenStarts, others.whenDue, others.at)
     }
   }
   // Whether to hide it from the other person, which a task assigned to them ignores.
   public var isPrivate = false
+  // `notifyWhenStarts` needs a start time, which leaves it off.
+  public var start: Due? {
+    didSet {
+      guard !hasStartTime else { return }
+      notifyWhenStarts = false
+      otherReminders?.whenStarts = false
+    }
+  }
   // A due time turns `notifyWhenDue` on, which needs one.
   public var due: Due? {
     didSet {
@@ -38,7 +51,8 @@ public struct TaskDraft: Equatable, Sendable {
       otherReminders?.whenDue = isTime
     }
   }
-  // Whether to notify whoever's list it is on when it is due.
+  // Whether to notify whoever's list it is on when it starts, and when it is due.
+  public var notifyWhenStarts = false
   public var notifyWhenDue = false
   // Another time to notify them, in milliseconds since the Unix epoch.
   public var notifyAt: Int?
@@ -61,12 +75,15 @@ public struct TaskDraft: Equatable, Sendable {
     note = task.note
     list = task.list
     isPrivate = task.isPrivate
+    start = task.start
     due = task.due
+    notifyWhenStarts = task.notifyWhenStarts && hasStartTime
     notifyWhenDue = task.notifyWhenDue && hasDueTime
     notifyAt = task.notifyAt
     if task.assignedBy != nil { otherReminders = Reminders() }
   }
 
+  var hasStartTime: Bool { start?.isTime == true }
   var hasDueTime: Bool { due?.isTime == true }
 
   var hasValidTitle: Bool { SyncLimits.title.contains(SyncText.trimmed(title).count) }
@@ -92,11 +109,13 @@ extension Household {
     try store.edit { edit in
       var values: [FieldName: FieldValue] = [
         .title: .string(draft.title), .list: .id(draft.list.id),
-        .position: .string(try positionOnTop(of: draft.list, in: edit)),
+        .position: .string(try positionOnTop(of: draft.list, startingAt: draft.start, in: edit)),
       ]
       if !draft.note.isEmpty { values[.note] = .string(draft.note) }
+      if let start = draft.start { values[.start] = start.value }
       if let due = draft.due { values[.due] = due.value }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
+      if draft.notifyWhenStarts { values[.notifyWhenStarts] = .bool(true) }
       if draft.notifyWhenDue { values[.notifyWhenDue] = .bool(true) }
       if let time = draft.notifyAt { values[.notifyAt] = .integer(time) }
       if draft.list.id != edit.member {
@@ -113,16 +132,31 @@ extension Household {
   func save(_ draft: TaskDraft, over original: TaskDraft, to id: UUID) throws {
     let draft = try draft.checked()
     try store.edit { edit in
-      _ = try task(id, in: edit, for: draft.list == original.list ? .correct : .manage)
+      let saved = try task(id, in: edit, for: draft.list == original.list ? .correct : .manage)
       var values: [FieldName: FieldValue] = [:]
       if draft.title != original.title { values[.title] = .string(draft.title) }
       if draft.note != original.note { values[.note] = .string(draft.note) }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
+      if draft.start != original.start {
+        values[.start] = draft.start?.value ?? .null
+        values[.snoozedUntil] = .null
+        // One that waited comes onto the list now, or at its new start.
+        if isAhead(saved.start) || isAhead(draft.start) {
+          values[.position] = .string(
+            try positionOnTop(of: saved.list, startingAt: draft.start, in: edit)
+          )
+        }
+      }
       if draft.due != original.due {
         values[.due] = draft.due?.value ?? .null
         values[.snoozedUntil] = .null
       }
-      // Without a due time, the switch says nothing, and the task keeps what it last said.
+      // Without its time, a switch says nothing, and the task keeps what it last said.
+      if draft.hasStartTime,
+        !original.hasStartTime || draft.notifyWhenStarts != original.notifyWhenStarts
+      {
+        values[.notifyWhenStarts] = .bool(draft.notifyWhenStarts)
+      }
       if draft.hasDueTime,
         !original.hasDueTime || draft.notifyWhenDue != original.notifyWhenDue
       {
@@ -133,7 +167,10 @@ extension Household {
         values[.snoozedUntil] = .null
       }
       if draft.list != original.list {
-        values[.position] = .string(try positionOnTop(of: draft.list, in: edit))
+        let start = draft.start == original.start ? saved.start : draft.start
+        values[.position] = .string(
+          try positionOnTop(of: draft.list, startingAt: start, in: edit)
+        )
         values[.list] = .id(draft.list.id)
         values.merge(assignment(as: draft, in: edit)) { $1 }
       } else if draft.isPrivate != original.isPrivate {
@@ -159,11 +196,13 @@ extension Household {
     }
   }
 
-  // Moves an open task to just before another on its list, or to the end for nil.
+  // Moves an open task to just before another on its list, or to the end for nil. One that another
+  // phone gave a later start meanwhile keeps the place it takes then.
   func move(_ id: UUID, before next: UUID?) throws {
     try store.edit { edit in
       let moved = try task(id, in: edit, for: .manage)
-      let shown = try TaskList.fetch(of: moved.list, in: edit.db).open
+      guard !isAhead(moved.start) else { return }
+      let shown = try list(of: moved.list, in: edit.db).open
       var tasks = shown.filter { $0.id != id }
       var place = tasks.endIndex
       if let next {
@@ -191,7 +230,7 @@ extension Household {
   func sortByDue() throws {
     try store.edit { edit in
       guard let person = Person(id: edit.member) else { return }
-      let tasks = try TaskList.fetch(of: person, in: edit.db).open
+      let tasks = try list(of: person, in: edit.db).open
       let sorted =
         tasks.compactMap { task in task.due.map { (task: task, due: $0) } }
         .sorted { $0.due.isSooner(than: $1.due, in: calendar) }
@@ -219,6 +258,7 @@ extension Household {
   private func assignment(as draft: TaskDraft, in edit: RecordEdit) -> [FieldName: FieldValue] {
     [
       .assignedBy: .id(edit.member), .markedPrivate: .bool(false),
+      .notifyWhenStarts: .bool(draft.notifyWhenStarts),
       .notifyWhenDue: .bool(draft.notifyWhenDue),
       .notifyAt: draft.notifyAt.map(FieldValue.integer) ?? .null,
       .notifyNow: .bool(draft.notifyNow), .notifyWhenDone: .bool(draft.notifyWhenDone),
@@ -246,9 +286,21 @@ extension Household {
     }
   }
 
-  private func positionOnTop(of person: Person, in edit: RecordEdit) throws -> String {
+  // A place on top of a person's list, which a task that is still to start takes as if it were made
+  // then, so it comes onto the list above what is there by that time.
+  private func positionOnTop(
+    of person: Person,
+    startingAt start: Due?,
+    in edit: RecordEdit
+  ) throws -> String {
     var random = SystemRandomNumberGenerator()
-    let top = try TaskList.fetch(of: person, in: edit.db).open.first?.position ?? ""
-    return Position.onTop(of: top, at: edit.clock.time, using: &random)[0]
+    let top = try list(of: person, in: edit.db).open.first?.position ?? ""
+    var time = edit.clock.time
+    if let start, isAhead(start) {
+      time = Int(start.date(in: calendar).timeIntervalSince1970 * 1000)
+    }
+    return Position.onTop(of: top, at: time, using: &random)[0]
   }
+
+  private func isAhead(_ start: Due?) -> Bool { start?.isAhead(of: now, in: calendar) == true }
 }

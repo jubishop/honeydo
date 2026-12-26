@@ -37,10 +37,14 @@ extension RecordType {
       .markedPrivate: .mutable(.bool),
       // Its place in the list, whose greatest comes first, compared as text.
       .position: .mutable(.digits(SyncLimits.position)),
+      // Until then, it waits apart from its list.
+      .start: .mutable(.optional(.dateOrTime)),
       .due: .mutable(.optional(.dateOrTime)),
       .photo: .mutable(.optional(.photo)),
       // When it was completed, or null while it is open.
       .completedAt: .mutable(.optional(.integer)),
+      // Whether to notify its person at `start`, when that is a time.
+      .notifyWhenStarts: .mutable(.bool),
       // Whether to notify its person at `due`, when that is a time.
       .notifyWhenDue: .mutable(.bool),
       // Another time to notify its person.
@@ -67,9 +71,11 @@ extension FieldName {
   // What someone chose, which an assigned task ignores: `isPrivate` tells whether it is hidden.
   public static let markedPrivate: FieldName = "private"
   public static let position: FieldName = "position"
+  public static let start: FieldName = "start"
   public static let due: FieldName = "due"
   public static let photo: FieldName = "photo"
   public static let completedAt: FieldName = "completedAt"
+  public static let notifyWhenStarts: FieldName = "notifyWhenStarts"
   public static let notifyWhenDue: FieldName = "notifyWhenDue"
   public static let notifyAt: FieldName = "notifyAt"
   public static let notifyNow: FieldName = "notifyNow"

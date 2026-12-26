@@ -78,11 +78,47 @@ public final class TaskFormModel: Identifiable {
   // Whether the person assigned the task, so deleting it withdraws it from the other person's list.
   public var isWithdrawable: Bool { task?.access(for: viewer.person) == .correct }
 
+  // The start date begins at tomorrow, since a task that starts today waits for nothing.
+  public var hasStartDate: Bool {
+    get { draft.start != nil }
+    set {
+      guard newValue != hasStartDate else { return }
+      guard newValue else {
+        draft.start = nil
+        return
+      }
+      let now = household.now
+      startDate = household.calendar.date(byAdding: .day, value: 1, to: now) ?? now
+    }
+  }
+
+  public var hasStartTime: Bool {
+    get { draft.hasStartTime }
+    set {
+      guard newValue != hasStartTime else { return }
+      setStart(to: newValue ? suggestedTime(on: startDate) : startDate, isTime: newValue)
+    }
+  }
+
+  // The start date and any time, as the pickers show and set them.
+  public var startDate: Date {
+    get { draft.start?.date(in: household.calendar) ?? household.now }
+    set { setStart(to: newValue, isTime: hasStartTime) }
+  }
+
+  // What the start's pickers offer: nothing after the task is due. Edits on two phones can merge into
+  // a start that is, which they still show.
+  public var startDates: ClosedRange<Date> { .distantPast...max(latestStart, startDate) }
+
   public var hasDueDate: Bool {
     get { draft.due != nil }
     set {
       guard newValue != hasDueDate else { return }
-      draft.due = newValue ? .day(Day(household.now, in: household.calendar)) : nil
+      guard newValue else {
+        draft.due = nil
+        return
+      }
+      dueDate = household.now
     }
   }
 
@@ -90,25 +126,53 @@ public final class TaskFormModel: Identifiable {
     get { draft.hasDueTime }
     set {
       guard newValue != hasDueTime else { return }
-      draft.due = newValue ? Due(at: suggestedTime) : .day(Day(dueDate, in: household.calendar))
+      setDue(to: newValue ? suggestedTime(on: dueDate) : dueDate, isTime: newValue)
     }
   }
 
   // The due date and any time, as the pickers show and set them.
   public var dueDate: Date {
     get { draft.due?.date(in: household.calendar) ?? household.now }
-    set { draft.due = hasDueTime ? Due(at: newValue) : .day(Day(newValue, in: household.calendar)) }
+    set { setDue(to: newValue, isTime: hasDueTime) }
   }
 
+  // What the due date's pickers offer: nothing before the task starts, but what it already has.
+  public var dueDates: ClosedRange<Date> { min(earliestDue, dueDate)...Date.distantFuture }
+
+  // A start after the due date becomes the latest one that isn't, and a due date before the start the
+  // earliest.
+  private func setStart(to date: Date, isTime: Bool) {
+    draft.start = due(at: min(date, latestStart), isTime: isTime)
+  }
+
+  private func setDue(to date: Date, isTime: Bool) {
+    draft.due = due(at: max(date, earliestDue), isTime: isTime)
+  }
+
+  private func due(at date: Date, isTime: Bool) -> Due {
+    isTime ? Due(at: date) : .day(Day(date, in: household.calendar))
+  }
+
+  // The due time, or the last minute of the due date.
+  private var latestStart: Date {
+    guard let due = draft.due else { return .distantFuture }
+    let date = due.date(in: household.calendar)
+    guard !due.isTime, let day = household.calendar.dateInterval(of: .day, for: date) else {
+      return date
+    }
+    return day.end - 60
+  }
+
+  private var earliestDue: Date { draft.start?.date(in: household.calendar) ?? .distantPast }
+
   // The time a date gets at first: the next hour of today, or 9:00 AM of another day.
-  private var suggestedTime: Date {
+  private func suggestedTime(on date: Date) -> Date {
     let (now, calendar) = (household.now, household.calendar)
-    let today = calendar.isDate(dueDate, inSameDayAs: now)
+    let today = calendar.isDate(date, inSameDayAs: now)
     let hour = today ? calendar.component(.hour, from: now) + 1 : 9
     // The last hour of the day has no next one.
     let time = hour < 24 ? (hour: hour, minute: 0) : (hour: 23, minute: 59)
-    return calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: dueDate)
-      ?? dueDate
+    return calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: date) ?? date
   }
 
   // Whom the task's reminders notify, as the form heads them.

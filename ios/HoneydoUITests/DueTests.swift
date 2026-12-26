@@ -42,8 +42,9 @@ final class DueTests: XCTestCase {
     // Without its time, a task is due that day, and without its date, whenever.
     tomorrow.edit("Call the plumber")
     try tomorrow.performHoneydoAudit(pushedOff: [
-      "Due Time", "Time", one, "Notify", "When it's due", "At another time", "Private",
-      "Sam can't see a private task.", "Delete Task",
+      "Date", noon.formatted(.dateTime.month().day().year()), "Due Time", "Time", one, "Notify",
+      "When it starts", "Add a start time to use this.", "When it's due", "At another time",
+      "Private", "Sam can't see a private task.", "Delete Task",
     ])
     tomorrow.flip("Due Time")
     tomorrow.finishForm("Save")
@@ -74,6 +75,8 @@ final class DueTests: XCTestCase {
     XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
 
     app.flip("Due Time")
+    // The note is above what flipping the switch scrolled to.
+    app.swipeDown()
     app.textFields["Note"].tap()
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
     app.togglePicker("Time")

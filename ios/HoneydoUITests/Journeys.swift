@@ -4,8 +4,8 @@ import XCTest
 extension XCUIApplication {
   // Launches Honeydo Dev, on an empty database unless `fresh` is false, against a fake server, at a
   // fixed time when `now` is given. From "sample-tasks", Sam has assigned Alex "Pick up the cake", due
-  // a day from now, and has "Book the dentist" and a completed "Return the drill" on their own list.
-  // The first two have the same photo.
+  // a day from now, and has "Book the dentist", a completed "Return the drill", and "Plan the garden",
+  // which starts in three days, on their own list. The first two have the same photo.
   // Feedback goes nowhere. iOS asks nothing about notifications, which are "allowed" or "denied".
   // `tapped` is the ID of a task whose notification launches the app. `locked` launches it as before
   // the phone's first unlock after a restart.
@@ -50,8 +50,8 @@ extension XCUIApplication {
     XCTAssertTrue(listChoice(list).wait(for: \.isSelected, toEqual: true, timeout: 10))
   }
 
-  // A task's row, whose value reads when it is due, who assigned it, and whether it is private and has
-  // a photo, and which opens it.
+  // A task's row, whose value reads when it is due or, until then, starts, who assigned it, and whether
+  // it is private and has a photo, and which opens it.
   @MainActor
   func task(_ title: String) -> XCUIElement {
     buttons.matching(identifier: "task").matching(NSPredicate(format: "label == %@", title))

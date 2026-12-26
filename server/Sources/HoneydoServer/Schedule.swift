@@ -8,6 +8,8 @@ import SQLiteNIO
 enum NotificationKind: String, Sendable {
   // The task is due.
   case due
+  // It starts.
+  case start
   // Another time that someone chose for it came.
   case chosen
   // A snooze ended.
@@ -106,6 +108,7 @@ extension SyncRecord {
       reminders[time] = kind
     }
     if bool(.notifyWhenDue) { remind(.due, at: .due, resting: .notifyWhenDue) }
+    if bool(.notifyWhenStarts) { remind(.start, at: .start, resting: .notifyWhenStarts) }
     remind(.chosen, at: .notifyAt)
     remind(.snoozed, at: .snoozedUntil)
     return reminders
@@ -168,7 +171,8 @@ extension Transaction {
       else { throw NotificationError.unreadableRow }
       let isWanted =
         switch kind {
-        case .due, .chosen, .snoozed: reminders[time] == kind && person == task.id(.list)
+        case .due, .start, .chosen, .snoozed:
+          reminders[time] == kind && person == task.id(.list)
         case .assigned:
           !isAssignment && task.isOpen && task.assigner != nil && task.bool(.notifyNow)
             && person == task.id(.list)

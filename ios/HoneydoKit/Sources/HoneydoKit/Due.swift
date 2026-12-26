@@ -1,7 +1,7 @@
 import AppSync
 import Foundation
 
-// When a task is due: on a calendar date, the same one everywhere, or at one moment.
+// When a task is due, or when it starts: on a calendar date, the same one everywhere, or at one moment.
 public enum Due: Hashable, Sendable {
   case day(Day)
   // Milliseconds since the Unix epoch.
@@ -11,7 +11,7 @@ public enum Due: Hashable, Sendable {
     self = .time(Int(date.timeIntervalSince1970 * 1000))
   }
 
-  // What a task's `due` holds, or nil for no due date.
+  // What a task's `due` or `start` holds, or nil for no date.
   init?(_ value: FieldValue) {
     switch value {
     case .string(let text):
@@ -45,6 +45,9 @@ public enum Due: Hashable, Sendable {
     case .time(let time): Date(timeIntervalSince1970: Double(time) / 1000)
     }
   }
+
+  // Whether the time, or the start of the date, is still to come.
+  func isAhead(of now: Date, in calendar: Calendar) -> Bool { date(in: calendar) > now }
 
   // Whether the time, or the whole date, has passed.
   func isOverdue(at now: Date, in calendar: Calendar) -> Bool {
@@ -87,7 +90,7 @@ public enum Due: Hashable, Sendable {
   }
 }
 
-// A calendar date, such as "2026-12-25", as a task's `due` holds one.
+// A calendar date, such as "2026-12-25", as a task's `due` or `start` holds one.
 public struct Day: Hashable, Sendable, Comparable {
   private let year: Int
   private let month: Int

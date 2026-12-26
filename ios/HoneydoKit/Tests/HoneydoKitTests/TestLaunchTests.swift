@@ -24,34 +24,33 @@ struct TestLaunchTests {
   @Test(arguments: FakeServer.allCases)
   func aFakeServerAnswersAsItsNameSays(server: FakeServer) async throws {
     let launch = TestLaunch(environment: ["HONEYDO_FAKE_SERVER": server.rawValue], variant: .dev)
-    try await withAsyncHousehold { household throws in
-      let engine = SyncEngine(
-        store: household.store,
-        server: testServer,
-        transport: launch.transport,
-        reporter: RecordingReporter()
-      )
-      let outcome = await engine.sync()
-      let names: PersonNames?
-      do throws(NamesRequest.Failure) {
-        names = try await NamesRequest(server: testServer, transport: launch.transport).send()
-      } catch {
-        #expect(error == (server == .offline ? .offline : .updateRequired))
-        names = nil
-      }
-      switch server {
-      case .accepting, .sampleTasks:
-        #expect(outcome == .synced)
-        #expect(names == testNames)
-      case .offline: #expect(outcome == .offline && names == nil)
-      case .updateRequired:
-        #expect(outcome == .updateRequired(minimumBuild: 1_000_000) && names == nil)
-      }
-      let holdsSamples = server == .sampleTasks
-      #expect(try household.open(.owner) == (holdsSamples ? ["Pick up the cake"] : []))
-      #expect(try household.open(.second) == (holdsSamples ? ["Book the dentist"] : []))
-      #expect(try household.completed(.second) == (holdsSamples ? ["Return the drill"] : []))
+    let household = try syncingHousehold(of: .owner)
+    let engine = SyncEngine(
+      store: household.store,
+      server: testServer,
+      transport: launch.transport,
+      reporter: RecordingReporter()
+    )
+    let outcome = await engine.sync()
+    let names: PersonNames?
+    do throws(NamesRequest.Failure) {
+      names = try await NamesRequest(server: testServer, transport: launch.transport).send()
+    } catch {
+      #expect(error == (server == .offline ? .offline : .updateRequired))
+      names = nil
     }
+    switch server {
+    case .accepting, .sampleTasks:
+      #expect(outcome == .synced)
+      #expect(names == testNames)
+    case .offline: #expect(outcome == .offline && names == nil)
+    case .updateRequired:
+      #expect(outcome == .updateRequired(minimumBuild: 1_000_000) && names == nil)
+    }
+    let holdsSamples = server == .sampleTasks
+    #expect(try household.open(.owner) == (holdsSamples ? ["Pick up the cake"] : []))
+    #expect(try household.open(.second) == (holdsSamples ? ["Book the dentist"] : []))
+    #expect(try household.completed(.second) == (holdsSamples ? ["Return the drill"] : []))
   }
 
   @Test func freshDataEmptiesTheDatabase() throws {

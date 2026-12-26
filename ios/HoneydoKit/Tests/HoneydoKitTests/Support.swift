@@ -77,15 +77,12 @@ func withHousehold<Result>(
   }
 }
 
-// The same for a test that waits.
+// The same for a test that waits, on Alex's phone.
 @MainActor
-func withAsyncHousehold(
-  _ person: Person? = .owner,
-  _ body: @MainActor (Household) async throws -> Void
-) async throws {
+func withAsyncHousehold(_ body: @MainActor (Household) async throws -> Void) async throws {
   let directory = temporaryDirectory()
   defer { remove(directory) }
-  try await body(try household(person, in: directory, at: FakeTime()))
+  try await body(try household(.owner, in: directory, at: FakeTime()))
 }
 
 private func household(

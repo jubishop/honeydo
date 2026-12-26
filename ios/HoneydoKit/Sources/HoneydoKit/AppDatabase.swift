@@ -13,9 +13,12 @@ public struct AppDatabase: Sendable {
   public init(directory: URL) throws {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let path = directory.appending(path: "Honeydo.sqlite").path(percentEncoded: false)
-    let pool = try DatabasePool(path: path)
-    try Self.migrator.migrate(pool)
-    writer = pool
+    try self.init(writer: DatabasePool(path: path))
+  }
+
+  init(writer: any DatabaseWriter) throws {
+    try Self.migrator.migrate(writer)
+    self.writer = writer
   }
 
   // Makes and changes every table. The shared sync code never migrates the database, but gives

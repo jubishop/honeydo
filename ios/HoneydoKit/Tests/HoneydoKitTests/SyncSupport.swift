@@ -201,6 +201,20 @@ struct TestApp {
   }
 }
 
+// A household to sync, on a new phone or one that `person` has set up. Its database is in memory, on
+// one queue. A test's main thread has a lower priority than the engine's reads, which would wait on
+// it in the app's pool of readers, a priority inversion that bin/check-ios fails.
+func syncingHousehold(of person: Person?) throws -> Household {
+  let household = try Household(
+    database: AppDatabase(writer: DatabaseQueue()),
+    device: UUID(),
+    time: FakeTime().source,
+    calendar: losAngeles
+  )
+  if let person { try household.choose(person) }
+  return household
+}
+
 // Runs `body` with the app on a new phone, or one that `person` has set up.
 @MainActor
 func withApp(
@@ -208,12 +222,11 @@ func withApp(
   _ server: FakeHouseholdServer = FakeHouseholdServer(),
   _ body: @MainActor (TestApp) async throws -> Void
 ) async throws {
-  try await withAsyncHousehold(person) { household in
-    if person != nil { try household.keep(testNames) }
-    let app = TestApp(household, server)
-    defer { app.end() }
-    try await body(app)
-  }
+  let household = try syncingHousehold(of: person)
+  if person != nil { try household.keep(testNames) }
+  let app = TestApp(household, server)
+  defer { app.end() }
+  try await body(app)
 }
 
 extension Household {

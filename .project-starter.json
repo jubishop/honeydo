@@ -135,7 +135,12 @@
         "Honeydo-Deploy": "skip",
         "Honeydo-Deploy-Reason": "changes only the iPhone app's version"
       },
-      "sentryProjects": [],
+      "sentryOrg": "artisanal-software",
+      "sentryProjects": [
+        "honeydo-ios",
+        "honeydo-server"
+      ],
+      "sentryIntakePriority": "p2",
       "sentryLabels": {}
     },
     "vps-service": {

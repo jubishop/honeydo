@@ -51,6 +51,18 @@ whose host setup isn't done. When the project first deploys, describe how it dep
 how nonfunctional changes skip deployment, and the manual override, following
 the [deployment policy](foundation/engineering-policy.md#deployment-decisions).
 
+## Sentry intake and triage
+
+The `ios-app` bundle's
+[Sentry intake and triage](../.agents/scripts/sentry-cli/README.md) tracks
+each unresolved error issue and feedback item of `honeydo-ios` and
+`honeydo-server` in a GitHub issue.
+`.github/workflows/sentry-intake.yml` runs `bin/sentry-intake` every day at
+14:00 UTC, or on `gh workflow run sentry-intake.yml`, with the token that
+[Running Honeydo](running-honeydo.md#sentry) records. `bin/snissue` and
+`bin/snfeedback` list the unresolved items and start an agent on the one
+picked; they need the [`sentry` CLI](https://cli.sentry.dev) signed in.
+
 ## Project Starter
 
 `.project-starter.json` records the installed Project Starter release, the

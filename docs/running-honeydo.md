@@ -4,10 +4,11 @@ status: current
 
 # Running Honeydo
 
-This page lists the Apple records Honeydo runs on, created on 2026-12-25 for
-jubishop/honeydo#5. App IDs, record IDs, and key IDs identify records and are
-not secret. Never put a private key in this public repository, an issue, a PR,
-or a log.
+This page lists the Apple and Sentry records Honeydo runs on, created on
+2026-12-25 for jubishop/honeydo#5 and jubishop/honeydo#6. App IDs, record IDs,
+key IDs, and the iOS DSN identify records and are not secret. Never put a
+private key, token, or the server DSN in this public repository, an issue, a
+PR, or a log.
 
 ## Apple Developer
 
@@ -54,3 +55,29 @@ once the first one reaches the group, run
 `bin/testflight --add-tester <email>` for each still listed that way, which
 sends TestFlight's invitation. The member's name and email stay in
 `~/.config/honeydo/testflight.env`, outside this repository.
+
+## Sentry
+
+Both projects are in Sentry organization `artisanal-software`, under team
+`artisanal-software`, with data scrubbing and IP address scrubbing on and AI
+feedback spam detection off. `honeydo-ios` also has the
+[rule that removes the sender's location](../.agents/scripts/sentry-cli/README.md#setup).
+
+| Record | Purpose |
+| --- | --- |
+| Project `honeydo-ios` (Apple iOS), ID `4512666709983232` | App crashes, errors, and feedback |
+| Project `honeydo-server` (Other), ID `4512666710048768` | The Swift server's failure reports |
+| Internal integration "honeydo GitHub Sentry intake", slug `honeydo-github-sentry-intake-0146fa`, with `org:read`, `project:read`, `event:read`, and `event:write` | Its token, ID `11282768`, is the `SENTRY_AUTH_TOKEN` secret of this repository's GitHub `sentry` environment, which accepts only `main`, for the [Sentry intake](development-workflow.md#sentry-intake-and-triage); no other copy exists |
+
+The `honeydo-ios` DSN is public, because the Release app is to contain it:
+
+```text
+https://0b6e027eeb8d3b71fefc6ed60c757a69@o4508469263663104.ingest.us.sentry.io/4512666709983232
+```
+
+**Intake token:** Sentry mints tokens only for a signed-in session, so this
+one came from the owner's signed-in Safari, through Sentry's
+`POST /api/0/sentry-apps/<slug>/api-tokens/`; the API, with the owner's user
+token, created the integration. To replace the token, mint a new one the same
+way, store it with `gh secret set SENTRY_AUTH_TOKEN --env sentry`, and delete
+the old one.

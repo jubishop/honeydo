@@ -89,8 +89,8 @@ two phones with it. Bundles sync their Swift packages into `Packages/`.
 
 **Decision (agent, routine):** The domain is `honeydo.jubishop.com`, the server
 listens on loopback port 3100, the bundle ID is
-`com.artisanalsoftware.Honeydo`, and the Sentry projects are to be `honeydo-ios`
-and `honeydo-server` in the `artisanal-software` organization.
+`com.artisanalsoftware.Honeydo`, and the Sentry projects are `honeydo-ios` and
+`honeydo-server` in the `artisanal-software` organization.
 [Running Honeydo](running-honeydo.md) lists the records made with them.
 
 **Why:** They follow Groceries' pattern, and no app on `knight` uses that port.

@@ -176,7 +176,8 @@ public final class TaskFormModel: Identifiable {
     savedPhoto = now.photo
   }
 
-  public var hasChanges: Bool { draft != original }
+  // Whether closing the form would lose something, as a picture that is still being read.
+  public var hasChanges: Bool { draft != original || isOpeningPhoto }
 
   public var canSave: Bool { draft.hasValidTitle && draft.hasValidNote && !isOpeningPhoto }
 

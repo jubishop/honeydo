@@ -139,6 +139,23 @@ struct TaskPhotoTests {
     }
   }
 
+  // The form holds changes from when a picture is picked, so a swipe can't close it and lose the
+  // picture while it is read.
+  @Test func aPictureBeingReadIsAChange() async throws {
+    try await withAsyncHousehold { household in
+      try household.add("Dishes")
+      let model = opened(household)
+      model.open(try household.task("Dishes"))
+      let form = try #require(model.form)
+      #expect(!form.hasChanges)
+      await form.openPhoto {
+        #expect(await form.hasChanges)
+        return nil
+      }
+      #expect(form.failure != nil && !form.hasChanges)
+    }
+  }
+
   // The other person's photo can reach the phone, or change, while the form is open.
   @Test func anOpenFormFollowsTheTasksPhotoUntilThePersonChangesIt() async throws {
     let (first, second) = try await samplePhotos()

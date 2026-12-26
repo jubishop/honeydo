@@ -47,8 +47,8 @@ extension XCUIApplication {
     XCTAssertTrue(listChoice(list).wait(for: \.isSelected, toEqual: true, timeout: 10))
   }
 
-  // A task's row, whose value reads when it is due, who assigned it, and whether it is private, and
-  // which opens it.
+  // A task's row, whose value reads when it is due, who assigned it, and whether it is private and has
+  // a photo, and which opens it.
   @MainActor
   func task(_ title: String) -> XCUIElement {
     buttons.matching(identifier: "task").matching(NSPredicate(format: "label == %@", title))

@@ -1,0 +1,178 @@
+---
+status: current
+---
+
+# iPhone app guide
+
+The native iPhone app in `ios/`, in Swift and SwiftUI for iOS 27, follows
+[Groceries' iPhone app](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md)
+as the [architecture](architecture.md#groceries-stack--2026-12-25) decided.
+[`ios/AGENTS.md`](../ios/AGENTS.md) holds its coding rules. It opens to an empty
+list for now: tasks and sync come next.
+
+Everything here runs from the repository root on the command line, without
+opening Xcode. It needs macOS 27 with Xcode 27 or later and an iOS 27
+Simulator runtime, which `xcodebuild -downloadPlatform iOS` installs.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `ios/Honeydo.xcodeproj` | The Honeydo app, the HoneydoAppTests and HoneydoUITests targets, and the shared Honeydo scheme. |
+| `ios/Config/` | The `.xcconfig` build settings. |
+| `ios/Honeydo/` | The app target: the app lifecycle, its SwiftUI views, assets, and `Info.plist`. |
+| `ios/HoneydoAppTests/` | Hosted tests, which run inside Honeydo Dev. |
+| `ios/HoneydoUITests/` | XCUITest UI tests. |
+| `ios/HoneydoKit/` | A local Swift package of the app's logic: `Sources/HoneydoKit` and `Tests/HoneydoKitTests`. |
+| `ios/Honeydo.xctestplan` | The scheme's test plan, which the checks run. |
+| `ios/build/` | Build output from the commands below. Git ignores it. |
+
+`Honeydo/`, `HoneydoAppTests/`, and `HoneydoUITests/` are synchronized folders:
+a file added on disk joins its target with no `project.pbxproj` change. The
+Honeydo scheme builds the app, and its test plan tests HoneydoKit, the hosted
+tests, and the UI tests. HoneydoKit builds for macOS as well as iOS, so
+`swift test` runs its tests on the Mac.
+
+## Variants
+
+The Debug configuration builds Honeydo Dev, and the Release configuration
+builds Honeydo. Xcode builds local packages without optimization only under a
+configuration named Debug, so the names stay Debug and Release.
+
+| Setting | Honeydo Dev (Debug) | Honeydo (Release) |
+| --- | --- | --- |
+| Bundle ID | `com.artisanalsoftware.Honeydo.dev` | `com.artisanalsoftware.Honeydo` |
+| Runs on | The Simulator | iPhones, through TestFlight |
+| Server | `http://localhost:3100` | `https://honeydo.jubishop.com` |
+| App key | The local server's development key | From `Config/AppKey.xcconfig`; see [app key](#app-key) |
+
+`Config/Base.xcconfig` holds the shared settings, `Dev.xcconfig` and
+`Release.xcconfig` the variant values, and `Honeydo.xcconfig`,
+`HoneydoAppTests.xcconfig`, and `HoneydoUITests.xcconfig` the target settings.
+`Config/Version.xcconfig` holds the marketing version, and local builds are
+build 1. The app target's Record Git Commit build phase writes the commit's
+full SHA to the built `Info.plist` as `GitCommit`. Both variants target iOS 27
+on iPhone, in portrait only.
+
+`Honeydo/Info.plist` passes the variant, server, and app key to the app, which
+reads them and the build's own values through HoneydoKit's `AppConfiguration`
+and stops at launch when one is missing or invalid. Xcode preprocesses that
+file, so Dev's local networking exception sits in an `#if HONEYDO_DEV` block.
+
+## App key
+
+Every request to the server is to carry the app key, as the
+[app key gate](architecture.md#app-key-gate--2026-12-25) decided. Dev uses
+`honeydo-local-development-key`, which a local server is to accept and the
+production server never will, so it is committed. The production key never
+enters this public repository: a Release build reads `HONEYDO_APP_KEY` from
+`ios/Config/AppKey.xcconfig`, which Git ignores, or from a setting on the
+`xcodebuild` command line, which takes precedence:
+
+```text
+HONEYDO_APP_KEY = <the production key>
+```
+
+[`bin/testflight`](ios-app/README.md#releases) passes the key to the archive
+from `~/.config/honeydo/build.env`. The key uses only letters, digits, and
+`-._~`, as `openssl rand -hex 32` makes one: an `.xcconfig` file ends a value at
+two slashes, so a key in base64's alphabet could arrive cut short. The app
+target's Check App Key build phase runs only when archiving, and fails the
+archive when the key is empty or has any other character, which
+`AppConfiguration` would reject at launch, so no build for testers lacks a
+usable key. Release builds for the Simulator, such as the checks', need no key.
+
+## Local database
+
+HoneydoKit's `AppDatabase` opens a GRDB `DatabasePool` at
+`Application Support/Database/Honeydo.sqlite` and runs its migrations at launch.
+It registers none yet: the record tables, the outbox, and the sync state arrive
+with the app's lists and sync. When the database can't open, the app shows why
+instead of its lists. Tests open their own database in a temporary directory.
+
+## Sentry
+
+HoneydoKit's `SentryReporter` starts Sentry through
+[AppTelemetry](../Packages/AppTelemetry/README.md) as the app launches, in the
+`honeydo-ios` project. Only a Release build on a phone reports: Dev, and any
+build in the Simulator, never starts Sentry.
+
+The app starts, Sentry first, in `AppDelegate`'s
+`application(_:willFinishLaunchingWithOptions:)`, not in `HoneydoApp.init`,
+where Sentry would take a background launch for one on screen and
+[report fatal hangs that never happened](../Packages/AppTelemetry/README.md#use).
+Dev stops at launch when it would start that early, so the UI tests catch a
+move back.
+
+- **What it reports:** crashes, fatal hangs, and MetricKit's diagnostics, which
+  AppTelemetry sets up, and a launch that couldn't open the database.
+- **What it leaves out:** anyone's name and anything in a task. A failed launch
+  goes by its error's domain and code, since its description could quote the
+  database. A crash keeps its type, signal, and stacks and loses its reason and
+  [other text](../Packages/AppTelemetry/README.md#decisions). Breadcrumbs of
+  screens and taps lose their titles and labels.
+
+## Checks
+
+`bin/check --full` on a Mac with Xcode checks the app with `bin/check-ios`,
+which fails on any warning, failed or skipped test, or runtime diagnostic, such
+as a priority inversion; see
+[Swift checks](development-workflow.md#swift-checks). Run `bin/check-ios`
+alone to skip everything else.
+
+The test plan runs the UI tests, and no others, in parallel: Xcode hands each
+clone of the check's Simulator one whole test class at a time. So a UI test
+uses nothing other clones could reach on the Mac, such as a fixed port or a file
+outside the Simulator, and test classes stay short.
+
+## Run one test
+
+HoneydoKit on the Mac, by suite or by test:
+
+```sh
+swift test --package-path ios/HoneydoKit \
+  --scratch-path ios/build/HoneydoKit --filter AppConfigurationTests
+```
+
+In the Simulator, name the target and suite with `-only-testing`, such as
+`HoneydoKitTests/AppConfigurationTests`, `HoneydoAppTests`, or
+`HoneydoUITests/LaunchTests`, with `udid` set as in
+[run the Dev app](#run-the-dev-app). `-parallel-testing-enabled NO` runs UI
+tests on that Simulator, where you can watch them, rather than on a clone:
+
+```sh
+env -u SDKROOT xcodebuild test -project ios/Honeydo.xcodeproj \
+  -scheme Honeydo -configuration Debug \
+  -destination "platform=iOS Simulator,id=$udid" \
+  -derivedDataPath ios/build/DerivedData \
+  -parallel-testing-enabled NO \
+  -only-testing:HoneydoUITests/LaunchTests
+```
+
+## Run the Dev app
+
+Use a Simulator of your own rather than one another checkout may have booted:
+
+```sh
+udid=$(xcrun simctl create honeydo-dev "iPhone 18 Pro")
+xcrun simctl boot "$udid"
+open -a Simulator
+env -u SDKROOT xcodebuild build -project ios/Honeydo.xcodeproj \
+  -scheme Honeydo -configuration Debug \
+  -destination "platform=iOS Simulator,id=$udid" \
+  -derivedDataPath ios/build/DerivedData
+xcrun simctl install "$udid" \
+  ios/build/DerivedData/Build/Products/Debug-iphonesimulator/Honeydo.app
+xcrun simctl launch "$udid" com.artisanalsoftware.Honeydo.dev
+```
+
+`xcrun simctl launch --console-pty` shows the app's output instead. Run
+`xcrun simctl delete "$udid"` when you are done.
+
+## Toolchain notes
+
+Groceries'
+[toolchain notes](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md#toolchain-notes)
+cover the Xcode and Simulator quirks both apps meet, such as why the commands
+above remove `SDKROOT`, the keyboard deadlock, and what the accessibility audits
+get wrong.

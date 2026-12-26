@@ -1,0 +1,22 @@
+// Honeydo, which the Release configuration builds: the TestFlight variant.
+// It talks only to https://honeydo.jubishop.com.
+#include "Base.xcconfig"
+
+HONEYDO_VARIANT = release
+HONEYDO_BUNDLE_IDENTIFIER = com.artisanalsoftware.Honeydo
+HONEYDO_DISPLAY_NAME = Honeydo
+// An xcconfig comment starts at two slashes, so $() keeps them apart.
+HONEYDO_SERVER_URL = https:/$()/honeydo.jubishop.com
+// The production server's app key, which this public repository never holds:
+// AppKey.xcconfig, which Git ignores, sets HONEYDO_APP_KEY, as a setting on
+// the xcodebuild command line can. Without it, or with a character other than
+// letters, digits, and -._~, an archive fails.
+HONEYDO_APP_KEY =
+#include? "AppKey.xcconfig"
+
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+SWIFT_COMPILATION_MODE = wholemodule
+SWIFT_OPTIMIZATION_LEVEL = -O
+ENABLE_NS_ASSERTIONS = NO
+VALIDATE_PRODUCT = YES
+MTL_ENABLE_DEBUG_INFO = NO

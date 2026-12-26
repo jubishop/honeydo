@@ -16,3 +16,8 @@ worktrees/
 xcuserdata/
 /Packages/AppTelemetry/Package.resolved
 # project-starter:end
+
+# The iPhone app's build output
+/ios/build/
+# The Release app key, which this public repository never holds
+/ios/Config/AppKey.xcconfig

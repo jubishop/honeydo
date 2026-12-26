@@ -7,8 +7,9 @@ status: current
 The native iPhone app in `ios/`, in Swift and SwiftUI for iOS 27, follows
 [Groceries' iPhone app](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md)
 as the [architecture](architecture.md#groceries-stack--2026-12-25) decided.
-[`ios/AGENTS.md`](../ios/AGENTS.md) holds its coding rules. It opens to an empty
-list for now: tasks and sync come next.
+[`ios/AGENTS.md`](../ios/AGENTS.md) holds its coding rules. For now it keeps both
+lists on its own database. Sync, photos, and notifications come next, as do the
+server's names for the two people, who are called Alex and Sam until then.
 
 Everything here runs from the repository root on the command line, without
 opening Xcode. It needs macOS 27 with Xcode 27 or later and an iOS 27
@@ -32,7 +33,30 @@ Simulator runtime, which `xcodebuild -downloadPlatform iOS` installs.
 a file added on disk joins its target with no `project.pbxproj` change. The
 Honeydo scheme builds the app, and its test plan tests HoneydoKit, the hosted
 tests, and the UI tests. HoneydoKit builds for macOS as well as iOS, so
-`swift test` runs its tests on the Mac.
+`swift test` runs its tests on the Mac. It depends on the
+[shared package](development-workflow.md#shared-package) and the
+[`app-sync` bundle](app-sync/README.md)'s phone package.
+
+## Screens
+
+The [product brief](product-brief.md) decides what each person can do with a
+task. The agent chose how on 2026-12-26, for
+[jubishop/honeydo#9](https://github.com/jubishop/honeydo/issues/9):
+
+- **The lists:** the app opens to the person's own list, and a control at the top
+  switches to the other person's. Only one's own list has circles, the sort
+  button, and dragging.
+- **A tap** opens the form for a task the person may edit, and a read-only sheet
+  for one of the other person's own. A swipe deletes or withdraws a task, as does
+  a button in the form, which asks first.
+- **Assigning** is choosing the other person's list in the form, for a new task
+  or one on the person's own list. A completed task has to be put back first.
+- **Completed tasks** show the latest completed first.
+- **A due date** starts at today, and its time at the next hour, or at 9:00 AM on
+  another day.
+- **Notifications** have no switches yet, but each edit already
+  [writes them](sync-design.md#what-each-action-writes) as the form will start
+  them: a due time turns "When it's due" on, and the rest stay off.
 
 ## Variants
 
@@ -100,9 +124,9 @@ icons.
 
 HoneydoKit's `AppDatabase` opens a GRDB `DatabasePool` at
 `Application Support/Database/Honeydo.sqlite` and runs its migrations at launch.
-It registers none yet. They are to make and change every table in the database,
-using the [`app-sync` bundle's helpers](app-sync/README.md#its-database) for the
-tasks' and sync's own. The bundle never migrates the database, and its
+They make and change every table in the database, using the
+[`app-sync` bundle's helpers](app-sync/README.md#its-database) for the tasks' and
+sync's own. The bundle never migrates the database, and its
 `PhoneStore` refuses to open on one whose migrations left out something it
 needs. What sync's own tables hold changes only in Project Starter, as the sync
 engine does. When the database can't open, the app shows why instead of its
@@ -166,6 +190,14 @@ env -u SDKROOT xcodebuild test -project ios/Honeydo.xcodeproj \
   -parallel-testing-enabled NO \
   -only-testing:HoneydoUITests/LaunchTests
 ```
+
+UI tests launch Honeydo Dev with environment settings that only Dev reads:
+`HONEYDO_FRESH_DATA=1` empties its database first, as at first launch,
+`HONEYDO_NOW` fixes its time, in milliseconds since the Unix epoch, and
+`HONEYDO_SAMPLE_TASKS=1` adds made-up tasks of Sam's, as if their phone had sent
+them. `HONEYDO_ANIMATIONS=0` turns UIKit's animations off, since XCTest can
+[lose count of them](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md#toolchain-notes)
+and then wait a minute at each step.
 
 ## Run the Dev app
 

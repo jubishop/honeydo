@@ -1,0 +1,139 @@
+import XCTest
+
+// Steps the UI tests share, on Honeydo Dev's own database in the Simulator.
+extension XCUIApplication {
+  // Launches Honeydo Dev, on an empty database unless `fresh` is false, at a fixed time when `now` is
+  // given. With `sampleTasks`, Sam has assigned Alex "Pick up the cake", due a day from now, and has
+  // "Book the dentist" and a completed "Return the drill" on their own list. Its text is the default
+  // size, unless `textSize` gives another.
+  @MainActor
+  static func honeydo(
+    fresh: Bool = true,
+    now: Date? = nil,
+    sampleTasks: Bool = false,
+    textSize: UIContentSizeCategory? = nil
+  ) -> XCUIApplication {
+    let app = XCUIApplication()
+    if let textSize {
+      app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize.rawValue]
+    }
+    if fresh { app.launchEnvironment["HONEYDO_FRESH_DATA"] = "1" }
+    if sampleTasks { app.launchEnvironment["HONEYDO_SAMPLE_TASKS"] = "1" }
+    if let now {
+      app.launchEnvironment["HONEYDO_NOW"] = String(Int(now.timeIntervalSince1970 * 1000))
+    }
+    app.launchEnvironment["HONEYDO_ANIMATIONS"] = "0"
+    app.launch()
+    return app
+  }
+
+  // Says at first launch who uses the phone, which opens their list.
+  @MainActor
+  func choose(_ person: String) {
+    XCTAssertTrue(buttons[person].waitForExistence(timeout: 10))
+    buttons[person].tap()
+    XCTAssertTrue(listChoice("Mine").waitForExistence(timeout: 10))
+  }
+
+  // One of the two lists in the control at the top, "Mine" or the other person's.
+  @MainActor
+  func listChoice(_ name: String) -> XCUIElement { navigationBars.buttons[name] }
+
+  @MainActor
+  func show(_ list: String) {
+    listChoice(list).tap()
+    XCTAssertTrue(listChoice(list).wait(for: \.isSelected, toEqual: true, timeout: 10))
+  }
+
+  // A task's row, whose value reads when it is due, who assigned it, and whether it is private, and
+  // which opens it.
+  @MainActor
+  func task(_ title: String) -> XCUIElement {
+    buttons.matching(identifier: "task").matching(NSPredicate(format: "label == %@", title))
+      .firstMatch
+  }
+
+  // The titles of the tasks on screen, from the top.
+  @MainActor
+  var taskTitles: [String] {
+    buttons.matching(identifier: "task").allElementsBoundByIndex
+      .sorted { $0.frame.minY < $1.frame.minY }
+      .map(\.label)
+  }
+
+  // Waits for the list to show these tasks, in this order.
+  @MainActor
+  func waitForTasks(_ titles: [String], line: UInt = #line) {
+    let shown = XCTNSPredicateExpectation(
+      predicate: NSPredicate { app, _ in
+        MainActor.assumeIsolated { (app as? XCUIApplication)?.taskTitles == titles }
+      },
+      object: self
+    )
+    _ = XCTWaiter().wait(for: [shown], timeout: 10)
+    XCTAssertEqual(taskTitles, titles, line: line)
+  }
+
+  // Opens the form for a new task and types its title.
+  @MainActor
+  func startTask(_ title: String) {
+    buttons["New Task"].tap()
+    let field = textFields["Title"]
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    XCTAssertTrue(keyboards.firstMatch.waitForExistence(timeout: 10))
+    field.typeText(title)
+  }
+
+  // Taps the form's button that saves it, which closes the form.
+  @MainActor
+  func finishForm(_ button: String) {
+    navigationBars.buttons[button].tap()
+    XCTAssertTrue(textFields["Title"].waitForNonExistence(timeout: 10))
+  }
+
+  @MainActor
+  func addTask(_ title: String, isPrivate: Bool = false) {
+    startTask(title)
+    if isPrivate { flip("Private") }
+    finishForm("Add")
+    XCTAssertTrue(task(title).waitForExistence(timeout: 10))
+  }
+
+  // Opens a task's form from its row.
+  @MainActor
+  func edit(_ title: String) {
+    task(title).tap()
+    XCTAssertTrue(navigationBars["Edit Task"].waitForExistence(timeout: 10))
+  }
+
+  // Puts the form's task on "Mine" or the other person's list.
+  @MainActor
+  func putOnList(_ name: String) {
+    buttons.matching(NSPredicate(format: "label BEGINSWITH 'List'")).firstMatch.tap()
+    let choice = collectionViews.buttons[name].firstMatch
+    XCTAssertTrue(choice.waitForExistence(timeout: 10))
+    choice.tap()
+  }
+
+  // Flips one of the form's switches.
+  @MainActor
+  func flip(_ name: String) {
+    let setting = switches[name]
+    XCTAssertTrue(setting.waitForExistence(timeout: 10), name)
+    let before = setting.text
+    setting.switches.firstMatch.tap()
+    XCTAssertTrue(setting.wait(for: \.text, toEqual: before == "1" ? "0" : "1", timeout: 10), name)
+  }
+}
+
+extension XCUIElement {
+  @MainActor var text: String { (value as? String) ?? "" }
+
+  // Replaces a text field's text, from a cursor at its end.
+  @MainActor
+  func replaceText(_ replacement: String) {
+    coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+    let deletions = String(repeating: XCUIKeyboardKey.delete.rawValue, count: text.count)
+    typeText(deletions + replacement)
+  }
+}

@@ -5,6 +5,7 @@
 HONEYDO_VARIANT = release
 HONEYDO_BUNDLE_IDENTIFIER = com.artisanalsoftware.Honeydo
 HONEYDO_DISPLAY_NAME = Honeydo
+HONEYDO_APP_ICON = AppIcon
 // An xcconfig comment starts at two slashes, so $() keeps them apart.
 HONEYDO_SERVER_URL = https:/$()/honeydo.jubishop.com
 // The production server's app key, which this public repository never holds:

@@ -132,9 +132,11 @@ iPhone app need:
 
 Nothing deploys yet. The server is to deploy to the VPS `knight` through the
 [`vps-service` bundle](vps-service/README.md), whose settings are recorded but
-whose host setup isn't done. When the project first deploys, describe how it deploys,
-how nonfunctional changes skip deployment, and the manual override, following
-the [deployment policy](foundation/engineering-policy.md#deployment-decisions).
+whose host setup isn't done. The static Linux binary they run is still to come,
+in [jubishop/honeydo#23](https://github.com/jubishop/honeydo/issues/23). When
+the project first deploys, describe how it deploys, how nonfunctional changes
+skip deployment, and the manual override, following the
+[deployment policy](foundation/engineering-policy.md#deployment-decisions).
 
 ## Sentry intake and triage
 

@@ -131,7 +131,7 @@ preprocesses that file, so Dev's local networking exception sits in an
 
 ## App key
 
-Every request to the server is to carry the app key, as the
+Every request to the server carries the app key, as the
 [app key gate](architecture.md#app-key-gate--2026-12-25) decided. Dev uses
 `honeydo-local-development-key`, which a
 [local server](development-workflow.md#server) runs with and the production

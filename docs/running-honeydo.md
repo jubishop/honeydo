@@ -71,7 +71,7 @@ feedback spam detection off. `honeydo-ios` also has the
 | Project `honeydo-server` (Other), ID `4512666710048768` | The Swift server's failure reports; its DSN is in production's `app.env` |
 | Internal integration "honeydo GitHub Sentry intake", slug `honeydo-github-sentry-intake-0146fa`, with `org:read`, `project:read`, `event:read`, and `event:write` | Its token, ID `11282768`, is the `SENTRY_AUTH_TOKEN` secret of this repository's GitHub `sentry` environment, which accepts only `main`, for the [Sentry intake](development-workflow.md#sentry-intake-and-triage); no other copy exists |
 
-The `honeydo-ios` DSN is public, because the Release app is to contain it:
+The `honeydo-ios` DSN is public, because the Release app contains it:
 
 ```text
 https://0b6e027eeb8d3b71fefc6ed60c757a69@o4508469263663104.ingest.us.sentry.io/4512666709983232

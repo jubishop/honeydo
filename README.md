@@ -6,7 +6,7 @@ copy and works offline, and edits sync through a small Swift server. It is to
 ship only through TestFlight.
 
 The [iPhone app](docs/ios-app.md) so far only opens to an empty list, and the
-server isn't built yet.
+[server](docs/development-workflow.md#server) runs but isn't deployed yet.
 [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1) tracks the
 first version. The [product brief](docs/product-brief.md) says what it does,
 and the [architecture](docs/architecture.md) how it is to be built.

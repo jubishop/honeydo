@@ -19,7 +19,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # The newest Swift release, for the shared package's tests.
+    # The newest Swift release, for the shared package's and the server's tests.
     container: swift:latest
     timeout-minutes: 15
     steps:

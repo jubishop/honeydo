@@ -16,9 +16,10 @@ which describes the clocks, the merge, the change feed, requests, photos, and
 the phone's sync engine that the two apps
 [share](architecture.md#shared-sync-code--2026-12-25) in the
 [`app-sync` bundle](app-sync/README.md). Whatever this page leaves out works as
-it does there. So far only the
-[shared package](development-workflow.md#shared-package) is built: the two
-people, a task's fields and limits, and which tasks each person receives.
+it does there. So far the [shared package](development-workflow.md#shared-package)
+is built, with the two people, a task's fields and limits, and which tasks each
+person receives, and the [server](development-workflow.md#server), except for push
+tokens, notifications, the badge, and their part of a restore.
 
 The agent made every decision here on 2026-12-25, for
 [jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2), and

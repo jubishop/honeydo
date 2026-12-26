@@ -29,26 +29,26 @@ Follow the [check schedule](foundation/engineering-policy.md#checks).
 `bin/check --full` runs the foundation checks, then `bin/check-application`,
 which on a Mac with Xcode runs `bin/check-ios --reuse`, the
 [Swift checks](#swift-checks). Elsewhere it runs only the
-[shared package](#shared-package)'s tests. Hosted CI does that on Linux, in the
-`swift:latest` container, so it checks neither the formatting nor the app.
+[shared package](#shared-package)'s and the [server](#server)'s tests. Hosted CI
+does that on Linux, in the `swift:latest` container, so it checks neither the
+formatting nor the app.
 
 ### Swift checks
 
 `bin/check-ios`, from the [`ios-app` bundle](ios-app/README.md), checks every
 Swift part of Honeydo under the settings in `.project-starter.json`:
 
-1. The Swift formatting of `ios/` and `shared/`.
-2. The tests of the shared package and [HoneydoKit](ios-app.md#layout), with
-   `swift test`.
+1. The Swift formatting of `ios/`, `shared/`, and `server/`.
+2. The tests of the shared package, the server, and
+   [HoneydoKit](ios-app.md#layout), with `swift test`.
 3. A Release build of the app for the Simulator.
 4. The `Honeydo` test plan, which runs HoneydoKit's tests again on iOS, the
    hosted tests, and the UI tests, in an iPhone Simulator that it creates and
    deletes afterward.
 
-Those settings leave `server` and `harness` out of `packageTests` and `lintRoots`
-until each folder of the planned
-[layout](architecture.md#repository-layout--2026-12-25) arrives, and the change
-that adds a folder puts it back.
+Those settings leave `harness` out of `packageTests` and `lintRoots` until that
+folder of the planned [layout](architecture.md#repository-layout--2026-12-25)
+arrives, and the change that adds it puts it back.
 
 A pass is recorded for the committed files that `checkedPaths` names, those
 folders and the [`app-sync` bundle](app-sync/README.md)'s packages except their
@@ -66,16 +66,49 @@ names a second Mac to run them on; set it once in a clone, with
 
 ## Shared package
 
-`shared/` is the HoneydoSync library, which the app and the server are both to
+`shared/` is the HoneydoSync library, which the server uses and the app is to
 use. It defines the [sync design](sync-design.md)'s two people, task fields and
-limits, and which tasks each person receives, on the
-[`app-sync` bundle](app-sync/README.md)'s clocks, merge, and requests. The
+limits, which tasks each person receives, and the answer to `GET /v1/people`, on
+the [`app-sync` bundle](app-sync/README.md)'s clocks, merge, and requests. The
 bundle's own code is tested in Project Starter, where changes to it go. Run the
 library's tests, or one suite with `--filter`, from the repository root:
 
 ```sh
 swift test --package-path shared --filter MergeOutcomeTests
 ```
+
+## Server
+
+`server/` is the HoneydoServer library and the `honeydo-server` executable, which
+serve the [sync design](sync-design.md#requests--2026-12-25)'s requests through
+the bundle's [`AppSyncServer`](app-sync/README.md#the-server), on Hummingbird and
+SQLite. It has everything there but push tokens and notifications. Run its
+tests, or one suite with `--filter`, from the repository root:
+
+```sh
+swift test --package-path server --filter PrivacyTests
+```
+
+For Honeydo Dev in the Simulator, run it on port 3100 with the development
+[app key](ios-app.md#app-key) and made-up names:
+
+```sh
+HONEYDO_DATA_DIRECTORY=.build/server-data PORT=3100 \
+  HONEYDO_APP_KEY=honeydo-local-development-key \
+  HONEYDO_OWNER_NAME=Ann HONEYDO_SECOND_PERSON_NAME=Ben \
+  swift run --package-path server honeydo-server
+```
+
+`honeydo-server --help` lists every setting, and `honeydo-server rotate-feed`
+does the server's part of a
+[restore](sync-design.md#restoring-a-backup--2026-12-26). Each failure prints one
+JSON line on standard error, without error messages or anything of a task, and
+with `SENTRY_DSN` set also goes to the `honeydo-server`
+[Sentry project](running-honeydo.md#sentry): the first of a kind at once, then at
+most one an hour that counts the rest.
+
+A migration in `server/Sources/HoneydoServer/HoneydoServer.swift` never changes
+once a deployed server has run it; change the schema with a new one.
 
 ## Runtime and toolchain versions
 
@@ -91,14 +124,19 @@ iPhone app need:
   the package's platforms. The checks need an iOS 27 or later Simulator runtime.
 - **GRDB 7.12.1** or later: `ios/HoneydoKit/Package.swift`, with the resolved
   version in `ios/HoneydoKit/Package.resolved`.
+- **Hummingbird 2.29.0** and **SQLiteNIO 1.13.3** or later: the bundle's
+  `Packages/AppSyncServer/Package.swift`, with the resolved versions in
+  `server/Package.resolved`.
 
 ## Deployment
 
 Nothing deploys yet. The server is to deploy to the VPS `knight` through the
 [`vps-service` bundle](vps-service/README.md), whose settings are recorded but
-whose host setup isn't done. When the project first deploys, describe how it deploys,
-how nonfunctional changes skip deployment, and the manual override, following
-the [deployment policy](foundation/engineering-policy.md#deployment-decisions).
+whose host setup isn't done. The static Linux binary they run is still to come,
+in [jubishop/honeydo#23](https://github.com/jubishop/honeydo/issues/23). When
+the project first deploys, describe how it deploys, how nonfunctional changes
+skip deployment, and the manual override, following the
+[deployment policy](foundation/engineering-policy.md#deployment-decisions).
 
 ## Sentry intake and triage
 

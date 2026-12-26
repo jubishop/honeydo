@@ -364,7 +364,7 @@ In the transaction that gives the feeds new IDs, Honeydo's also:
 
 **Then open the app on each phone,** which
 [registers its token](#push-tokens--2026-12-25) again. The accepted cost is that
-a phone gets no notification until then, nor any later for what it missed.
+a phone gets no notification until then.
 
 ## Requests — 2026-12-25
 

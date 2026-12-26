@@ -340,5 +340,9 @@
     "bin/check-swift-results",
     "bin/format-swift",
     "bin/smoke-server"
-  ]
+  ],
+  "syncCommitTrailers": {
+    "Honeydo-Deploy": "skip",
+    "Honeydo-Deploy-Reason": "Project Starter sync; nothing it changes runs in production."
+  }
 }

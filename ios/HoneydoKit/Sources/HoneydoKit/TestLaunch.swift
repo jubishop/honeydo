@@ -47,6 +47,9 @@ public struct TestLaunch: Equatable, Sendable {
     return FakeNotificationSystem(notifications)
   }
 
+  // What the photo library gives beside a fake server, in place of the system's photo picker.
+  public var samplePicture: Data? { fakeServer == nil ? nil : SamplePicture.fromLibrary }
+
   // Opens the household on the app's database in `directory`, which it empties first for fresh data,
   // on the phone that iOS identifies as `device`.
   public func openHousehold(in directory: URL, device: UUID?) throws -> Household {

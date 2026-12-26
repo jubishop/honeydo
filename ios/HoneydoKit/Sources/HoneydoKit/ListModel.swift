@@ -22,6 +22,8 @@ public final class ListModel {
       own = try TaskList.fetch(of: person, in: db)
       other = try TaskList.fetch(of: person.other, in: db)
     }
+
+    fileprivate func task(_ id: UUID) -> TaskItem? { own.task(id) ?? other.task(id) }
   }
 
   // A way to move a task without dragging it, as VoiceOver offers.
@@ -75,10 +77,12 @@ public final class ListModel {
   }
 
   // Shows the lists, and closes a task that is open to read once it is gone, as when its person made
-  // it private.
+  // it private. The form of an open task keeps what it opened with, except that its photo follows the
+  // task's.
   private func show(_ lists: Lists) {
     state = .shown(lists)
     if readTask == nil { reading = nil }
+    form?.followPhoto(lists.task)
     openTapped()
   }
 
@@ -114,7 +118,7 @@ public final class ListModel {
 
   private func openTapped() {
     guard let id = tapped, case .shown(let lists) = state,
-      let task = lists.own.task(id) ?? lists.other.task(id)
+      let task = lists.task(id)
     else { return }
     form = nil
     reading = nil

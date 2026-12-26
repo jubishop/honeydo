@@ -26,6 +26,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   // Whether it is hidden from the other person.
   public let isPrivate: Bool
   public let due: Due?
+  // Nil when it has none, or when it hasn't reached this phone yet.
+  public let photo: TaskPhoto?
   // Milliseconds since the Unix epoch, or nil while it is open.
   let completedAt: Int?
   let position: String
@@ -41,8 +43,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   }
 
   // The task a record holds, or nil for one that was deleted or that the phone doesn't have all of
-  // yet, such as one whose title is still to come.
-  init?(_ record: SyncRecord) {
+  // yet, such as one whose title is still to come. `photos` are the addresses of those it holds.
+  init?(_ record: SyncRecord, holding photos: Set<String>) {
     guard !record.deleted, record.fields[.title] != nil,
       let list = record.id(.list).flatMap(Person.init(id:))
     else { return nil }
@@ -53,6 +55,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     assignedBy = record.id(.assignedBy).flatMap(Person.init(id:))
     isPrivate = record.isPrivate
     due = Due(record.value(.due))
+    let address = record.string(.photo)
+    photo = photos.contains(address) ? .held(address) : nil
     completedAt = record.integer(.completedAt)
     position = record.string(.position)
     notifyWhenDue = record.bool(.notifyWhenDue)
@@ -82,6 +86,7 @@ public struct TaskList: Equatable, Sendable {
   // The list as this phone holds it, which for the other person's leaves out their private tasks.
   static func fetch(of person: Person, in db: Database) throws -> TaskList {
     let records = try RecordColumns.fetchAll(.task, where: .list, is: person.id, in: db)
-    return TaskList(records.compactMap(TaskItem.init))
+    let photos = try HeldPhotos.addresses(db)
+    return TaskList(records.compactMap { TaskItem($0, holding: photos) })
   }
 }

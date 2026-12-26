@@ -106,7 +106,7 @@ struct ListView: View {
 }
 
 // A task: on one's own list, a circle that completes it or puts it back, then its title, when it is
-// due, who assigned it, and whether it is private, which opens it.
+// due, who assigned it, whether it is private, and its photo, which opens it.
 private struct TaskRow: View {
   let task: TaskItem
   let model: ListModel
@@ -120,23 +120,26 @@ private struct TaskRow: View {
         Button {
           model.open(task)
         } label: {
-          VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-              Text(task.title)
-                .foregroundStyle(task.isCompleted ? .muted : .primary)
-              if task.isPrivate {
-                Image(systemName: "lock.fill")
+          HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+              HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(task.title)
+                  .foregroundStyle(task.isCompleted ? .muted : .primary)
+                if task.isPrivate {
+                  Image(systemName: "lock.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.muted)
+                }
+              }
+              if let summary {
+                summary
                   .font(.footnote)
                   .foregroundStyle(.muted)
               }
             }
-            if let summary {
-              summary
-                .font(.footnote)
-                .foregroundStyle(.muted)
-            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            if let photo = task.photo { TaskPhotoThumbnail(photo: photo) }
           }
-          .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -191,12 +194,13 @@ private struct TaskRow: View {
     Text("Overdue: \(due)").foregroundStyle(.danger)
   }
 
-  // The same as VoiceOver reads it, with whether it is private.
+  // The same as VoiceOver reads it, with whether it is private and has a photo.
   private var spokenSummary: String {
     [
       model.due(task).map { "\(isOverdue ? "Overdue:" : "Due") \($0)" },
       model.assigner(of: task).map { "From \($0)" },
       task.isPrivate ? "Private" : nil,
+      task.photo == nil ? nil : "Has a photo",
     ]
     .compactMap(\.self)
     .joined(separator: ", ")
@@ -228,6 +232,7 @@ private struct TaskReadingView: View {
         Section {
           Text(task.title)
           if !task.note.isEmpty { Text(task.note) }
+          if let photo = task.photo { TaskPhotoView(photo: photo) }
         }
         if let due = model.due(task) {
           Section {

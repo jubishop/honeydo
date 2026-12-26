@@ -16,10 +16,8 @@ which describes the clocks, the merge, the change feed, requests, photos, and
 the phone's sync engine that the two apps
 [share](architecture.md#shared-sync-code--2026-12-25) in the
 [`app-sync` bundle](app-sync/README.md). Whatever this page leaves out works as
-it does there. So far the
-[shared package](development-workflow.md#shared-package) and the
-[server](development-workflow.md#server) are built, and in the
-[app](ios-app.md), everything but photos.
+it does there. The [shared package](development-workflow.md#shared-package), the
+[server](development-workflow.md#server), and the [app](ios-app.md) do all of it.
 
 The agent made every decision here on 2026-12-25, for
 [jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2), and
@@ -402,7 +400,8 @@ empty.
 | Position | 1 to 100 digits, not ending in 0 |
 | Late notification | 24 hours |
 
-Photos keep Groceries' limits but aren't cropped.
+Photos keep Groceries' limits but aren't cropped: the phone shrinks the whole
+picture to [fit them](ios-app.md#photos).
 
 ## What the shared code must let an app define
 

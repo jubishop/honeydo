@@ -124,7 +124,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         transport: test.transport,
         notifications: test.notificationSystem ?? SystemNotifications(),
         target: NotificationsModel.Target(configuration),
-        reporter: reporter
+        reporter: reporter,
+        samplePicture: test.samplePicture
       )
       if let task = test.tapped { app.openTask(task) }
       return .ready(app)

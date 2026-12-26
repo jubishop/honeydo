@@ -30,6 +30,7 @@ private struct PhaseView: View {
       case .failed(let reason): FailureView(reason: reason)
       }
     }
+    .environment(app.photos)
     .onChange(of: scenePhase, initial: true) { _, phase in
       switch phase {
       case .active: app.setActive(true)

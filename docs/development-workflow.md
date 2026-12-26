@@ -186,12 +186,11 @@ git bundle create --quiet - HEAD |
 HoneydoKit on a database of its own, with a link to the server that a test can
 cut, on the bundle's [`AppSyncHarness`](app-sync/README.md#the-harness). Its tests
 cover Honeydo's own rules, such as each
-[merge outcome](sync-design.md#merge-outcomes--2026-12-25), which tasks reach
-which phone, a phone that changes hands, and notifications from the server
-through `FakeAPNs` to a phone and its buttons. The
-bundle's own tests, in Project Starter, cover the engine. It needs HoneydoKit, so
-it runs only on the Mac. Run it, or one suite with `--filter`, from the
-repository root:
+[merge outcome](sync-design.md#merge-outcomes--2026-12-25), which tasks and
+photos reach which phone, a phone that changes hands, and notifications from the
+server through `FakeAPNs` to a phone and its buttons. The bundle's own tests, in
+Project Starter, cover the engine. It needs HoneydoKit, so it runs only on the
+Mac. Run it, or one suite with `--filter`, from the repository root:
 
 ```sh
 swift test --package-path harness --filter RaceTests

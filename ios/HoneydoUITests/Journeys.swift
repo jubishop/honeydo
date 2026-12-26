@@ -5,6 +5,7 @@ extension XCUIApplication {
   // Launches Honeydo Dev, on an empty database unless `fresh` is false, against a fake server, at a
   // fixed time when `now` is given. From "sample-tasks", Sam has assigned Alex "Pick up the cake", due
   // a day from now, and has "Book the dentist" and a completed "Return the drill" on their own list.
+  // The first two have the same photo.
   // iOS asks nothing about notifications, which are "allowed" or "denied". `tapped` is the ID of a
   // task whose notification launches the app.
   @MainActor

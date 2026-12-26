@@ -76,5 +76,5 @@ hand-written pages to bypass failed checks.
 - [Project Starter foundation](foundation/README.md): shared engineering
   and knowledge search policy.
 - [Development workflow](development-workflow.md): this project's setup,
-  checks, versions, deployment, and Sentry intake.
+  checks, local server, versions, deployment, and Sentry intake.
 - [Git remotes](git-remotes.md): the primary remote and fresh-clone setup.

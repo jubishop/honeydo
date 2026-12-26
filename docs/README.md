@@ -59,8 +59,8 @@ hand-written pages to bypass failed checks.
 - [Architecture](architecture.md): the stack, the shared sync code, private
   tasks, and notifications.
 - [Sync design](sync-design.md): a task's fields, what each phone receives, merge
-  outcomes, dates, notifications and the badge, and what the shared sync code must
-  let an app define.
+  outcomes, dates, notifications and the badge, restoring a backup, and what the
+  shared sync code must let an app define.
 - [iPhone app guide](ios-app.md): the app's layout, variants, app key, and
   Sentry reports, and how to test and run it.
 - [Running Honeydo](running-honeydo.md): the Apple and Sentry records, their

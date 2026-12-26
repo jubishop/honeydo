@@ -18,8 +18,10 @@ the phone's sync engine that the two apps are to
 out works as it does there. None of it is built yet.
 
 The agent made every decision here on 2026-12-25, for
-[jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2). They rest on
-the owner's in the [product brief](product-brief.md) and the
+[jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2), and
+corrected some on 2026-12-26, for
+[jubishop/honeydo#19](https://github.com/jubishop/honeydo/issues/19). They rest
+on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
 ## People and phones — 2026-12-25
@@ -37,15 +39,21 @@ the same split in
 - **After a reinstall,** or on another phone, the same person has a new install
   ID and pulls everything they may see from the beginning.
 - **Changing who uses a phone,** in Settings, corrects a wrong pick. It needs a
-  connection. The phone sends every edit and photo that waits, then has the
-  server drop its push token. In one transaction it deletes every task and photo
-  it holds and its feed cursor, and becomes the other person's, keeping its
-  install ID and latest clock. Then it clears its delivered notifications,
-  registers its token again, and pulls from the beginning.
+  connection. The phone syncs first, and refuses the change unless that succeeds
+  and leaves nothing to send: no edit, no photo, and none of the
+  [full push](https://github.com/jubishop/groceries/blob/main/docs/sync-design.md#reconciling)
+  that follows a restore. It then has the server drop its push token, and clears
+  its delivered notifications. In one transaction it deletes every task and
+  photo it holds and its feed cursor, and becomes the other person's, keeping
+  its install ID and latest clock. Then it registers its token again and pulls
+  from the beginning. After that sync it clears its delivered notifications once
+  more, since a push already sent can still arrive.
 
 **Why:** Two installs that shared a clock ID could each keep a different write
-for good. A phone that changes hands must not go on holding, or being notified
-of, the first person's private tasks.
+for good. A phone that changes hands must not go on holding, showing, or being
+notified of the first person's private tasks, whose titles its delivered
+notifications hold. After a restore, it may also have the only copy of tasks
+that the server lost.
 
 **Rejected:** changing people while offline or with edits waiting, which would
 leave one person's private edits to be sent as the other.
@@ -154,10 +162,11 @@ transaction:
 - **Never sent too soon:** a phone creates a task in one write and pushes edits
   oldest first. So the server learns that a task is private no later than it
   learns anything written while it was.
-- **After a restore,** a phone can push a task that the server now keeps from
-  its person but has no removal for. The server then adds the removal to that
-  person's feed. If the backup is from before a task was made private, the other
-  phone can show it again, as it was then, until its owner's phone syncs.
+- **When a phone pushes a task its person's feed doesn't carry,** as after a
+  restore or a write to a task it no longer holds, the server adds the task's
+  removal to that feed, unless one is still on its way to that phone. If a
+  restored backup is from before a task was made private, the other phone can
+  show it again, as it was then, until its owner's phone syncs.
 
 **Rejected:** one feed that leaves out the other person's private tasks, whose
 moving `head` would tell that something had changed.
@@ -242,8 +251,6 @@ took the push.
   its time, past which nothing late goes. When two of a task's fall at one time,
   one is sent. Completing a task again after putting it back is a new
   completion, so it tells its assigner again.
-- **After a restore,** `rotate-feed` records the time, and the server sends
-  nothing due, assigned, or completed before it, since it may already have.
 - **Waking:** the sender sleeps until the next time in the table, the next
   midnight on any registered phone, or a commit.
 
@@ -276,14 +283,17 @@ nothing.
 
 **Decision (agent):** Once someone allows notifications, the app registers its
 token under its install ID, with the APNs environment, the bundle ID, and the
-phone's time zone, such as `America/Los_Angeles`. It does so at each launch and
-whenever one of them changes, retrying until the server has it.
+phone's time zone, such as `America/Los_Angeles`. It does so each time it is
+opened, at launch or from the background, and whenever one of them changes,
+retrying until the server has it.
 
 - **One token per install, one install per token:** registering replaces the
   install's earlier token and removes the token from any other install.
-- **Dropped** when APNs says a token no longer reaches the app, as after a
-  reinstall, when the app finds that notifications were turned off, and when the
-  phone [changes hands](#people-and-phones--2026-12-25).
+- **Dropped,** with any push still queued for it, when APNs says a token no
+  longer reaches the app, as after a reinstall, when the app finds that
+  notifications were turned off, when the phone
+  [changes hands](#people-and-phones--2026-12-25), and, for every phone, in a
+  [restore](#restoring-a-backup--2026-12-26).
 
 ### What a push holds — 2026-12-25
 
@@ -323,12 +333,13 @@ are [due today or overdue](#dates-and-times--2026-12-25), private ones included.
 
 - **The phone** sets it from its own copy after each edit and sync, and at
   midnight while the app is open.
-- **The server** keeps the last count it sent each phone. After each commit, and
-  at midnight in each phone's time zone, it counts again and sends any count
-  that differs, in a push of only `{"aps": {"badge": 2}}`. Every alert carries
-  the count too.
+- **The server** keeps the last count it sent each phone. It counts again in the
+  [merge hook](#the-server), for each task a push changes, and at midnight in
+  each phone's time zone. It then queues a push of only `{"aps": {"badge": 2}}`
+  for each phone whose count differs. Every alert carries the count too.
 - **The phone that made the edit,** which its clock names, gets no such push.
-  The server only records the new count for it.
+  The server only records the new count for it. A service that waits for commits
+  couldn't do this, since it can wake once for two phones' edits.
 - **Delivery:** these pushes go at priority 5, last 24 hours, and share the
   collapse ID `badge`. Apple's pages disagree on what waits for a phone that is
   off:
@@ -337,6 +348,23 @@ are [due today or overdue](#dates-and-times--2026-12-25), private ones included.
   [another](https://developer.apple.com/documentation/updates/usernotifications)
   that collapse IDs allow several (checked 2026-12-25). In the worst case a
   badge push replaces a waiting alert, whose task the app still shows.
+
+## Restoring a backup — 2026-12-26
+
+**Decision (agent):** As in
+[Groceries](https://github.com/jubishop/groceries/blob/main/docs/sync-design.md#restoring-a-backup),
+a restore runs `rotate-feed` before the server starts on the restored database.
+In the transaction that gives the feeds new IDs, Honeydo's also:
+
+- **Records the time.** The server sends nothing due, assigned, or completed
+  before it, since it may already have.
+- **Drops every push token.** With a backup from before a phone
+  [changed hands](#people-and-phones--2026-12-25), the server would otherwise
+  send one person's private reminders to the other's phone.
+
+**Then open the app on each phone,** which
+[registers its token](#push-tokens--2026-12-25) again. The accepted cost is that
+a phone gets no notification until then, nor any later for what it missed.
 
 ## Requests — 2026-12-25
 
@@ -390,8 +418,9 @@ bundle's own storage are that issue's to choose.
   that changes a record, and adds what the
   [table](#what-each-phone-receives--2026-12-25) says to every feed. A merge
   that changes nothing adds nothing. The one addition is for a pushed record,
-  changed or not, that the pusher's feed doesn't carry and has no entry for:
-  that feed gets its removal.
+  changed or not, that the pusher's feed doesn't carry: that feed gets its
+  removal, unless it already holds one numbered after the cursor the push sent,
+  or holds one at all when the push sent no cursor.
 - **The cursor** stays `<feed ID>:<number>` and opaque to the phone. The
   request's member, never the cursor, chooses the feed. A cursor with another
   feed's ID, or past that feed's `head`, gets 410, on a pull and a push alike.
@@ -468,11 +497,12 @@ rejecting it. The interface has to leave room for these, each off by default.
 
 - Each install makes its own ID, and clocks carry that, never the member's. A
   member header with any but the app's member IDs gets 403.
-- **Changing a phone's member,** when the two read different feeds, fails while
-  the outbox holds anything. Otherwise one transaction deletes every record,
-  photo, and cursor, sets the member, and keeps the install ID and latest clock.
-  Requests under way for the first member end first or have their answers thrown
-  away, and the next cycle pulls from the beginning.
+- **Changing a phone's member,** when the two read different feeds, fails unless
+  a sync made for it has succeeded and nothing waits to be sent, the full push
+  that follows a restore included. Otherwise one transaction deletes every
+  record, photo, and cursor, sets the member, and keeps the install ID and
+  latest clock. Requests under way for the first member end first or have their
+  answers thrown away, and the next cycle pulls from the beginning.
 
 **Groceries'** members read one feed, so changing keeps everything the phone
 holds and its outbox. A phone set up before
@@ -490,15 +520,16 @@ its old member ID as its install ID.
   before, if any, and after, the fields the phone pushed with their clocks, the
   member, the client header, and the time of arrival. It can read records and use
   the app's tables, but not change records. If it throws, the whole push rolls
-  back. Honeydo's updates its notifications there.
-- **A rotation hook,** in the transaction that rotates the feeds.
+  back. Honeydo's updates its notifications and badge counts there.
+- **A rotation hook,** in the transaction that rotates the feeds. Honeydo's does
+  its part of [a restore](#restoring-a-backup--2026-12-26) there.
 - Its own routes, each saying whether it needs a member, and its own
   long-running services.
 
 **The shared code guarantees** that those routes pass the same checks and use
 the same errors, request IDs, and failure reports. Those services can read and
-write in transactions, wait for the next commit, use the server's replaceable
-time source, and stop with the server.
+write in transactions, wait until something commits, use the server's
+replaceable time source, and stop with the server.
 
 **Groceries'** merge hook keeps its `writes`, and its service is the daily sweep
 of its events and those writes. It has no rotation hook or routes of its own. Its

@@ -56,8 +56,8 @@ hand-written pages to bypass failed checks.
 
 - [Product brief](product-brief.md): what Honeydo does, and the owner's
   product decisions.
-- [Architecture](architecture.md): the stack, the shared sync code, what each
-  phone may see and change, and notifications.
+- [Architecture](architecture.md): the stack, the shared sync code, private
+  tasks, and notifications.
 - [iOS app tooling](ios-app/README.md): Project Starter's `ios-app` bundle,
   with its Swift checks, release commands, Sentry intake and triage, and
   AppTelemetry.

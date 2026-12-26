@@ -49,20 +49,47 @@ someone a task puts it straight on their list, marked with who assigned it.
 
 | Task | The person whose list it is on | The other person |
 | --- | --- | --- |
-| Their own | Edits, completes, and deletes it | Sees it, unless it is private |
-| One the other person assigned them | Completes it, and edits or deletes it too (agent) | Edits or withdraws it, but can't complete it |
+| Their own | Edits, completes, deletes, or assigns it | Sees it, unless it is private |
+| One the other person assigned them | Edits, completes, deletes, or assigns it back | Edits or withdraws it, but can't complete it |
 
-**Why:** Each person manages their own tasks, and what someone assigned stays
-theirs to correct or withdraw.
+A task assigned back moves to the other list, marked as from whoever sent it
+back. Deleting or assigning back a task doesn't by itself notify whoever
+assigned it (agent).
 
-**Rejected:** either person changing anything, which makes the lists nobody's
-own; assigned tasks becoming view only for whoever assigned them; and assigned
-tasks waiting to be accepted.
+**Why:** Each person manages what is on their list, and what someone assigned
+stays theirs to correct or withdraw. The owner calls Honeydo an app built on
+trust and collaboration, so it guards against neither person.
+
+**Rejected:** either person changing anything on both lists; assigned tasks
+becoming view only for whoever assigned them; assigned tasks waiting to be
+accepted; and keeping someone from deleting a task assigned to them, which the
+agent recommended so that one can't vanish unnoticed.
+
+### Order of a list — 2026-12-25
+
+**Decision:** Each list is in the order its person gives it, by dragging any
+task anywhere. A sort button in the toolbar puts the tasks with due dates on
+top, and can be used again at any time.
+
+The rest is the agent's:
+
+- Sorting puts the soonest due first and leaves the other tasks in the order
+  they had. It happens once, so a later drag or a changed date moves nothing
+  else.
+- A new or newly assigned task goes on top.
+- Only the person whose list it is arranges it, and the other sees that order.
+
+**Why:** The owner wants sorting to be a starting point to rearrange from,
+rather than a rule.
+
+**Rejected:** a list that always keeps itself sorted, in whole or in part, and
+one with no sorting.
 
 ### What a task holds — 2026-12-25
 
 **Decision:** A task has a title, and optionally a note, a due date with or
-without a time, and a photo. It shows who assigned it when the other person did.
+without a time, [notifications](#notifications-chosen-task-by-task--2026-12-25),
+and a photo. It shows who assigned it when the other person did.
 A task holds one photo, uncropped (agent). Completed tasks leave the list for a
 collapsed Completed group, where they can be put back (agent).
 
@@ -79,23 +106,45 @@ nothing, not even that it exists (agent).
 
 **Why:** Everything else on a list is visible to both.
 
-### Notifications at a task's own time — 2026-12-25
+### Notifications chosen task by task — 2026-12-25
 
-**Decision:** A task's due date or time notifies the person whose list it is on,
-when it comes. Assigning a task sends no notification by itself, so whoever
-assigns it controls when the other person hears of it by the due date or time
-they set. An option while assigning, off by default, also notifies the other
-person right away.
+**Decision:** Each task says when it notifies, with its own switches. Whoever
+adds or assigns the task sets them:
+
+| Switch | Notifies | Starts |
+| --- | --- | --- |
+| When it's due | The person whose list it is on, at the due time | On once a due time is set |
+| At another time | The same person, at a date and time chosen for it | Off |
+| Right now, only when assigning | The person it is assigned to | Off |
+| When it's done, only when assigning | Whoever assigned it | Off |
+
+A task can use any of them, all, or none. A date without a time never notifies
+by itself. Each notification comes once, with buttons to mark the task done or
+snooze it, and an unfinished task then shows as overdue in the app.
 
 The rest is the agent's:
 
-- A due date without a time notifies at 9:00 AM that day.
-- Completing, deleting, or withdrawing a task cancels its notification, and
-  changing its due date or time moves it.
-- Nothing else notifies, such as the other person completing a task.
+- "At another time" works on a task with no due date.
+- Snoozing repeats the notification in an hour or at 9:00 AM the next day, and
+  doesn't change the due date.
+- Completing, deleting, or withdrawing a task cancels its notifications, and
+  assigning it back clears them.
+- "Right now" and "When it's done" have no snooze.
 
 **Why:** The owner wants to assign a task without interrupting the other person
-at that moment.
+at that moment, and to control when they hear of it.
+
+**Rejected:** always notifying whoever assigned a task when it is done;
+notifying every day until a task is done; and a set morning time for tasks with
+only a due date.
+
+### A badge for what is due — 2026-12-25
+
+**Decision:** The app icon shows how many tasks on the person's own list are due
+today or overdue.
+
+**Why:** The owner chose it over leaving out every extra, as the agent
+recommended.
 
 ### Works offline — 2026-12-25
 
@@ -106,8 +155,8 @@ at once and sync when connected.
 
 ### Core only in v1 — 2026-12-25
 
-**Decision:** v1 has no repeating tasks and no groups or tags (owner), and no
-Siri, widgets, or extensions (agent). Each can become its own issue later.
+**Decision:** v1 has no repeating tasks, groups or tags, Siri, or widgets, nor
+other extensions (agent). Each can become its own issue later.
 
 **Why:** The core lists ship first, and use shows what is missing.
 

@@ -41,23 +41,25 @@ Groceries' working code changes.
 **Rejected:** starting from a copy and sharing later, which the agent
 recommended for a sooner v1.
 
-### What each phone may see and change — 2026-12-25
+### Private tasks never leave the server — 2026-12-25
 
-**Decision (agent):** The server decides both. It sends each phone only the
-tasks its person may see, so a private task never reaches the other phone, and
-it refuses a change that the
-[product brief](product-brief.md#each-persons-own-list--2026-12-25) doesn't
-allow. A task made private after the other phone has it disappears there.
+**Decision (agent):** The server sends each phone only the tasks its person may
+see, so a private task never reaches the other phone, and one made private after
+the other phone has it disappears there. The app alone decides
+[who may change what](product-brief.md#each-persons-own-list--2026-12-25): the
+server accepts any change from either phone.
 
 **Why:** Groceries sends every phone everything, so this is the main way
-Honeydo's sync differs, and the shared code has to allow for it. A task that is
-only hidden by the app would still sit in the other phone's database.
+Honeydo's sync differs, and the shared code has to allow for it. A task only
+hidden by the app would still sit in the other phone's database. Nobody else can
+use the server, and the owner builds the app on trust, so refusing edits there
+would add failures for a phone to recover from and protect nothing.
 
 ### The server sends every notification — 2026-12-25
 
 **Decision (agent):** The server sends all notifications through Apple's push
-service, including those at a task's due date or time, rather than the phone
-scheduling its own.
+service, including those at a task's chosen times, rather than the phone scheduling its
+own. It also sends the badge's count, which changes at midnight with no edit.
 
 **Why:** A phone that hasn't opened the app since a task was assigned doesn't
 know of the task, so it couldn't schedule its notification. One sender also

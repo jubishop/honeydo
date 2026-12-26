@@ -56,7 +56,7 @@ public protocol NotificationSystem: AnyObject {
   func remove(_ notifications: [DeliveredNotification])
   // Asks iOS for time in the background, once there is a network, to send the edits that wait. iOS
   // may not have any to give, as where the person has turned that off.
-  func requestSendingTime() throws
+  func requestSendingTime() async throws
 }
 
 // A button on a notification, which works without opening the app.

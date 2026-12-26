@@ -280,7 +280,7 @@ public final class NotificationsModel {
     await tidying?.value
     if !isSent, sync.status != .updateRequired {
       do {
-        try system.requestSendingTime()
+        try await system.requestSendingTime()
       } catch {
         report(error)
       }

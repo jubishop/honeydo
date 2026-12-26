@@ -45,5 +45,5 @@ final class FakeNotificationSystem: NotificationSystem {
     shown.removeAll(where: notifications.contains)
   }
 
-  func requestSendingTime() throws { sendingRequests += 1 }
+  func requestSendingTime() async throws { sendingRequests += 1 }
 }

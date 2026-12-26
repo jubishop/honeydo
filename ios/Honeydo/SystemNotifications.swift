@@ -40,11 +40,11 @@ final class SystemNotifications: NotificationSystem {
     center.removeDeliveredNotifications(withIdentifiers: notifications.map(\.id))
   }
 
-  func requestSendingTime() throws {
+  func requestSendingTime() async throws {
     let request = BGProcessingTaskRequest(identifier: Self.sendingTask)
     request.requiresNetworkConnectivity = true
     do {
-      try BGTaskScheduler.shared.submit(request)
+      try await BGTaskScheduler.shared.submitTaskRequest(request)
     } catch let error as BGTaskScheduler.Error where error.code == .unavailable {
       // The Simulator, or a phone whose person has turned off Background App Refresh. The edits go
       // when the app next opens.

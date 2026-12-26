@@ -20,6 +20,12 @@ struct BuildSettingsTests {
     #expect(primaryIcon?["CFBundleIconName"] as? String == "DevAppIcon")
   }
 
+  // iOS ends an app that opens the camera without saying why.
+  @Test func saysWhyItUsesTheCamera() {
+    let reason = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String
+    #expect(reason?.isEmpty == false)
+  }
+
   @Test func runsOnIPhoneInPortraitOnly() {
     let info = Bundle.main.infoDictionary ?? [:]
     #expect(info["MinimumOSVersion"] as? String == "27.0")

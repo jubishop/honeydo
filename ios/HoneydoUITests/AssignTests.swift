@@ -56,7 +56,7 @@ final class AssignTests: XCTestCase {
     let app = XCUIApplication.honeydo(server: "sample-tasks")
     app.choose("Alex")
     app.waitForTasks(["Pick up the cake"])
-    XCTAssertTrue(app.task("Pick up the cake").text.hasSuffix("From Sam"))
+    XCTAssertTrue(app.task("Pick up the cake").text.contains("From Sam"))
     app.edit("Pick up the cake")
     XCTAssertTrue(app.staticTexts["From, Sam"].exists)
     XCTAssertFalse(app.switches["Private"].exists)
@@ -65,7 +65,7 @@ final class AssignTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["No Tasks"].waitForExistence(timeout: 10))
     app.show("Sam's")
     app.waitForTasks(["Pick up the cake", "Book the dentist"])
-    XCTAssertTrue(app.task("Pick up the cake").text.hasSuffix("From you"))
+    XCTAssertTrue(app.task("Pick up the cake").text.contains("From you"))
   }
 
   // The other person's own tasks open only to read.

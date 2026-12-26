@@ -38,6 +38,7 @@ struct TaskFormView: View {
           }
           if let assigner = model.assigner { detail("From", assigner) }
         }
+        TaskPhotoSection(model: model)
         Section {
           Toggle("Due Date", isOn: $model.hasDueDate)
           if model.hasDueDate {
@@ -99,6 +100,7 @@ struct TaskFormView: View {
           .disabled(!model.canSave)
         }
       }
+      .photoSources(model)
       .failureAlert($model.failure)
       .task { if model.isNew { editsTitle = true } }
     }

@@ -21,7 +21,7 @@ final class LaunchTests: XCTestCase {
     app.waitForTasks(["Book the dentist"])
     app.show("Alex's")
     app.waitForTasks(["Pick up the cake"])
-    XCTAssertTrue(app.task("Pick up the cake").text.hasSuffix("From you"))
+    XCTAssertTrue(app.task("Pick up the cake").text.contains("From you"))
 
     app.terminate()
     let again = XCUIApplication.honeydo(fresh: false, server: "sample-tasks")

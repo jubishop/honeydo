@@ -8,7 +8,7 @@ import HoneydoSync
 enum FakeServer: String, Sendable, CaseIterable {
   // Tells the two people's names, Alex and Sam, accepts every edit, and holds no other phone's tasks.
   case accepting
-  // The same, but holds the tasks in `SampleTasks`, as if Sam's phone had sent them.
+  // The same, but holds the tasks in `SampleTasks` and their photo, as if Sam's phone had sent them.
   case sampleTasks = "sample-tasks"
   // The phone has no network connection.
   case offline
@@ -20,51 +20,70 @@ enum FakeServer: String, Sendable, CaseIterable {
     switch self {
     case .accepting: NamingTransport(sync: FakeServerTransport(.accepting))
     case .sampleTasks:
-      NamingTransport(sync: FakeServerTransport(.accepting, holding: SampleTasks.records(at: now)))
+      NamingTransport(
+        sync: FakeServerTransport(.accepting, holding: SampleTasks.records(at: now)),
+        photo: SamplePicture.ofTask
+      )
     case .offline: FakeServerTransport(.offline)
     case .updateRequired: FakeServerTransport(.updateRequired)
     }
   }
 }
 
-// Answers the request for the names itself, and leaves the rest to sync's own stand-in.
+// Answers the requests for the names and for the photo it holds, if any, and leaves the rest to
+// sync's own stand-in.
 private struct NamingTransport: HTTPTransport {
   let sync: FakeServerTransport
+  var photo: Data?
 
   func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-    guard let url = request.url, url.path() == SyncAPI.Path.people else {
-      return try await sync.send(request)
+    guard let url = request.url else { throw URLError(.badURL) }
+    if let photo, request.httpMethod == "GET",
+      url.path() == SyncAPI.Path.photo(PhotoAddress.of(photo))
+    {
+      return (photo, try Self.response(to: url, type: "image/jpeg"))
     }
+    guard url.path() == SyncAPI.Path.people else { return try await sync.send(request) }
     let people = PeopleResponse(people: [
       .init(id: Person.owner.id, name: "Alex"), .init(id: Person.second.id, name: "Sam"),
     ])
+    return (try JSONEncoder().encode(people), try Self.response(to: url, type: "application/json"))
+  }
+
+  private static func response(to url: URL, type: String) throws -> HTTPURLResponse {
     guard
       let response = HTTPURLResponse(
         url: url,
         statusCode: 200,
         httpVersion: "HTTP/1.1",
-        headerFields: ["Content-Type": "application/json"]
+        headerFields: ["Content-Type": type]
       )
     else { throw URLError(.badServerResponse) }
-    return (try JSONEncoder().encode(people), response)
+    return response
   }
 }
 
 // Made-up tasks by the second person: one assigned to the owner, and an open one and a completed one
-// on their own list.
+// on their own list. The two open ones have the same photo.
 enum SampleTasks {
   static func records(at now: Int) -> [SyncRecord] {
     let hour = 3_600_000
+    let photo = FieldValue.string(PhotoAddress.of(SamplePicture.ofTask))
     let tasks: [(Person, [FieldName: FieldValue])] = [
       (
         .owner,
         [
           .title: .string("Pick up the cake"), .assignedBy: .id(Person.second.id),
           .note: .string("Ask for candles"), .due: .integer(now + 24 * hour),
-          .notifyWhenDue: .bool(true),
+          .notifyWhenDue: .bool(true), .photo: photo,
         ]
       ),
-      (.second, [.title: .string("Book the dentist"), .note: .string("Any morning works")]),
+      (
+        .second,
+        [
+          .title: .string("Book the dentist"), .note: .string("Any morning works"), .photo: photo,
+        ]
+      ),
       (.second, [.title: .string("Return the drill"), .completedAt: .integer(now - hour)]),
     ]
     return tasks.enumerated()

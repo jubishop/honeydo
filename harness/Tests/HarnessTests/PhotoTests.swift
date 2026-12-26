@@ -1,0 +1,139 @@
+import AppSync
+import AppSyncHarness
+import AppSyncPhone
+import AppSyncServer
+import Foundation
+import HoneydoSync
+import Testing
+
+@testable import HoneydoKit
+
+// Tasks' photos on both people's phones.
+@Suite(.timeLimit(.minutes(1)))
+struct PhotoTests {
+  // Either person changes the photo of a task that Ann assigned, and both phones follow.
+  @Test func aPhotoShowsOnBothPhonesAndSoDoItsReplacementAndRemoval() async throws {
+    let (first, second) = try await samplePhotos()
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Shelf", to: .second)
+      try ann.edit("Shelf") { $0.photo = .set(first) }
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] { try phone.expect(first, on: "Shelf") }
+
+      ben.time.set(10)
+      try ben.edit("Shelf") { $0.photo = .set(second) }
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] { try phone.expect(second, on: "Shelf") }
+
+      ann.time.set(20)
+      try ann.edit("Shelf") { $0.photo = .remove }
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.task("Shelf").photo == nil)
+        #expect(try phone.photos().isEmpty)
+      }
+    }
+  }
+
+  // The task goes to the other phone at once, and its photo once it uploads.
+  @Test func aPhotoTakenOfflineFollowsItsTask() async throws {
+    let (photo, _) = try await samplePhotos()
+    try await withPhones { server, ann, ben, other in
+      ann.link.goOffline()
+      try ann.add("Shelf", to: .second, photo: photo)
+      #expect(await ann.sync() == .offline)
+      try ann.expect(photo, on: "Shelf")
+      ann.link.reconnect()
+      #expect(await ann.engine.sync() == .synced)
+      #expect(await ben.sync() == .synced)
+      #expect(try ben.open(.second) == ["Shelf"])
+      #expect(try ben.task("Shelf").photo == nil)
+      #expect(try await server.settle(ann, ben, other) == [])
+      try ben.expect(photo, on: "Shelf")
+    }
+  }
+
+  // Ben takes the photo off Ann's phone with the task, she can't fetch it again, and she gets it back
+  // once he shows the task.
+  @Test func aTaskMadePrivateTakesItsPhotoOffTheOtherPhone() async throws {
+    let (photo, _) = try await samplePhotos()
+    try await withPhones { server, ann, ben, other in
+      try ben.add("Gift", to: .second, photo: photo)
+      #expect(try await server.settle(ben, ann, other) == [])
+      try ann.expect(photo, on: "Gift")
+      #expect(try await ann.fetch(photo) == 200)
+
+      ben.time.set(10)
+      try ben.edit("Gift") { $0.isPrivate = true }
+      #expect(try await server.settle(ben, ann, other) == [])
+      #expect(try ann.open(.second).isEmpty)
+      #expect(try ann.photos().isEmpty)
+      #expect(try await ann.fetch(photo) == 404)
+      for phone in [ben, other] {
+        try phone.expect(photo, on: "Gift")
+        #expect(try await phone.fetch(photo) == 200)
+      }
+
+      ben.time.set(20)
+      try ben.edit("Gift") { $0.isPrivate = false }
+      #expect(try await server.settle(ben, ann, other) == [])
+      try ann.expect(photo, on: "Gift")
+    }
+  }
+
+  // Ann never gets the photo a task had while it was private, even if Ben shows the task before the
+  // photo that replaces it uploads.
+  @Test func aPhotoReplacedBeforeATaskIsShownNeverReachesTheOtherPhone() async throws {
+    let (hidden, shown) = try await samplePhotos()
+    try await withPhones { server, ann, ben, other in
+      try ben.add("Gift", to: .second, isPrivate: true, photo: hidden)
+      #expect(try await server.settle(ben, ann, other) == [])
+      #expect(try ann.photos().isEmpty)
+      #expect(try await ann.fetch(hidden) == 404)
+
+      ben.time.set(10)
+      try ben.edit("Gift") {
+        $0.photo = .set(shown)
+        $0.isPrivate = false
+      }
+      #expect(await ben.engine.sync() == .synced)
+      #expect(await ann.sync() == .synced)
+      #expect(try ann.open(.second) == ["Gift"])
+      #expect(try ann.task("Gift").photo == nil)
+      #expect(try await ann.fetch(hidden) == 404)
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] { try phone.expect(shown, on: "Gift") }
+      #expect(try await ann.fetch(hidden) == 404)
+    }
+  }
+
+  // The photos the sample pictures become.
+  private func samplePhotos() async throws -> (PreparedPhoto, PreparedPhoto) {
+    (
+      try await PhotoPreparation.photo(from: SamplePicture.ofTask),
+      try await PhotoPreparation.photo(from: SamplePicture.fromLibrary)
+    )
+  }
+}
+
+extension TestPhone {
+  // Expects the phone to show this photo of a task, and to hold no other.
+  fileprivate func expect(
+    _ photo: PreparedPhoto,
+    on title: String,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) throws {
+    #expect(try task(title).photo == .held(photo.address), sourceLocation: sourceLocation)
+    #expect(try photos() == [photo.address], sourceLocation: sourceLocation)
+    let jpeg = try store.read { db in try HeldPhotos.jpeg(photo.address, in: db) }
+    #expect(jpeg == photo.jpeg, sourceLocation: sourceLocation)
+  }
+
+  // Asks the server for a photo as the phone's person, whatever the phone holds, and returns the
+  // status it answers with.
+  fileprivate func fetch(_ photo: PreparedPhoto) async throws -> Int {
+    let path = SyncAPI.Path.photo(photo.address)
+    let request = server.request("GET", path, member: try store.member())
+    return try await link.send(request).1.statusCode
+  }
+}

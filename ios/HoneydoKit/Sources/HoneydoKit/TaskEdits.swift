@@ -3,6 +3,12 @@ import AppSyncPhone
 import Foundation
 import HoneydoSync
 
+// What the person does to a task's photo.
+public enum PhotoEdit: Equatable, Sendable {
+  case set(PreparedPhoto)
+  case remove
+}
+
 // What the task form holds.
 public struct TaskDraft: Equatable, Sendable {
   public var title = ""
@@ -12,6 +18,8 @@ public struct TaskDraft: Equatable, Sendable {
   // Whether to hide it from the other person, which a task assigned to them ignores.
   public var isPrivate = false
   public var due: Due?
+  // Nil leaves the task's photo as it is, whatever another phone made of it since the form opened.
+  public var photo: PhotoEdit?
 
   init(list: Person) {
     self.list = list
@@ -52,6 +60,7 @@ extension Household {
       ]
       if !draft.note.isEmpty { values[.note] = .string(draft.note) }
       if let due = draft.due { values[.due] = due.value }
+      if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
       if draft.due?.isTime == true { values[.notifyWhenDue] = .bool(true) }
       if draft.list.id != edit.member {
         values.merge(assignment(of: nil, notifyWhenDue: draft.due?.isTime == true, in: edit)) { $1 }
@@ -71,6 +80,7 @@ extension Household {
       var values: [FieldName: FieldValue] = [:]
       if draft.title != original.title { values[.title] = .string(draft.title) }
       if draft.note != original.note { values[.note] = .string(draft.note) }
+      if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
       let givenTime = draft.due?.isTime == true && original.due?.isTime != true
       if draft.due != original.due {
         values[.due] = draft.due?.value ?? .null
@@ -152,7 +162,9 @@ extension Household {
     in edit: RecordEdit,
     for access: TaskItem.Access
   ) throws -> TaskItem {
-    guard let task = try edit.fetch(.task, id).flatMap(TaskItem.init) else { throw Failure.missing }
+    let photos = try HeldPhotos.addresses(edit.db)
+    guard let record = try edit.fetch(.task, id), let task = TaskItem(record, holding: photos)
+    else { throw Failure.missing }
     let own = Person(id: edit.member).map(task.access(for:))
     guard own == .manage || own == access else { throw Failure.notAllowed }
     return task
@@ -173,6 +185,16 @@ extension Household {
       .notifyAt: (kept?.notifyAt).map(FieldValue.integer) ?? .null,
       .notifyNow: .bool(false), .notifyWhenDone: .bool(false), .snoozedUntil: .null,
     ]
+  }
+
+  // Keeps a new photo on this phone, to upload, and returns what the task's field becomes.
+  private func write(_ photo: PhotoEdit, in edit: RecordEdit) throws -> FieldValue {
+    switch photo {
+    case .set(let photo):
+      try HeldPhotos.keep(photo.jpeg, address: photo.address, in: edit.db)
+      return .string(photo.address)
+    case .remove: return .null
+    }
   }
 
   // Gives tasks new places on top of a list, in the order given.

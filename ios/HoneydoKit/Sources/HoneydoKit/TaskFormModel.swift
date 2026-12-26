@@ -6,8 +6,20 @@ import Observation
 @MainActor
 @Observable
 public final class TaskFormModel: Identifiable {
+  // Where a new photo comes from.
+  public enum PhotoSource: Sendable {
+    case camera
+    case library
+  }
+
   public var draft: TaskDraft
   public var failure: String?
+  // The camera or library, while its screen is open.
+  public var photoSource: PhotoSource?
+  // Whether a picture from the camera or library is still being read.
+  public private(set) var isOpeningPhoto = false
+  // The task's photo on this phone, which shows until the person changes it.
+  private var savedPhoto: TaskPhoto?
   // The task being edited, or nil for a new one.
   private let task: TaskItem?
   private let original: TaskDraft
@@ -29,6 +41,7 @@ public final class TaskFormModel: Identifiable {
     self.task = task
     original = task.map(TaskDraft.init) ?? TaskDraft(list: list)
     draft = original
+    savedPhoto = task?.photo
     self.onClose = onClose
   }
 
@@ -98,9 +111,44 @@ public final class TaskFormModel: Identifiable {
       ?? dueDate
   }
 
-  public var hasChanges: Bool { draft != original }
+  // The photo the task has once it is saved.
+  public var photo: TaskPhoto? {
+    switch draft.photo {
+    case .set(let photo): .new(photo)
+    case .remove: nil
+    case nil: savedPhoto
+    }
+  }
 
-  public var canSave: Bool { draft.hasValidTitle && draft.hasValidNote }
+  // Makes a picture from the camera or library the photo, once `load` reads it, which can take a
+  // moment for one kept in iCloud.
+  public func openPhoto(_ load: @Sendable () async throws -> Data?) async {
+    guard !isOpeningPhoto else { return }
+    isOpeningPhoto = true
+    defer { isOpeningPhoto = false }
+    do {
+      guard let picture = try await load() else { throw PhotoPreparation.Failure.unreadable }
+      draft.photo = .set(try await PhotoPreparation.photo(from: picture))
+    } catch {
+      failure = "That photo couldn't be opened. Try another."
+    }
+  }
+
+  public func removePhoto() {
+    draft.photo = savedPhoto == nil ? nil : .remove
+  }
+
+  // Follows the photo of the task being edited as `find` has it now, since one can arrive from the
+  // server, or change on another phone, while the form is open.
+  func followPhoto(_ find: (UUID) -> TaskItem?) {
+    guard let task, let now = find(task.id) else { return }
+    savedPhoto = now.photo
+  }
+
+  // Whether closing the form would lose something, as a picture that is still being read.
+  public var hasChanges: Bool { draft != original || isOpeningPhoto }
+
+  public var canSave: Bool { draft.hasValidTitle && draft.hasValidNote && !isOpeningPhoto }
 
   public func save() {
     guard canSave else { return }

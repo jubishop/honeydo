@@ -151,10 +151,10 @@ HoneydoKit on a database of its own, with a link to the server that a test can
 cut, on the bundle's [`AppSyncHarness`](app-sync/README.md#the-harness). Its tests
 cover Honeydo's own rules, such as each
 [merge outcome](sync-design.md#merge-outcomes--2026-12-25) but those about
-notifications, which tasks reach which phone, and a phone that changes hands. The
-bundle's own tests, in Project Starter, cover the engine. It needs HoneydoKit, so
-it runs only on the Mac. Run it, or one suite with `--filter`, from the
-repository root:
+notifications, which tasks and photos reach which phone, and a phone that changes
+hands. The bundle's own tests, in Project Starter, cover the engine. It needs
+HoneydoKit, so it runs only on the Mac. Run it, or one suite with `--filter`,
+from the repository root:
 
 ```sh
 swift test --package-path harness --filter RaceTests

@@ -49,6 +49,7 @@ public final class AppModel {
 
   public let household: Household
   public let sync: SyncModel
+  public let photos: TaskPhotos
   public var failure: String?
   // Settings, while it is open.
   public var settings: SettingsModel?
@@ -67,12 +68,14 @@ public final class AppModel {
   @ObservationIgnored private var reported: Set<SyncProblem> = []
   @ObservationIgnored private var observation: AnyDatabaseCancellable?
 
-  // Tests set what sync and the tries at the names wait by.
+  // Tests set what sync and the tries at the names wait by. `samplePicture` takes the place of the
+  // photo library.
   public convenience init(
     household: Household,
     server: SyncServer,
     transport: any HTTPTransport,
-    reporter: any SyncReporter
+    reporter: any SyncReporter,
+    samplePicture: Data?
   ) {
     let engine = SyncEngine(
       store: household.store,
@@ -85,7 +88,8 @@ public final class AppModel {
       engine: engine,
       sync: SyncModel(store: household.store, engine: engine),
       namesRequest: NamesRequest(server: server, transport: transport),
-      reporter: reporter
+      reporter: reporter,
+      samplePicture: samplePicture
     )
   }
 
@@ -95,7 +99,8 @@ public final class AppModel {
     sync: SyncModel,
     namesRequest: NamesRequest,
     reporter: any SyncReporter,
-    sleeper: any SyncSleeper = TaskSleeper()
+    sleeper: any SyncSleeper = TaskSleeper(),
+    samplePicture: Data? = nil
   ) {
     self.household = household
     self.engine = engine
@@ -103,6 +108,7 @@ public final class AppModel {
     self.namesRequest = namesRequest
     self.reporter = reporter
     self.sleeper = sleeper
+    photos = TaskPhotos(household: household, samplePicture: samplePicture)
     observation = household.store.observe(
       People.init,
       onError: { [weak self] error in self?.opening = .failed(error.localizedDescription) },

@@ -4,19 +4,14 @@ import XCTest
 extension XCUIApplication {
   // Launches Honeydo Dev, on an empty database unless `fresh` is false, at a fixed time when `now` is
   // given. With `sampleTasks`, Sam has assigned Alex "Pick up the cake", due a day from now, and has
-  // "Book the dentist" and a completed "Return the drill" on their own list. Its text is the default
-  // size, unless `textSize` gives another.
+  // "Book the dentist" and a completed "Return the drill" on their own list.
   @MainActor
   static func honeydo(
     fresh: Bool = true,
     now: Date? = nil,
-    sampleTasks: Bool = false,
-    textSize: UIContentSizeCategory? = nil
+    sampleTasks: Bool = false
   ) -> XCUIApplication {
     let app = XCUIApplication()
-    if let textSize {
-      app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize.rawValue]
-    }
     if fresh { app.launchEnvironment["HONEYDO_FRESH_DATA"] = "1" }
     if sampleTasks { app.launchEnvironment["HONEYDO_SAMPLE_TASKS"] = "1" }
     if let now {

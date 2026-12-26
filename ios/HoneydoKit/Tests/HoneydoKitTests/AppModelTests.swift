@@ -23,6 +23,7 @@ struct AppModelTests {
       await until { app.model.phase == .chosen(Viewer(person: .second, names: testNames)) }
       try await app.household.shows(["Dentist"], on: .second)
       #expect(app.reporter.reported.isEmpty)
+      #expect(app.people.values == [.second])
     }
   }
 
@@ -147,6 +148,7 @@ struct AppModelTests {
       await until { app.model.phase == .chosen(Viewer(person: .second, names: testNames)) }
       try await app.household.shows(["Dentist"], on: .second)
       #expect(try app.household.open(.owner).isEmpty)
+      #expect(app.people.values == [.owner, .second])
     }
   }
 

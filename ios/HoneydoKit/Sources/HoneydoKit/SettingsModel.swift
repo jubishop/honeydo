@@ -3,8 +3,8 @@ import Foundation
 import HoneydoSync
 import Observation
 
-// Settings, which changes who uses this phone, to correct a wrong pick, and says when notifications
-// are off.
+// Settings, which changes who uses this phone, to correct a wrong pick, says when notifications are
+// off, and opens the Send Feedback form.
 @MainActor
 @Observable
 public final class SettingsModel: Identifiable {
@@ -14,24 +14,38 @@ public final class SettingsModel: Identifiable {
   // Who is to use it, while it changes hands.
   private(set) var next: Person?
   public var failure: String?
+  // The Send Feedback form, while it is open.
+  public var feedback: FeedbackModel?
   private let names: PersonNames
   private let engine: SyncEngine
   private let notifications: NotificationsModel
+  private let feedbackSender: (any FeedbackSender)?
   // The change under way, which tests wait on.
   @ObservationIgnored private(set) var change: Task<Void, Never>?
 
-  init(viewer: Viewer, engine: SyncEngine, notifications: NotificationsModel) {
+  init(
+    viewer: Viewer,
+    engine: SyncEngine,
+    notifications: NotificationsModel,
+    feedbackSender: (any FeedbackSender)?
+  ) {
     names = viewer.names
     choices = viewer.names.choices
     person = viewer.person
     self.engine = engine
     self.notifications = notifications
+    self.feedbackSender = feedbackSender
   }
 
   // Whether the person has turned notifications off, which only iOS's own Settings turns on again.
   public var hasNotificationsOff: Bool { notifications.permission == .denied }
 
   public var isChanging: Bool { next != nil }
+
+  public func openFeedback() {
+    guard feedback == nil else { return }
+    feedback = FeedbackModel(sender: feedbackSender)
+  }
 
   // The choice that shows, which picking another changes.
   public var selection: Person {

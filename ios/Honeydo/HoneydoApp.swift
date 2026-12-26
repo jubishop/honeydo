@@ -139,7 +139,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         notifications: notifications,
         target: NotificationsModel.Target(configuration),
         reporter: reporter,
-        samplePicture: test.samplePicture
+        feedback: test.feedback(reporter.feedback),
+        samplePicture: test.samplePicture,
+        onPerson: { reporter.setPerson($0) }
       )
       if let task = test.tapped { app.openTask(task) }
       return app

@@ -6,9 +6,9 @@ extension XCUIApplication {
   // fixed time when `now` is given. From "sample-tasks", Sam has assigned Alex "Pick up the cake", due
   // a day from now, and has "Book the dentist" and a completed "Return the drill" on their own list.
   // The first two have the same photo.
-  // iOS asks nothing about notifications, which are "allowed" or "denied". `tapped` is the ID of a
-  // task whose notification launches the app. `locked` launches it as before the phone's first unlock
-  // after a restart.
+  // Feedback goes nowhere. iOS asks nothing about notifications, which are "allowed" or "denied".
+  // `tapped` is the ID of a task whose notification launches the app. `locked` launches it as before
+  // the phone's first unlock after a restart.
   @MainActor
   static func honeydo(
     fresh: Bool = true,
@@ -158,6 +158,18 @@ extension XCUIApplication {
     let before = setting.text
     setting.switches.firstMatch.tap()
     XCTAssertTrue(setting.wait(for: \.text, toEqual: before == "1" ? "0" : "1", timeout: 10), name)
+  }
+
+  @MainActor
+  func openSettings() {
+    navigationBars.buttons["Settings"].tap()
+    XCTAssertTrue(navigationBars["Settings"].waitForExistence(timeout: 10))
+  }
+
+  @MainActor
+  func closeSettings() {
+    navigationBars["Settings"].buttons["Close"].tap()
+    XCTAssertTrue(navigationBars["Settings"].waitForNonExistence(timeout: 10))
   }
 }
 

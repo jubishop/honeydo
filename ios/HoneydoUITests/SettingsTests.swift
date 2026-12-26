@@ -1,6 +1,11 @@
 import XCTest
 
 final class SettingsTests: XCTestCase {
+  // The last section, which larger type pushes off the screen.
+  private let feedbackTexts: Set = [
+    "Send Feedback", "Tell us what works, what doesn't, and what you'd like Honeydo to do.",
+  ]
+
   override func setUp() {
     continueAfterFailure = false
   }
@@ -13,7 +18,7 @@ final class SettingsTests: XCTestCase {
     app.waitForTasks(["Pick up the cake"])
     app.openSettings()
     XCTAssertTrue(app.settingsChoice("Alex").isSelected)
-    try app.performHoneydoAudit()
+    try app.performHoneydoAudit(pushedOff: feedbackTexts)
     app.settingsChoice("Sam").tap()
     XCTAssertTrue(app.settingsChoice("Sam").wait(for: \.isSelected, toEqual: true, timeout: 10))
     app.closeSettings()
@@ -28,11 +33,13 @@ final class SettingsTests: XCTestCase {
     app.openSettings()
     XCTAssertTrue(app.staticTexts["Notifications Are Off"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.buttons["Turn On in iPhone Settings"].isHittable)
-    try app.performHoneydoAudit(pushedOff: [
-      "Turn On in iPhone Settings",
-      "This phone can't remind you of your tasks, or tell you when one is assigned to you or one "
-        + "you assigned is done.",
-    ])
+    try app.performHoneydoAudit(
+      pushedOff: feedbackTexts.union([
+        "Turn On in iPhone Settings",
+        "This phone can't remind you of your tasks, or tell you when one is assigned to you or one "
+          + "you assigned is done.",
+      ])
+    )
     app.closeSettings()
   }
 
@@ -56,18 +63,6 @@ final class SettingsTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  @MainActor
-  fileprivate func openSettings() {
-    navigationBars.buttons["Settings"].tap()
-    XCTAssertTrue(navigationBars["Settings"].waitForExistence(timeout: 10))
-  }
-
-  @MainActor
-  fileprivate func closeSettings() {
-    navigationBars["Settings"].buttons["Close"].tap()
-    XCTAssertTrue(navigationBars["Settings"].waitForNonExistence(timeout: 10))
-  }
-
   // One of the two people in Settings.
   @MainActor
   fileprivate func settingsChoice(_ name: String) -> XCUIElement {

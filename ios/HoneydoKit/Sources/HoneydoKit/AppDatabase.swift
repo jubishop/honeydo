@@ -35,6 +35,18 @@ public struct AppDatabase: Sendable {
         in: db
       )
     }
+    migrator.registerMigration("personNames") { db in
+      // One row, once the server has told the names.
+      try db.execute(
+        sql: """
+          CREATE TABLE personNames (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            owner TEXT NOT NULL,
+            second TEXT NOT NULL
+          )
+          """
+      )
+    }
     return migrator
   }
 }

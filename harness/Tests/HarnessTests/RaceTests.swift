@@ -1,0 +1,332 @@
+import AppSync
+import AppSyncHarness
+import AppSyncPhone
+import AppSyncServer
+import Foundation
+import HoneydoSync
+import Testing
+
+@testable import HoneydoKit
+
+// Each row of the design's merge outcomes, but those about notifications alone, and more edits at
+// once. The phones act before any of them syncs again, then sync in either order, and all three show
+// the same outcome.
+struct RaceTests {
+  // Ann and Ben each have a phone, and Ben another.
+  enum Phone { case ann, ben, bensOther }
+
+  struct Action: Sendable {
+    let phone: Phone
+    // Seconds after the phones' start.
+    let time: Int
+    // What the person does, on the phone and to the dishes, by their ID.
+    let act: @Sendable (TestPhone, UUID) throws -> Void
+
+    static func ann(
+      at time: Int,
+      _ act: @escaping @Sendable (TestPhone, UUID) throws -> Void
+    ) -> Action { Action(phone: .ann, time: time, act: act) }
+
+    static func ben(
+      at time: Int,
+      _ act: @escaping @Sendable (TestPhone, UUID) throws -> Void
+    ) -> Action { Action(phone: .ben, time: time, act: act) }
+
+    static func bensOther(
+      at time: Int,
+      _ act: @escaping @Sendable (TestPhone, UUID) throws -> Void
+    ) -> Action { Action(phone: .bensOther, time: time, act: act) }
+  }
+
+  // Ben's list starts with a gift of his own on top, then the dishes, which Ann assigned him and are
+  // due in an hour, then his taxes, due in half an hour.
+  struct Race: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    let actions: [Action]
+    var anns: [String] = []
+    var annsCompleted: [String] = []
+    var bens = ["Gift", "Taxes"]
+    var bensCompleted: [String] = []
+    // What some of the dishes' fields come to.
+    var dishes: [FieldName: FieldValue] = [:]
+  }
+
+  private static let races: [Race] = [
+    Race(
+      testDescription: "Completed while its assigner edits it",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.title = "Dishes and pans" } },
+      ],
+      bensCompleted: ["Dishes and pans"]
+    ),
+    Race(
+      testDescription: "Completed while its assigner withdraws it",
+      actions: [
+        .ben(at: 20) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
+      ]
+    ),
+    Race(
+      testDescription: "Deleted while its assigner edits it",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.delete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.title = "Dishes and pans" } },
+      ]
+    ),
+    Race(
+      testDescription: "Assigned back after its first assigner edits it",
+      actions: [
+        .ann(at: 10) { ann, dishes in
+          try ann.write(dishes, [.title: .string("Pans"), .notifyWhenDone: .bool(true)])
+        },
+        .ben(at: 20) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } },
+      ],
+      anns: ["Pans"],
+      dishes: [
+        .assignedBy: .id(Person.second.id), .notifyWhenDone: .bool(false),
+        .notifyWhenDue: .bool(false),
+      ]
+    ),
+    Race(
+      testDescription: "Assigned back before its first assigner edits it",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } },
+        .ann(at: 20) { ann, dishes in
+          try ann.write(dishes, [.title: .string("Pans"), .notifyWhenDone: .bool(true)])
+        },
+      ],
+      anns: ["Pans"],
+      dishes: [
+        .assignedBy: .id(Person.second.id), .notifyWhenDone: .bool(true),
+        .notifyWhenDue: .bool(false),
+      ]
+    ),
+    Race(
+      testDescription: "Assigned back while its first assigner withdraws it",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
+        .ben(at: 20) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } },
+      ]
+    ),
+    Race(
+      testDescription: "Completed on one phone and assigned back on another",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .bensOther(at: 20) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } },
+      ],
+      annsCompleted: ["Dishes"]
+    ),
+    Race(
+      testDescription: "Snoozed before its assigner changes when it is due",
+      actions: [
+        .ben(at: 10) { ben, dishes in try ben.write(dishes, [.snoozedUntil: snoozed]) },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.due = Due(at: minute(120)) } },
+      ],
+      bens: ["Gift", "Dishes", "Taxes"],
+      dishes: [.due: .integer(milliseconds(minute(120))), .snoozedUntil: .null]
+    ),
+    Race(
+      testDescription: "Snoozed after its assigner changes when it is due",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.edit("Dishes") { $0.due = Due(at: minute(120)) } },
+        .ben(at: 20) { ben, dishes in try ben.write(dishes, [.snoozedUntil: snoozed]) },
+      ],
+      bens: ["Gift", "Dishes", "Taxes"],
+      dishes: [.due: .integer(milliseconds(minute(120))), .snoozedUntil: snoozed]
+    ),
+    Race(
+      testDescription: "Marked done while its assigner moves the due time",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.due = Due(at: minute(120)) } },
+      ],
+      bensCompleted: ["Dishes"],
+      dishes: [.due: .integer(milliseconds(minute(120)))]
+    ),
+    Race(
+      testDescription: "Snoozed after it was withdrawn",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
+        .ben(at: 20) { ben, dishes in try ben.write(dishes, [.snoozedUntil: snoozed]) },
+      ]
+    ),
+    Race(
+      testDescription: "Made private before it is assigned on another phone",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.edit("Gift") { $0.isPrivate = true } },
+        .bensOther(at: 20) { ben, _ in try ben.edit("Gift") { $0.list = .owner } },
+      ],
+      anns: ["Gift"],
+      bens: ["Dishes", "Taxes"]
+    ),
+    Race(
+      testDescription: "Made private after it is assigned on another phone",
+      actions: [
+        .bensOther(at: 10) { ben, _ in try ben.edit("Gift") { $0.list = .owner } },
+        .ben(at: 20) { ben, _ in try ben.edit("Gift") { $0.isPrivate = true } },
+      ],
+      anns: ["Gift"],
+      bens: ["Dishes", "Taxes"]
+    ),
+    Race(
+      testDescription: "Dragged on top before the other person assigns a task",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.drag("Taxes", before: "Gift") },
+        .ann(at: 20) { ann, _ in try ann.add("Plumber", to: .second) },
+      ],
+      bens: ["Plumber", "Taxes", "Gift", "Dishes"]
+    ),
+    Race(
+      testDescription: "Dragged on top after the other person assigns a task",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.add("Plumber", to: .second) },
+        .ben(at: 20) { ben, _ in try ben.drag("Taxes", before: "Gift") },
+      ],
+      bens: ["Taxes", "Plumber", "Gift", "Dishes"]
+    ),
+    Race(
+      testDescription: "Sorted before the other person assigns a task",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.household.sortByDue() },
+        .ann(at: 20) { ann, _ in try ann.add("Plumber", to: .second) },
+      ],
+      bens: ["Plumber", "Taxes", "Dishes", "Gift"]
+    ),
+    Race(
+      testDescription: "Sorted after the other person assigns a task",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.add("Plumber", to: .second) },
+        .ben(at: 20) { ben, _ in try ben.household.sortByDue() },
+      ],
+      bens: ["Taxes", "Dishes", "Plumber", "Gift"]
+    ),
+    Race(
+      testDescription: "One task dragged to the end and then, on another phone, on top",
+      actions: [
+        .bensOther(at: 10) { ben, _ in try ben.drag("Dishes", before: nil) },
+        .ben(at: 20) { ben, _ in try ben.drag("Dishes", before: "Gift") },
+      ],
+      bens: ["Dishes", "Gift", "Taxes"]
+    ),
+    Race(
+      testDescription: "One task dragged on top and then, on another phone, to the end",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.drag("Dishes", before: "Gift") },
+        .bensOther(at: 20) { ben, _ in try ben.drag("Dishes", before: nil) },
+      ],
+      bens: ["Gift", "Taxes", "Dishes"]
+    ),
+    Race(
+      testDescription: "Sorted before a task is dragged on another phone",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.household.sortByDue() },
+        .bensOther(at: 20) { ben, _ in try ben.drag("Dishes", before: nil) },
+      ],
+      bens: ["Taxes", "Gift", "Dishes"]
+    ),
+    Race(
+      testDescription: "Sorted after a task is dragged on another phone",
+      actions: [
+        .bensOther(at: 10) { ben, _ in try ben.drag("Dishes", before: nil) },
+        .ben(at: 20) { ben, _ in try ben.household.sortByDue() },
+      ],
+      bens: ["Taxes", "Dishes", "Gift"]
+    ),
+    Race(
+      testDescription: "Both people adding to the list while its person reorders it",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.add("Plumber", to: .second) },
+        .ben(at: 11) { ben, _ in try ben.drag("Dishes", before: "Gift") },
+        .bensOther(at: 12) { ben, _ in try ben.add("Rake", to: .second) },
+        .ann(at: 13) { ann, _ in try ann.add("Gutters", to: .second) },
+        .ben(at: 14) { ben, _ in try ben.drag("Gift", before: nil) },
+        .ben(at: 15) { ben, _ in try ben.add("Library", to: .second) },
+      ],
+      bens: ["Library", "Gutters", "Rake", "Dishes", "Plumber", "Taxes", "Gift"]
+    ),
+  ]
+
+  private static let snoozed = FieldValue.integer(milliseconds(minute(80)))
+
+  @Test(arguments: races, [false, true])
+  func everyPhoneShowsTheSame(race: Race, lastSyncsFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      ben.time.set(-30)
+      try ben.add("Taxes", to: .second, due: Due(at: minute(30)))
+      ann.time.set(-20)
+      try ann.add("Dishes", to: .second, due: Due(at: minute(60)))
+      ben.time.set(-10)
+      try ben.add("Gift", to: .second)
+      let dishes = try ann.task("Dishes").id
+      #expect(try await server.settle(ann, ben, other) == [])
+
+      for action in race.actions {
+        let phone =
+          switch action.phone {
+          case .ann: ann
+          case .ben: ben
+          case .bensOther: other
+          }
+        phone.time.set(action.time)
+        try action.act(phone, dishes)
+      }
+      let (first, last) = lastSyncsFirst ? (other, ann) : (ann, other)
+      #expect(try await server.settle(first, ben, last) == [])
+
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.owner) == race.anns)
+        #expect(try phone.completed(.owner) == race.annsCompleted)
+        #expect(try phone.open(.second) == race.bens)
+        #expect(try phone.completed(.second) == race.bensCompleted)
+        let record = try #require(try phone.record(.task, dishes))
+        for (field, value) in race.dishes { #expect(record.value(field) == value, "\(field)") }
+      }
+    }
+  }
+
+  // Ben's phone knows the task only from its notification, so it writes that field alone, and shows
+  // the task once a pull brings the rest.
+  @Test(arguments: [FieldName.completedAt, .snoozedUntil])
+  func markedDoneOrSnoozedBeforeThePhoneHasPulledIt(field: FieldName) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Dishes", to: .second)
+      #expect(await ann.sync() == .synced)
+      let dishes = try ann.task("Dishes").id
+      ben.time.set(10)
+      try ben.write(dishes, [field: Self.snoozed])
+      #expect(try ben.open(.second).isEmpty && ben.completed(.second).isEmpty)
+
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        let isDone = field == .completedAt
+        #expect(try phone.open(.second) == (isDone ? [] : ["Dishes"]))
+        #expect(try phone.completed(.second) == (isDone ? ["Dishes"] : []))
+        #expect(try phone.record(.task, dishes)?.value(field) == Self.snoozed)
+      }
+    }
+  }
+
+  // Neither person's edit ends the back and forth, and each assignment puts it on the other's list.
+  @Test func aTaskGoesBackAndForth() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Dishes", to: .second)
+      #expect(try await server.settle(ann, ben, other) == [])
+      #expect(try ben.task("Dishes").assignedBy == .owner)
+      ben.time.set(10)
+      try ben.edit("Dishes") { $0.list = .owner }
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.owner) == ["Dishes"] && phone.open(.second).isEmpty)
+        #expect(try phone.task("Dishes").assignedBy == .second)
+      }
+      ann.time.set(20)
+      try ann.edit("Dishes") { $0.list = .second }
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.owner).isEmpty && phone.open(.second) == ["Dishes"])
+        #expect(try phone.task("Dishes").assignedBy == .owner)
+      }
+    }
+  }
+}

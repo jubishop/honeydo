@@ -9,7 +9,7 @@ final class LaunchTests: XCTestCase {
   // person's own list, and a control at the top switches to the other's.
   @MainActor
   func testAsksWhoUsesThePhoneAtFirstLaunchOnlyThenOpensTheirList() throws {
-    let app = XCUIApplication.honeydo(sampleTasks: true)
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
     XCTAssertTrue(app.navigationBars["Welcome to Honeydo"].waitForExistence(timeout: 10))
     XCTAssertEqual(
       app.collectionViews.buttons.allElementsBoundByIndex.map(\.label),
@@ -24,7 +24,7 @@ final class LaunchTests: XCTestCase {
     XCTAssertTrue(app.task("Pick up the cake").text.hasSuffix("From you"))
 
     app.terminate()
-    let again = XCUIApplication.honeydo(fresh: false)
+    let again = XCUIApplication.honeydo(fresh: false, server: "sample-tasks")
     XCTAssertTrue(again.listChoice("Mine").waitForExistence(timeout: 10))
     XCTAssertTrue(again.listChoice("Mine").isSelected)
     again.waitForTasks(["Book the dentist"])
@@ -38,5 +38,13 @@ final class LaunchTests: XCTestCase {
     try app.performHoneydoAudit()
     app.show("Sam's")
     XCTAssertTrue(app.staticTexts["No Tasks"].exists)
+  }
+
+  // Only the server knows the two people's names, so a new phone can't start without it.
+  @MainActor
+  func testAnOfflineFirstLaunchSaysItNeedsAConnection() throws {
+    let app = XCUIApplication.honeydo(server: "offline")
+    XCTAssertTrue(app.staticTexts["You're Offline"].waitForExistence(timeout: 10))
+    try app.performHoneydoAudit()
   }
 }

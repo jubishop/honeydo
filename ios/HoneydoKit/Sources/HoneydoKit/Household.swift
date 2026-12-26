@@ -28,18 +28,11 @@ public struct Household: Sendable {
 
   // The tasks, and the edits to them that wait to sync.
   let store: PhoneStore
-  let names: PersonNames
   // Where dates begin and end for this phone.
   let calendar: Calendar
 
-  public init(
-    database: AppDatabase,
-    time: TimeSource,
-    names: PersonNames,
-    calendar: Calendar = .phone
-  ) throws {
+  public init(database: AppDatabase, time: TimeSource, calendar: Calendar = .phone) throws {
     store = try PhoneStore(honeydo, writer: database.writer, time: time)
-    self.names = names
     self.calendar = calendar
   }
 
@@ -51,8 +44,15 @@ public struct Household: Sendable {
     try SyncState.fetch(db)?.member.flatMap(Person.init(id:))
   }
 
-  // Sets who uses this phone.
+  // Sets who uses this phone, at first launch.
   func choose(_ person: Person) throws {
     try store.choose(person.id)
+  }
+
+  // Keeps the server's latest answer to what the two people are called.
+  func keep(_ names: PersonNames) throws {
+    try store.writer.write { db in
+      if try PersonNames.fetch(db) != names { try names.save(db) }
+    }
   }
 }

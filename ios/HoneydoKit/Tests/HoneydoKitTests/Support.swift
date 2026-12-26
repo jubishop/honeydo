@@ -15,6 +15,8 @@ let hour: TimeInterval = 3600
 // Where the tests' phones are, unless one says otherwise.
 let losAngeles = calendar("America/Los_Angeles")
 
+let testNames = PersonNames(owner: "Alex", second: "Sam")
+
 func calendar(_ zone: String) -> Calendar {
   guard let timeZone = TimeZone(identifier: zone) else { fatalError("No time zone \(zone)") }
   var calendar = Calendar(identifier: .gregorian)
@@ -75,12 +77,15 @@ func withHousehold<Result>(
   }
 }
 
-// The same for a test that waits, on Alex's phone.
+// The same for a test that waits.
 @MainActor
-func withAsyncHousehold(_ body: @MainActor (Household) async throws -> Void) async throws {
+func withAsyncHousehold(
+  _ person: Person? = .owner,
+  _ body: @MainActor (Household) async throws -> Void
+) async throws {
   let directory = temporaryDirectory()
   defer { remove(directory) }
-  try await body(try household(.owner, in: directory, at: FakeTime()))
+  try await body(try household(person, in: directory, at: FakeTime()))
 }
 
 private func household(
@@ -91,7 +96,6 @@ private func household(
   let household = try Household(
     database: AppDatabase(directory: directory),
     time: time.source,
-    names: PersonNames(owner: "Alex", second: "Sam"),
     calendar: losAngeles
   )
   if let person { try household.choose(person) }

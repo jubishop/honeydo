@@ -2,18 +2,18 @@ import XCTest
 
 // Steps the UI tests share, on Honeydo Dev's own database in the Simulator.
 extension XCUIApplication {
-  // Launches Honeydo Dev, on an empty database unless `fresh` is false, at a fixed time when `now` is
-  // given. With `sampleTasks`, Sam has assigned Alex "Pick up the cake", due a day from now, and has
-  // "Book the dentist" and a completed "Return the drill" on their own list.
+  // Launches Honeydo Dev, on an empty database unless `fresh` is false, against a fake server, at a
+  // fixed time when `now` is given. From "sample-tasks", Sam has assigned Alex "Pick up the cake", due
+  // a day from now, and has "Book the dentist" and a completed "Return the drill" on their own list.
   @MainActor
   static func honeydo(
     fresh: Bool = true,
     now: Date? = nil,
-    sampleTasks: Bool = false
+    server: String = "accepting"
   ) -> XCUIApplication {
     let app = XCUIApplication()
     if fresh { app.launchEnvironment["HONEYDO_FRESH_DATA"] = "1" }
-    if sampleTasks { app.launchEnvironment["HONEYDO_SAMPLE_TASKS"] = "1" }
+    app.launchEnvironment["HONEYDO_FAKE_SERVER"] = server
     if let now {
       app.launchEnvironment["HONEYDO_NOW"] = String(Int(now.timeIntervalSince1970 * 1000))
     }
@@ -67,6 +67,14 @@ extension XCUIApplication {
     )
     _ = XCTWaiter().wait(for: [shown], timeout: 10)
     XCTAssertEqual(taskTitles, titles, line: line)
+  }
+
+  // The bar shown while sync can't keep up, whose text includes `text` when it is given.
+  @MainActor
+  func syncNotice(_ text: String? = nil) -> XCUIElement {
+    let bars = descendants(matching: .any).matching(identifier: "Sync Notice")
+    guard let text else { return bars.firstMatch }
+    return bars.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
   }
 
   // Opens the form for a new task and types its title.

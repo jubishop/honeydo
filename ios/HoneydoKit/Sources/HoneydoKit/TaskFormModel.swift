@@ -11,7 +11,7 @@ public final class TaskFormModel: Identifiable {
   // The task being edited, or nil for a new one.
   private let task: TaskItem?
   private let original: TaskDraft
-  private let viewer: Person
+  private let viewer: Viewer
   private let household: Household
   // Closes the form, or nil once a change has. A second tap can come before the form leaves the
   // screen, and changes nothing.
@@ -19,7 +19,7 @@ public final class TaskFormModel: Identifiable {
 
   init(
     household: Household,
-    viewer: Person,
+    viewer: Viewer,
     task: TaskItem?,
     list: Person,
     onClose: @escaping @MainActor () -> Void
@@ -36,34 +36,34 @@ public final class TaskFormModel: Identifiable {
 
   // Whether saving assigns the task to the other person.
   public var assigns: Bool {
-    draft.list != viewer && (isNew || draft.list != original.list)
+    draft.list != viewer.person && (isNew || draft.list != original.list)
   }
 
   // Whether the task may go on either list: a new one, or an open one on the person's own.
   public var canChooseList: Bool {
     guard let task else { return true }
-    return task.access(for: viewer) == .manage && !task.isCompleted
+    return task.access(for: viewer.person) == .manage && !task.isCompleted
   }
 
-  public var lists: [PersonChoice] { household.listChoices(for: viewer) }
+  public var lists: [PersonChoice] { viewer.lists }
 
   // Whose list the task goes on, as the form names it.
-  public var listLabel: String { household.listLabel(draft.list, for: viewer) }
+  public var listLabel: String { viewer.label(of: draft.list) }
 
   // Who assigned the task to the person, or nil when nobody did.
   public var assigner: String? {
-    guard let assigner = task?.assignedBy, assigner != viewer else { return nil }
-    return household.names[assigner]
+    guard let assigner = task?.assignedBy, assigner != viewer.person else { return nil }
+    return viewer.names[assigner]
   }
 
   // Whether the task can be hidden from the other person: only one on the person's own list that
   // nobody assigned.
-  public var canBePrivate: Bool { draft.list == viewer && task?.assignedBy == nil }
+  public var canBePrivate: Bool { draft.list == viewer.person && task?.assignedBy == nil }
 
-  public var otherName: String { household.names[viewer.other] }
+  public var otherName: String { viewer.names[viewer.person.other] }
 
   // Whether the person assigned the task, so deleting it withdraws it from the other person's list.
-  public var isWithdrawable: Bool { task?.access(for: viewer) == .correct }
+  public var isWithdrawable: Bool { task?.access(for: viewer.person) == .correct }
 
   public var hasDueDate: Bool {
     get { draft.due != nil }

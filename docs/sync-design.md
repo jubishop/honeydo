@@ -20,8 +20,9 @@ it does there. So far three parts are built: the
 [shared package](development-workflow.md#shared-package), with the two people, a
 task's fields and limits, and which tasks each person receives; the
 [server](development-workflow.md#server), except for push tokens, notifications,
-the badge, and their part of a restore; and in the [app](ios-app.md), what each
-action but a snooze writes and the order of a list.
+the badge, and their part of a restore; and in the [app](ios-app.md), everything
+but snoozes, photos, and what a phone does about notifications, its push token
+included.
 
 The agent made every decision here on 2026-12-25, for
 [jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2), and

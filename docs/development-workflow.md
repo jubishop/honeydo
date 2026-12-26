@@ -38,17 +38,14 @@ formatting nor the app.
 `bin/check-ios`, from the [`ios-app` bundle](ios-app/README.md), checks every
 Swift part of Honeydo under the settings in `.project-starter.json`:
 
-1. The Swift formatting of `ios/`, `shared/`, and `server/`.
-2. The tests of the shared package, the server, and
-   [HoneydoKit](ios-app.md#layout), with `swift test`.
+1. The Swift formatting of `ios/`, `shared/`, `server/`, and `harness/`.
+2. The tests of the shared package, the server,
+   [HoneydoKit](ios-app.md#layout), and the [harness](#harness), with
+   `swift test`.
 3. A Release build of the app for the Simulator.
 4. The `Honeydo` test plan, which runs HoneydoKit's tests again on iOS, the
    hosted tests, and the UI tests, in an iPhone Simulator that it creates and
    deletes afterward.
-
-Those settings leave `harness` out of `packageTests` and `lintRoots` until that
-folder of the planned [layout](architecture.md#repository-layout--2026-12-25)
-arrives, and the change that adds it puts it back.
 
 A pass is recorded for the committed files that `checkedPaths` names, those
 folders and the [`app-sync` bundle](app-sync/README.md)'s packages except their
@@ -110,6 +107,25 @@ most one an hour that counts the rest.
 A migration in `server/Sources/HoneydoServer/HoneydoServer.swift` never changes
 once a deployed server has run it; change the schema with a new one.
 
+## Harness
+
+`harness/` runs phones against the server's application in process: each phone is
+HoneydoKit on a database of its own, with a link to the server that a test can
+cut, on the bundle's [`AppSyncHarness`](app-sync/README.md#the-harness). Its tests
+cover Honeydo's own rules, such as each
+[merge outcome](sync-design.md#merge-outcomes--2026-12-25) but those about notifications,
+which tasks reach which phone, and a phone that changes hands. The bundle's own
+tests, in Project Starter, cover the engine. It needs HoneydoKit, so it runs only
+on the Mac. Run it, or one suite with `--filter`, from the repository root:
+
+```sh
+swift test --package-path harness --filter RaceTests
+```
+
+To see two Simulators converge, run the [local server](#server) and
+[Honeydo Dev](ios-app.md#run-the-dev-app) in two Simulators of your own, as one
+person in each.
+
 ## Runtime and toolchain versions
 
 Follow the
@@ -123,10 +139,10 @@ iPhone app need:
 - **iOS 27:** `IPHONEOS_DEPLOYMENT_TARGET` in `ios/Config/Base.xcconfig` and
   the package's platforms. The checks need an iOS 27 or later Simulator runtime.
 - **GRDB 7.12.1** or later: `ios/HoneydoKit/Package.swift`, with the resolved
-  version in `ios/HoneydoKit/Package.resolved`.
+  versions in `ios/HoneydoKit/Package.resolved` and `harness/Package.resolved`.
 - **Hummingbird 2.29.0** and **SQLiteNIO 1.13.3** or later: the bundle's
   `Packages/AppSyncServer/Package.swift`, with the resolved versions in
-  `server/Package.resolved`.
+  `server/Package.resolved` and `harness/Package.resolved`.
 
 ## Deployment
 

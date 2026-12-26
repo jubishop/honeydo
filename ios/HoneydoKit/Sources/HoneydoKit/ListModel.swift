@@ -18,9 +18,9 @@ public final class ListModel {
     fileprivate let own: TaskList
     fileprivate let other: TaskList
 
-    fileprivate init(for viewer: Person, in db: Database) throws {
-      own = try TaskList.fetch(of: viewer, in: db)
-      other = try TaskList.fetch(of: viewer.other, in: db)
+    fileprivate init(for person: Person, in db: Database) throws {
+      own = try TaskList.fetch(of: person, in: db)
+      other = try TaskList.fetch(of: person.other, in: db)
     }
   }
 
@@ -40,25 +40,24 @@ public final class ListModel {
   // The ID of the task of the other person's own that is open to read.
   public var reading: UUID?
   public var failure: String?
-  // Who uses this phone.
-  private let viewer: Person
+  private let viewer: Viewer
   private let household: Household
   @ObservationIgnored private var observation: AnyDatabaseCancellable?
   @ObservationIgnored private var isDragging = false
   // What changed while the person was dragging a task, which waits until they let go.
   @ObservationIgnored private var waiting: Lists?
 
-  public init(household: Household, viewer: Person) {
+  public init(household: Household, viewer: Viewer) {
     self.household = household
     self.viewer = viewer
-    person = viewer
+    person = viewer.person
   }
 
   // Starts showing the lists, once.
   public func start() {
     guard observation == nil else { return }
     observation = household.store.observe(
-      { [viewer] db in try Lists(for: viewer, in: db) },
+      { [viewer] db in try Lists(for: viewer.person, in: db) },
       onError: { [weak self] error in self?.failure = error.localizedDescription },
       onChange: { [weak self] lists in self?.update(lists) }
     )
@@ -80,12 +79,12 @@ public final class ListModel {
   }
 
   // Whose lists the control at the top offers, the person's own first.
-  public var choices: [PersonChoice] { household.listChoices(for: viewer) }
+  public var choices: [PersonChoice] { viewer.lists }
 
   // Whose the other list is, such as "Sam's".
-  public var otherLabel: String { household.listLabel(viewer.other, for: viewer) }
+  public var otherLabel: String { viewer.label(of: viewer.person.other) }
 
-  public var showsOwnList: Bool { person == viewer }
+  public var showsOwnList: Bool { person == viewer.person }
 
   // The list that shows, or nil while it loads.
   public var list: TaskList? {
@@ -99,7 +98,7 @@ public final class ListModel {
     return lists.other.task(reading)
   }
 
-  public func access(to task: TaskItem) -> TaskItem.Access { task.access(for: viewer) }
+  public func access(to task: TaskItem) -> TaskItem.Access { task.access(for: viewer.person) }
 
   // Opens the form for a new task, which starts on the list that shows.
   public func add() { openForm(for: nil, on: person) }
@@ -189,7 +188,7 @@ public final class ListModel {
   // Who assigned a task, or nil for one that its person added.
   public func assigner(of task: TaskItem) -> String? {
     guard let assigner = task.assignedBy else { return nil }
-    return assigner == viewer ? "you" : household.names[assigner]
+    return assigner == viewer.person ? "you" : viewer.names[assigner]
   }
 
   // Makes a change and shows it at once, before the observation tells of it, so a dragged task never
@@ -197,21 +196,9 @@ public final class ListModel {
   private func perform(_ change: () throws -> Void) {
     do {
       try change()
-      show(try household.store.read { [viewer] db in try Lists(for: viewer, in: db) })
+      show(try household.store.read { [viewer] db in try Lists(for: viewer.person, in: db) })
     } catch {
       failure = error.localizedDescription
     }
-  }
-}
-
-extension Household {
-  // What someone's controls call a list.
-  func listLabel(_ person: Person, for viewer: Person) -> String {
-    person == viewer ? "Mine" : "\(names[person])'s"
-  }
-
-  // The two lists for someone's controls, their own first.
-  func listChoices(for viewer: Person) -> [PersonChoice] {
-    [viewer, viewer.other].map { PersonChoice(person: $0, label: listLabel($0, for: viewer)) }
   }
 }

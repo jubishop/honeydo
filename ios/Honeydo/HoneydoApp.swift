@@ -1,3 +1,4 @@
+import AppSyncPhone
 import HoneydoKit
 import SwiftUI
 
@@ -35,6 +36,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
     // Sentry starts first, so it can catch a crash in the rest of launch.
     let reporter = SentryReporter.start(configuration)
+    guard let server = SyncServer(configuration: configuration) else {
+      fatalError("The build's version can't name it to the server.")
+    }
     let test = TestLaunch(
       environment: ProcessInfo.processInfo.environment,
       variant: configuration.variant
@@ -42,7 +46,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     if !test.animates { UIView.setAnimationsEnabled(false) }
     do {
       let directory = URL.applicationSupportDirectory.appending(path: "Database")
-      return .ready(AppModel(household: try test.openHousehold(in: directory)))
+      let household = try test.openHousehold(in: directory)
+      return .ready(
+        AppModel(
+          household: household,
+          server: server,
+          transport: test.transport,
+          reporter: reporter
+        )
+      )
     } catch {
       reporter.reportLaunchFailure(error)
       return .failed(error.localizedDescription)
@@ -50,8 +62,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
   }
 }
 
-// What the app has to show once it starts: the household on its local database, or why that database
-// didn't open.
+// What the app has to show once it starts: the household on its local database, which syncs, or why
+// that database didn't open.
 enum Launch {
   case ready(AppModel)
   case failed(String)

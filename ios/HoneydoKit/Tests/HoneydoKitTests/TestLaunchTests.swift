@@ -7,8 +7,8 @@ import Testing
 
 struct TestLaunchTests {
   private let environment = [
-    "HONEYDO_FRESH_DATA": "1", "HONEYDO_NOW": "1798228800000", "HONEYDO_SAMPLE_TASKS": "1",
-    "HONEYDO_ANIMATIONS": "0",
+    "HONEYDO_FRESH_DATA": "1", "HONEYDO_NOW": "1798228800000", "HONEYDO_ANIMATIONS": "0",
+    "HONEYDO_FAKE_SERVER": "sample-tasks",
   ]
 
   @Test func devReadsTheEnvironment() throws {
@@ -17,10 +17,40 @@ struct TestLaunchTests {
       #expect(!launch.animates)
       let household = try launch.openHousehold(in: directory)
       #expect(household.now == noon)
-      #expect(try household.open(.owner) == ["Pick up the cake"])
-      #expect(try household.open(.second) == ["Book the dentist"])
-      #expect(try household.completed(.second) == ["Return the drill"])
-      #expect(try household.task("Pick up the cake").assignedBy == .second)
+      #expect(!(launch.transport is URLSessionTransport))
+    }
+  }
+
+  @Test(arguments: FakeServer.allCases)
+  func aFakeServerAnswersAsItsNameSays(server: FakeServer) async throws {
+    let launch = TestLaunch(environment: ["HONEYDO_FAKE_SERVER": server.rawValue], variant: .dev)
+    try await withAsyncHousehold { household throws in
+      let engine = SyncEngine(
+        store: household.store,
+        server: testServer,
+        transport: launch.transport,
+        reporter: RecordingReporter()
+      )
+      let outcome = await engine.sync()
+      let names: PersonNames?
+      do throws(NamesRequest.Failure) {
+        names = try await NamesRequest(server: testServer, transport: launch.transport).send()
+      } catch {
+        #expect(error == (server == .offline ? .offline : .updateRequired))
+        names = nil
+      }
+      switch server {
+      case .accepting, .sampleTasks:
+        #expect(outcome == .synced)
+        #expect(names == testNames)
+      case .offline: #expect(outcome == .offline && names == nil)
+      case .updateRequired:
+        #expect(outcome == .updateRequired(minimumBuild: 1_000_000) && names == nil)
+      }
+      let holdsSamples = server == .sampleTasks
+      #expect(try household.open(.owner) == (holdsSamples ? ["Pick up the cake"] : []))
+      #expect(try household.open(.second) == (holdsSamples ? ["Book the dentist"] : []))
+      #expect(try household.completed(.second) == (holdsSamples ? ["Return the drill"] : []))
     }
   }
 
@@ -43,5 +73,6 @@ struct TestLaunchTests {
     let launch = TestLaunch(environment: environment, variant: .release)
     #expect(launch == TestLaunch(environment: [:], variant: .release))
     #expect(launch.animates)
+    #expect(launch.transport is URLSessionTransport)
   }
 }

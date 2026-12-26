@@ -9,7 +9,8 @@ enum Position {
 
   // Keys for this many tasks that go on top together, the first of them first. They begin with the
   // action's time, so actions on two phones settle as if they had happened in turn, or with a
-  // millisecond after the top key's when that is later. Six random digits follow.
+  // millisecond after the top key's when that is later. Six random digits follow. A task that is still
+  // to start takes that time instead, and so goes on top once it starts.
   static func onTop(
     _ count: Int = 1,
     of top: String,

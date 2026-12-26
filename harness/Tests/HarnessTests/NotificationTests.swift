@@ -108,18 +108,22 @@ struct NotificationTests {
     }
   }
 
-  // Ann assigns Ben a task due in an hour, with some of the form's switches on, and he does it in
-  // three.
+  // Ann assigns Ben a task that starts in half an hour and is due in one, with some of the form's
+  // switches on, and he does it in three.
   @Test(
     arguments: [
       ([], []),
+      ([.notifyWhenStarts], ["Ben: Dishes, 30"]),
       ([.notifyWhenDue], ["Ben: Dishes, 60"]),
       ([.notifyAt], ["Ben: Dishes, 120"]),
       ([.notifyNow], ["Ben: Ann assigned you a task"]),
       ([.notifyWhenDone], [done]),
       (
-        [.notifyWhenDue, .notifyAt, .notifyNow, .notifyWhenDone],
-        [done, "Ben: Ann assigned you a task", "Ben: Dishes, 120", "Ben: Dishes, 60"]
+        [.notifyWhenStarts, .notifyWhenDue, .notifyAt, .notifyNow, .notifyWhenDone],
+        [
+          done, "Ben: Ann assigned you a task", "Ben: Dishes, 120", "Ben: Dishes, 30",
+          "Ben: Dishes, 60",
+        ]
       ),
     ] as [(Set<FieldName>, [String])]
   )
@@ -127,6 +131,8 @@ struct NotificationTests {
     try await withNotifiedPhones { run in
       let (ann, ben) = (run.ann, run.ben)
       try ann.add("Dishes", to: .second, due: Due(at: minute(60))) { draft in
+        draft.start = Due(at: minute(30))
+        draft.notifyWhenStarts = switches.contains(.notifyWhenStarts)
         draft.notifyWhenDue = switches.contains(.notifyWhenDue)
         if switches.contains(.notifyAt) { draft.notifyAt = milliseconds(minute(120)) }
         draft.notifyNow = switches.contains(.notifyNow)

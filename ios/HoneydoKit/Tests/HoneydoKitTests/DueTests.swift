@@ -30,6 +30,17 @@ struct DueTests {
     #expect(due.value == .string(date))
   }
 
+  // A time until it comes, and a date until its midnight where the phone is.
+  @Test func isAheadUntilItStarts() throws {
+    let tokyo = calendar("Asia/Tokyo")
+    #expect(Due(at: noon + 0.001).isAhead(of: noon, in: losAngeles))
+    #expect(!Due(at: noon).isAhead(of: noon, in: losAngeles))
+    #expect(try !day("2026-12-25").isAhead(of: noon, in: losAngeles))
+    #expect(try day("2026-12-26").isAhead(of: noon + 12 * hour - 1, in: losAngeles))
+    #expect(try !day("2026-12-26").isAhead(of: noon + 12 * hour, in: losAngeles))
+    #expect(try !day("2026-12-26").isAhead(of: noon, in: tokyo))
+  }
+
   // It is already December 26 in Tokyo, where a date is the same date and a time the same moment.
   @Test func goesByWhereThePhoneIs() throws {
     let tokyo = calendar("Asia/Tokyo")

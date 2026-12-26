@@ -77,8 +77,9 @@ struct Phone {
   ) {
     let values: [FieldName: FieldValue] = [
       .list: .id(person.id), .assignedBy: .id(install.person.id), .markedPrivate: .bool(false),
-      .position: onTop(at: minute), .notifyWhenDue: .bool(false), .notifyAt: .null,
-      .notifyNow: .bool(false), .notifyWhenDone: .bool(false), .snoozedUntil: .null,
+      .position: onTop(at: minute), .notifyWhenStarts: .bool(false),
+      .notifyWhenDue: .bool(false), .notifyAt: .null, .notifyNow: .bool(false),
+      .notifyWhenDone: .bool(false), .snoozedUntil: .null,
     ]
     write(task, at: minute, values.merging(others) { $1 })
   }

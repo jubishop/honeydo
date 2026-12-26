@@ -87,7 +87,7 @@ public final class NotificationsModel {
     observation = household.store.observe(
       { db in
         guard let person = try Household.person(db) else { return nil as TaskList? }
-        return try TaskList.fetch(of: person, in: db)
+        return try household.list(of: person, in: db)
       },
       onError: { [weak self] error in self?.report(error) },
       onChange: { [weak self] _ in self?.tidy() }

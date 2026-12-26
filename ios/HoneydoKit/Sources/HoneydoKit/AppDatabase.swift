@@ -23,7 +23,7 @@ public struct AppDatabase: Sendable {
 
   // Makes and changes every table. The shared sync code never migrates the database, but gives
   // helpers for the tables of the tasks and its own.
-  private static var migrator: DatabaseMigrator {
+  static var migrator: DatabaseMigrator {
     var migrator = DatabaseMigrator()
     migrator.registerMigration("tasks") { db in
       try SyncTables.create(in: db)
@@ -50,6 +50,15 @@ public struct AppDatabase: Sendable {
           )
           """
       )
+    }
+    migrator.registerMigration("starts") { db in
+      try SyncTables.addFields(
+        ["start": .dateOrTime, "notifyWhenStarts": .integer],
+        to: "task",
+        in: db
+      )
+      // Builds before this one skipped both in the tasks they pulled.
+      try SyncTables.reconcile(in: db)
     }
     return migrator
   }

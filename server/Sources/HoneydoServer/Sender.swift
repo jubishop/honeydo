@@ -217,8 +217,8 @@ private struct Payload: Encodable {
 
   // The most that Apple takes.
   private static let limit = 4_096
-  // How late a reminder of a due time says that the task is overdue, in milliseconds.
-  private static let overdue = 10 * 60_000
+  // How late a reminder of a due or start time says that it has passed, in milliseconds.
+  private static let passed = 10 * 60_000
 
   private var aps: APS
   private var taskID: String?
@@ -241,7 +241,10 @@ private struct Payload: Encodable {
     let alert: APS.Alert
     switch kind {
     case .due:
-      alert = .init(title: title, body: late > Self.overdue ? "Overdue" : "Due now")
+      alert = .init(title: title, body: late > Self.passed ? "Overdue" : "Due now")
+      aps.category = .reminder
+    case .start:
+      alert = .init(title: title, body: late > Self.passed ? "Started" : "Starts now")
       aps.category = .reminder
     case .chosen, .snoozed:
       alert = .init(title: title, body: "Reminder")

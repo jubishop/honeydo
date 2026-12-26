@@ -61,6 +61,7 @@ struct TestLaunchTests {
     let holdsSamples = server == .sampleTasks
     #expect(try household.open(.owner) == (holdsSamples ? ["Pick up the cake"] : []))
     #expect(try household.open(.second) == (holdsSamples ? ["Book the dentist"] : []))
+    #expect(try household.upcoming(.second) == (holdsSamples ? ["Plan the garden"] : []))
     #expect(try household.completed(.second) == (holdsSamples ? ["Return the drill"] : []))
     #expect((photo == .moved) == holdsSamples)
     let photos = try (household.list(.owner).open + household.list(.second).open).map(\.photo)

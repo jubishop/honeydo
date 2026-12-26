@@ -219,11 +219,16 @@ func withNotifiedPhones(_ body: @Sendable (NotifiedRun) async throws -> Void) as
 // What the phones' people do, through the actions the app offers.
 extension TestPhone {
   func list(of person: Person) throws -> TaskList {
-    try store.read { db in try TaskList.fetch(of: person, in: db) }
+    try store.read { db in try household.list(of: person, in: db) }
   }
 
   // The titles of the open tasks on a person's list, from the top.
   func open(_ person: Person) throws -> [String] { try list(of: person).open.map(\.title) }
+
+  // The titles of the tasks on a person's list that are still to start, the soonest first.
+  func upcoming(_ person: Person) throws -> [String] {
+    try list(of: person).upcoming.map(\.title)
+  }
 
   func completed(_ person: Person) throws -> [String] {
     try list(of: person).completed.map(\.title)
@@ -231,10 +236,7 @@ extension TestPhone {
 
   // The task with this title on either list.
   func task(_ title: String) throws -> TaskItem {
-    let tasks = try Person.allCases.flatMap { person in
-      let list = try list(of: person)
-      return list.open + list.completed
-    }
+    let tasks = try Person.allCases.flatMap { try list(of: $0).all }
     return try #require(tasks.first { $0.title == title }, "No task \(title)")
   }
 

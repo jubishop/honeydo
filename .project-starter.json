@@ -156,11 +156,13 @@
       ],
       "packageTests": [
         "shared",
+        "server",
         "ios/HoneydoKit"
       ],
       "lintRoots": [
         "ios",
-        "shared"
+        "shared",
+        "server"
       ],
       "checkedPaths": [
         "ios",
@@ -228,7 +230,7 @@
         "files": [
           "/var/lib/honeydo/photos"
         ],
-        "verifyQuery": "SELECT count(*) FROM metadata",
+        "verifyQuery": "SELECT count(*) FROM feeds",
         "warnAbove": "1G"
       }
     },

@@ -90,8 +90,9 @@ file, so Dev's local networking exception sits in an `#if HONEYDO_DEV` block.
 
 Every request to the server is to carry the app key, as the
 [app key gate](architecture.md#app-key-gate--2026-12-25) decided. Dev uses
-`honeydo-local-development-key`, which a local server is to accept and the
-production server never will, so it is committed. The production key never
+`honeydo-local-development-key`, which a
+[local server](development-workflow.md#server) runs with and the production
+server never will, so it is committed. The production key never
 enters this public repository: a Release build reads `HONEYDO_APP_KEY` from
 `ios/Config/AppKey.xcconfig`, which Git ignores, or from a setting on the
 `xcodebuild` command line, which takes precedence:

@@ -89,9 +89,8 @@ struct NotificationTests {
     try await withNotifiedPhones { run in
       let (ann, ben) = (run.ann, run.ben)
       ann.time.set(-20)
-      try ann.add("Dishes", to: .second, due: Due(at: minute(60)))
+      try ann.add("Dishes", to: .second, due: Due(at: minute(60))) { $0.notifyWhenDone = true }
       let dishes = try ann.task("Dishes").id
-      try ann.write(dishes, [.notifyWhenDone: .bool(true)])
       #expect(try await run.server.settle(ann, ben) == [])
       for action in outcome.actions {
         let phone = action.phone == .ann ? ann : ben
@@ -106,6 +105,44 @@ struct NotificationTests {
       run.clock.advance(by: .seconds(4 * 3600))
       heard += try await run.heard()
       #expect(heard.sorted() == (isBenFirst ? outcome.benFirst : outcome.annFirst))
+    }
+  }
+
+  // Ann assigns Ben a task due in an hour, with some of the form's switches on, and he does it in
+  // three.
+  @Test(
+    arguments: [
+      ([], []),
+      ([.notifyWhenDue], ["Ben: Dishes, 60"]),
+      ([.notifyAt], ["Ben: Dishes, 120"]),
+      ([.notifyNow], ["Ben: Ann assigned you a task"]),
+      ([.notifyWhenDone], [done]),
+      (
+        [.notifyWhenDue, .notifyAt, .notifyNow, .notifyWhenDone],
+        [done, "Ben: Ann assigned you a task", "Ben: Dishes, 120", "Ben: Dishes, 60"]
+      ),
+    ] as [(Set<FieldName>, [String])]
+  )
+  func theFormsSwitchesSayWhatEachHears(switches: Set<FieldName>, heard: [String]) async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try ann.add("Dishes", to: .second, due: Due(at: minute(60))) { draft in
+        draft.notifyWhenDue = switches.contains(.notifyWhenDue)
+        if switches.contains(.notifyAt) { draft.notifyAt = milliseconds(minute(120)) }
+        draft.notifyNow = switches.contains(.notifyNow)
+        draft.notifyWhenDone = switches.contains(.notifyWhenDone)
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      var all = try await run.heard()
+      for _ in 1...3 {
+        run.clock.advance(by: .seconds(3600))
+        all += try await run.heard()
+      }
+      ben.time.set(3 * 3600)
+      try ben.complete("Dishes")
+      #expect(await ben.sync() == .synced)
+      all += try await run.heard()
+      #expect(all.sorted() == heard)
     }
   }
 

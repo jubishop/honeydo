@@ -244,13 +244,15 @@ extension TestPhone {
     to list: Person,
     due: Due? = nil,
     isPrivate: Bool = false,
-    photo: PreparedPhoto? = nil
+    photo: PreparedPhoto? = nil,
+    _ change: (inout TaskDraft) -> Void = { _ in }
   ) throws {
     var draft = TaskDraft(list: list)
     draft.title = title
     draft.due = due
     draft.isPrivate = isPrivate
     if let photo { draft.photo = .set(photo) }
+    change(&draft)
     try household.add(draft)
   }
 

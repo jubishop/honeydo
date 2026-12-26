@@ -6,7 +6,7 @@ struct TaskFormView: View {
   @Bindable var model: TaskFormModel
   @State private var confirmsDeletion = false
   // The picker that shows beneath its row, if any.
-  @State private var openPicker: DuePicker?
+  @State private var openPicker: TimePicker?
   @FocusState private var editsTitle: Bool
   @Environment(\.dismiss) private var dismiss
 
@@ -42,20 +42,28 @@ struct TaskFormView: View {
         Section {
           Toggle("Due Date", isOn: $model.hasDueDate)
           if model.hasDueDate {
-            row(.date, "Date", .dateTime.month().day().year())
+            row(.date, "Date", model.dueDate, .dateTime.month().day().year())
             if openPicker == .date {
               DatePicker("Date", selection: $model.dueDate, displayedComponents: .date)
                 .datePickerStyle(.graphical)
             }
             Toggle("Due Time", isOn: $model.hasDueTime)
             if model.hasDueTime {
-              row(.time, "Time", .dateTime.hour().minute())
+              row(.time, "Time", model.dueDate, .dateTime.hour().minute())
               if openPicker == .time {
                 DatePicker("Time", selection: $model.dueDate, displayedComponents: .hourAndMinute)
                   .datePickerStyle(.wheel)
                   .labelsHidden()
               }
             }
+          }
+        }
+        reminders
+        if model.assigns {
+          Section {
+            Toggle("When it's done", isOn: $model.draft.notifyWhenDone)
+          } header: {
+            header("Notify Me")
           }
         }
         if model.canBePrivate {
@@ -107,16 +115,52 @@ struct TaskFormView: View {
     .interactiveDismissDisabled(model.hasChanges)
   }
 
-  private enum DuePicker {
+  // When to notify whoever's list the task goes on.
+  private var reminders: some View {
+    Section {
+      Toggle(isOn: $model.draft.notifyWhenDue) {
+        Text("When it's due")
+        if !model.hasDueTime {
+          Text("Add a due time to use this.").foregroundStyle(.muted)
+        }
+      }
+      .disabled(!model.hasDueTime)
+      Toggle("At another time", isOn: $model.hasNotifyTime)
+      if model.hasNotifyTime {
+        row(
+          .notifyTime,
+          "Time",
+          model.notifyTime,
+          .dateTime.weekday().month().day().hour().minute()
+        )
+        if openPicker == .notifyTime {
+          DatePicker("Time", selection: $model.notifyTime, in: model.earliestNotifyTime...)
+            .datePickerStyle(.wheel)
+            .labelsHidden()
+        }
+      }
+      if model.assigns {
+        Toggle("Right now", isOn: $model.draft.notifyNow)
+      }
+    } header: {
+      header(model.notifyLabel)
+    }
+  }
+
+  private func header(_ text: String) -> some View { Text(text).foregroundStyle(.muted) }
+
+  private enum TimePicker {
     case date
     case time
+    case notifyTime
   }
 
   // A row that opens and closes its picker in the form. A compact picker's popover would bring back
   // the keyboard as it closes, which can deadlock the app.
   private func row(
-    _ picker: DuePicker,
+    _ picker: TimePicker,
     _ label: String,
+    _ date: Date,
     _ format: Date.FormatStyle
   ) -> some View {
     Button {
@@ -124,7 +168,7 @@ struct TaskFormView: View {
       openPicker = openPicker == picker ? nil : picker
     } label: {
       LabeledContent {
-        Text(model.dueDate, format: format).foregroundStyle(Color.accentColor)
+        Text(date, format: format).foregroundStyle(Color.accentColor)
       } label: {
         Text(label).foregroundStyle(Color.primary)
       }

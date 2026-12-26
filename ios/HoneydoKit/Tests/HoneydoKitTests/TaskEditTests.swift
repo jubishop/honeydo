@@ -131,6 +131,70 @@ struct TaskEditTests {
     }
   }
 
+  @Test func writesTheSwitchesThatTheFormShows() throws {
+    try withHousehold { household, _ in
+      let (due, chosen) = (Due(at: noon + hour), milliseconds(noon + 2 * hour))
+      func add(_ title: String, to list: Person, _ change: (inout TaskDraft) -> Void) throws {
+        var draft = TaskDraft(list: list)
+        draft.title = title
+        change(&draft)
+        try household.add(draft)
+      }
+      try add("Dishes", to: .owner) {
+        $0.due = due
+        $0.notifyWhenDue = false
+        $0.notifyAt = chosen
+        // They show only while assigning.
+        $0.notifyNow = true
+        $0.notifyWhenDone = true
+      }
+      let dishes = try household.record("Dishes")
+      #expect(dishes.latestFields == [.title, .list, .position, .due, .notifyAt])
+      #expect(dishes.integer(.notifyAt) == chosen)
+
+      try add("Trash", to: .second) {
+        $0.due = due
+        $0.notifyWhenDue = false
+      }
+      try add("Cake", to: .second) {
+        $0.notifyAt = chosen
+        $0.notifyNow = true
+        $0.notifyWhenDone = true
+      }
+      let (trash, cake) = (try household.record("Trash"), try household.record("Cake"))
+      for field in [FieldName.notifyWhenDue, .notifyNow, .notifyWhenDone] {
+        #expect(!trash.bool(field), "\(field)")
+        #expect(cake.bool(field) == (field != .notifyWhenDue), "\(field)")
+      }
+      #expect(trash.integer(.notifyAt) == nil)
+      #expect(cake.integer(.notifyAt) == chosen)
+    }
+  }
+
+  @Test func editingASwitchWritesItAlone() throws {
+    try withHousehold { household, _ in
+      try household.add("Dishes", due: Due(at: noon + hour))
+      try household.edit("Dishes") { $0.notifyWhenDue = false }
+      #expect(try household.record("Dishes").latestFields == [.notifyWhenDue])
+      #expect(try !household.record("Dishes").bool(.notifyWhenDue))
+      // A new time to notify at ends a snooze, as a new due time does.
+      try household.edit("Dishes") { $0.notifyAt = milliseconds(noon + hour) }
+      #expect(try household.record("Dishes").latestFields == [.notifyAt, .snoozedUntil])
+      try household.edit("Dishes") { $0.notifyAt = nil }
+      #expect(try household.record("Dishes").integer(.notifyAt) == nil)
+
+      // A due time whose switch the person turned off notifies nobody, even on a task whose last
+      // due time did.
+      try household.edit("Dishes") { $0.notifyWhenDue = true }
+      try household.edit("Dishes") { $0.due = nil }
+      try household.edit("Dishes") {
+        $0.due = Due(at: noon + hour)
+        $0.notifyWhenDue = false
+      }
+      #expect(try !household.record("Dishes").bool(.notifyWhenDue))
+    }
+  }
+
   @Test func editingWritesOnlyWhatChanged() throws {
     try withHousehold { household, _ in
       try household.add("Dishes", note: "Pans too", due: try day("2026-12-26"))

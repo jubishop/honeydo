@@ -103,7 +103,7 @@ clock, so fields that change together stay together through a merge.
 | Add to one's own list | `title`, `list`, a `position` on top, and whatever else was set |
 | Assign, whether a new task or one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all four switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
 | Assign back | The same as assigning. The form starts with every switch off |
-| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue: true`, unless the form turned it off. A new `due` or `notifyAt` also writes `snoozedUntil: null` |
+| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. A new `due` or `notifyAt` also writes `snoozedUntil: null` |
 | Make private, or visible again | `private` |
 | Complete, or put back | `completedAt`: now, or `null`. A task put back returns to its old place |
 | Delete, or withdraw | `deleted: true`, for good |

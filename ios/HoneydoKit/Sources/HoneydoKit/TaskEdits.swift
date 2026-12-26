@@ -11,13 +11,44 @@ public enum PhotoEdit: Equatable, Sendable {
 
 // What the task form holds.
 public struct TaskDraft: Equatable, Sendable {
+  // When to notify whoever's list the task is on.
+  private struct Reminders: Equatable {
+    var whenDue = false
+    var at: Int?
+  }
+
   public var title = ""
   public var note = ""
   // Whose list it goes on. Another's than the task's assigns it.
-  public var list: Person
+  public var list: Person {
+    didSet {
+      guard list != oldValue, let others = otherReminders else { return }
+      otherReminders = Reminders(whenDue: notifyWhenDue, at: notifyAt)
+      (notifyWhenDue, notifyAt) = (others.whenDue, others.at)
+    }
+  }
   // Whether to hide it from the other person, which a task assigned to them ignores.
   public var isPrivate = false
-  public var due: Due?
+  // A due time turns `notifyWhenDue` on, which needs one.
+  public var due: Due? {
+    didSet {
+      let isTime = hasDueTime
+      guard isTime != (oldValue?.isTime == true) else { return }
+      notifyWhenDue = isTime
+      otherReminders?.whenDue = isTime
+    }
+  }
+  // Whether to notify whoever's list it is on when it is due.
+  public var notifyWhenDue = false
+  // Another time to notify them, in milliseconds since the Unix epoch.
+  public var notifyAt: Int?
+  // Whether to notify them at once, and to notify the person once it is done, which only assigning
+  // the task writes.
+  public var notifyNow = false
+  public var notifyWhenDone = false
+  // For a task that the other person assigned, the reminders it has on the list it isn't on. Assigned
+  // back, it starts with none.
+  private var otherReminders: Reminders?
   // Nil leaves the task's photo as it is, whatever another phone made of it since the form opened.
   public var photo: PhotoEdit?
 
@@ -31,7 +62,12 @@ public struct TaskDraft: Equatable, Sendable {
     list = task.list
     isPrivate = task.isPrivate
     due = task.due
+    notifyWhenDue = task.notifyWhenDue && hasDueTime
+    notifyAt = task.notifyAt
+    if task.assignedBy != nil { otherReminders = Reminders() }
   }
+
+  var hasDueTime: Bool { due?.isTime == true }
 
   var hasValidTitle: Bool { SyncLimits.title.contains(SyncText.trimmed(title).count) }
   var hasValidNote: Bool { SyncText.trimmed(note).count <= SyncLimits.note }
@@ -61,9 +97,10 @@ extension Household {
       if !draft.note.isEmpty { values[.note] = .string(draft.note) }
       if let due = draft.due { values[.due] = due.value }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
-      if draft.due?.isTime == true { values[.notifyWhenDue] = .bool(true) }
+      if draft.notifyWhenDue { values[.notifyWhenDue] = .bool(true) }
+      if let time = draft.notifyAt { values[.notifyAt] = .integer(time) }
       if draft.list.id != edit.member {
-        values.merge(assignment(of: nil, notifyWhenDue: draft.due?.isTime == true, in: edit)) { $1 }
+        values.merge(assignment(as: draft, in: edit)) { $1 }
       } else if draft.isPrivate {
         values[.markedPrivate] = .bool(true)
       }
@@ -76,21 +113,29 @@ extension Household {
   func save(_ draft: TaskDraft, over original: TaskDraft, to id: UUID) throws {
     let draft = try draft.checked()
     try store.edit { edit in
-      let task = try task(id, in: edit, for: draft.list == original.list ? .correct : .manage)
+      _ = try task(id, in: edit, for: draft.list == original.list ? .correct : .manage)
       var values: [FieldName: FieldValue] = [:]
       if draft.title != original.title { values[.title] = .string(draft.title) }
       if draft.note != original.note { values[.note] = .string(draft.note) }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
-      let givenTime = draft.due?.isTime == true && original.due?.isTime != true
       if draft.due != original.due {
         values[.due] = draft.due?.value ?? .null
         values[.snoozedUntil] = .null
-        if givenTime { values[.notifyWhenDue] = .bool(true) }
+      }
+      // Without a due time, the switch says nothing, and the task keeps what it last said.
+      if draft.hasDueTime,
+        !original.hasDueTime || draft.notifyWhenDue != original.notifyWhenDue
+      {
+        values[.notifyWhenDue] = .bool(draft.notifyWhenDue)
+      }
+      if draft.notifyAt != original.notifyAt {
+        values[.notifyAt] = draft.notifyAt.map(FieldValue.integer) ?? .null
+        values[.snoozedUntil] = .null
       }
       if draft.list != original.list {
         values[.position] = .string(try positionOnTop(of: draft.list, in: edit))
         values[.list] = .id(draft.list.id)
-        values.merge(assignment(of: task, notifyWhenDue: givenTime, in: edit)) { $1 }
+        values.merge(assignment(as: draft, in: edit)) { $1 }
       } else if draft.isPrivate != original.isPrivate {
         values[.markedPrivate] = .bool(draft.isPrivate)
       }
@@ -170,20 +215,14 @@ extension Household {
     return task
   }
 
-  // What assigning a task, or a new one for nil, writes beside its list and place. A task of the
-  // person's own keeps when it notifies, and one assigned back starts with that off, unless this edit
-  // turns it on.
-  private func assignment(
-    of task: TaskItem?,
-    notifyWhenDue: Bool,
-    in edit: RecordEdit
-  ) -> [FieldName: FieldValue] {
-    let kept = task?.assignedBy == nil ? task : nil
-    return [
+  // What assigning a task writes beside its list and place, with every switch as the form shows it.
+  private func assignment(as draft: TaskDraft, in edit: RecordEdit) -> [FieldName: FieldValue] {
+    [
       .assignedBy: .id(edit.member), .markedPrivate: .bool(false),
-      .notifyWhenDue: .bool(notifyWhenDue || kept?.notifyWhenDue == true),
-      .notifyAt: (kept?.notifyAt).map(FieldValue.integer) ?? .null,
-      .notifyNow: .bool(false), .notifyWhenDone: .bool(false), .snoozedUntil: .null,
+      .notifyWhenDue: .bool(draft.notifyWhenDue),
+      .notifyAt: draft.notifyAt.map(FieldValue.integer) ?? .null,
+      .notifyNow: .bool(draft.notifyNow), .notifyWhenDone: .bool(draft.notifyWhenDone),
+      .snoozedUntil: .null,
     ]
   }
 

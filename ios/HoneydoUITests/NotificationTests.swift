@@ -20,4 +20,50 @@ final class NotificationTests: XCTestCase {
     app.navigationBars["Edit Task"].buttons["Cancel"].tap()
     XCTAssertTrue(app.listChoice("Alex's").wait(for: \.isSelected, toEqual: true, timeout: 10))
   }
+
+  // Assigning a task offers every switch, and one of the person's own only those that remind them.
+  // A due time turns on the one that needs it.
+  @MainActor
+  func testChoosesWhenATaskNotifies() throws {
+    let noon = try XCTUnwrap(
+      Calendar.current.date(from: DateComponents(year: 2026, month: 6, day: 1, hour: 12))
+    )
+    let app = XCUIApplication.honeydo(now: noon)
+    app.choose("Alex")
+    app.startTask("Pick up the cake")
+    XCTAssertTrue(app.staticTexts["Notify"].exists)
+    XCTAssertFalse(app.switches["Right now"].exists)
+    XCTAssertFalse(app.switches["When it's done"].exists)
+    // Return ends typing, which leaves the whole form on screen.
+    app.typeText("\n")
+    app.putOnList("Sam's")
+    XCTAssertTrue(app.staticTexts["Notify Sam"].waitForExistence(timeout: 10))
+    let whenDue = app.switches["When it's due, Add a due time to use this."]
+    XCTAssertFalse(whenDue.isEnabled)
+    XCTAssertEqual(whenDue.text, "0")
+    try app.performHoneydoAudit(pushedOff: ["Right now", "Notify Me", "When it's done"])
+    app.flip("Due Date")
+    app.flip("Due Time")
+    XCTAssertEqual(app.formSwitch("When it's due").text, "1")
+    app.flip("At another time")
+    let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Time, Mon'")).firstMatch
+    XCTAssertTrue(time.label.contains("1:00"), time.label)
+    time.tap()
+    app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "3")
+    XCTAssertTrue(time.label.contains("3:00"), time.label)
+    time.tap()
+    app.flip("Right now")
+    app.flip("When it's done")
+    app.finishForm("Assign")
+    app.show("Sam's")
+    app.edit("Pick up the cake")
+    XCTAssertEqual(app.formSwitch("When it's due").text, "1")
+    XCTAssertEqual(app.formSwitch("At another time").text, "1")
+    XCTAssertFalse(app.switches["Right now"].exists)
+    XCTAssertFalse(app.switches["When it's done"].exists)
+    app.flip("When it's due")
+    app.finishForm("Save")
+    app.edit("Pick up the cake")
+    XCTAssertEqual(app.formSwitch("When it's due").text, "0")
+  }
 }

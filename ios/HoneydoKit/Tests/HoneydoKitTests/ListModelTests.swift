@@ -324,11 +324,76 @@ struct DueFormTests {
     }
   }
 
-  private func form(_ household: Household) -> TaskFormModel {
+  @Test func whenItsDueNeedsADueTimeWhichTurnsItOn() throws {
+    try withHousehold { household, _ in
+      let form = form(household)
+      form.hasDueDate = true
+      #expect(!form.draft.notifyWhenDue)
+      form.hasDueTime = true
+      #expect(form.draft.notifyWhenDue)
+      form.draft.notifyWhenDue = false
+      form.dueDate += hour
+      #expect(!form.draft.notifyWhenDue)
+      form.hasDueTime = false
+      form.hasDueTime = true
+      #expect(form.draft.notifyWhenDue)
+      form.hasDueDate = false
+      #expect(!form.draft.notifyWhenDue)
+      #expect(!form.hasChanges)
+    }
+  }
+
+  // A time that has passed would notify nobody, so the picker offers none but the one the task has.
+  @Test func anotherTimeStartsAtTheNextHour() throws {
+    try withHousehold { household, time in
+      time.advance(by: 90)
+      let form = form(household)
+      #expect(!form.hasNotifyTime)
+      form.hasNotifyTime = true
+      #expect(form.draft.notifyAt == milliseconds(noon + hour))
+      #expect(form.earliestNotifyTime == noon + 90)
+      form.notifyTime += 24 * hour
+      #expect(form.draft.notifyAt == milliseconds(noon + 25 * hour))
+      form.notifyTime = noon - hour
+      #expect(form.earliestNotifyTime == noon - hour)
+      form.hasNotifyTime = false
+      #expect(!form.hasChanges)
+    }
+  }
+
+  // Assigning a task back starts with its switches off, and choosing the person's own list again
+  // brings back what they were.
+  @Test func eachListOfAReturnedTaskKeepsItsSwitches() throws {
+    try withHousehold { household, _ in
+      try household.receiveAssigned(
+        "Cake",
+        [
+          .due: .integer(milliseconds(noon + hour)), .notifyWhenDue: .bool(true),
+          .notifyAt: .integer(milliseconds(noon)),
+        ]
+      )
+      let form = form(household, try household.task("Cake"))
+      #expect(form.notifyLabel == "Notify")
+      form.draft.list = .second
+      #expect(form.assigns)
+      #expect(form.notifyLabel == "Notify Sam")
+      #expect(!form.draft.notifyWhenDue && form.draft.notifyAt == nil)
+      form.hasNotifyTime = true
+      form.draft.list = .owner
+      #expect(form.draft.notifyWhenDue && form.draft.notifyAt == milliseconds(noon))
+      form.draft.list = .second
+      #expect(!form.draft.notifyWhenDue && form.draft.notifyAt == milliseconds(noon + hour))
+      form.hasNotifyTime = false
+      form.draft.list = .owner
+      #expect(!form.hasChanges)
+    }
+  }
+
+  private func form(_ household: Household, _ task: TaskItem? = nil) -> TaskFormModel {
     TaskFormModel(
       household: household,
       viewer: Viewer(person: .owner, names: testNames),
-      task: nil,
+      task: task,
       list: .owner
     ) {}
   }

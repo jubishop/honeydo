@@ -125,11 +125,33 @@ extension XCUIApplication {
     choice.tap()
   }
 
+  // One of the form's switches, scrolled up into view a little at a time, since the keyboard can cover
+  // much of the form, and a swipe would pass the row.
+  @MainActor
+  func formSwitch(_ name: String) -> XCUIElement {
+    let setting = switches[name]
+    let (start, end) = (CGVector(dx: 0.1, dy: 0.5), CGVector(dx: 0.1, dy: 0.35))
+    var drags = 0
+    while drags < 8, !setting.isHittable,
+      !setting.wait(for: \.isHittable, toEqual: true, timeout: 1)
+    {
+      drags += 1
+      coordinate(withNormalizedOffset: start)
+        .press(
+          forDuration: 0.05,
+          thenDragTo: coordinate(withNormalizedOffset: end),
+          withVelocity: .default,
+          thenHoldForDuration: 0.1
+        )
+    }
+    XCTAssertTrue(setting.isHittable, name)
+    return setting
+  }
+
   // Flips one of the form's switches.
   @MainActor
   func flip(_ name: String) {
-    let setting = switches[name]
-    XCTAssertTrue(setting.waitForExistence(timeout: 10), name)
+    let setting = formSwitch(name)
     let before = setting.text
     setting.switches.firstMatch.tap()
     XCTAssertTrue(setting.wait(for: \.text, toEqual: before == "1" ? "0" : "1", timeout: 10), name)

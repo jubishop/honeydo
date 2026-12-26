@@ -61,9 +61,12 @@ task. The agent chose how on 2026-12-26, for
   form's photo menu takes, picks, replaces, or removes it, for whoever may edit
   the task (agent, 2026-12-26, for
   [jubishop/honeydo#12](https://github.com/jubishop/honeydo/issues/12)).
-- **Notifications** have no switches yet, but each edit already
-  [writes them](sync-design.md#what-each-action-writes) as the form will start
-  them: a due time turns "When it's due" on, and the rest stay off.
+- **Notification switches** sit under "Notify", or "Notify Sam" for a task on
+  Sam's list, with "When it's done" under "Notify Me". Assigning a task back
+  starts them off, and choosing one's own list again brings back what they were.
+  The picker for another time offers only times still ahead, since one that has
+  passed notifies nobody (agent, 2026-12-26, for
+  [jubishop/honeydo#13](https://github.com/jubishop/honeydo/issues/13)).
 
 The agent chose how the app shows sync the same day, for
 [jubishop/honeydo#10](https://github.com/jubishop/honeydo/issues/10), as

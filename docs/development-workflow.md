@@ -220,6 +220,51 @@ iPhone app need:
 - **AsyncHTTPClient 1.37.1** and **swift-crypto 5.4.0** or later, which send and
   sign notifications: `server/Package.swift`, resolved in the same two files.
 
+## Releasing the app
+
+`bin/testflight`, from the [`ios-app` bundle](ios-app/README.md#releases),
+releases the app to the "Honeydo team" TestFlight group from a clean checkout of
+`origin/main`. It checks the commit with `bin/check-ios --reuse`, archives the
+Release app with the next build number, uploads its debug files to Sentry and the
+build to App Store Connect, tags the commit `ios-v<version>b<build>`, creates its
+GitHub release, waits until the group can install the build, and invites whoever
+TestFlight hasn't yet. Its `--help` gives every step and what it needs.
+
+- **Notes:** `--notes "<text>"` gives What to Test, which the tag and the public
+  GitHub release repeat, so it names no one. Without it, `llm` drafts the notes
+  from the changes since the build the group has, so the first build needs it.
+- **Retrying:** running it again on the same commit resumes a release that
+  already uploaded its build, and `--distribute-only` retries what follows the
+  upload once `main` has moved on.
+- **App key:** it reads `HONEYDO_APP_KEY` from `~/.config/honeydo/build.env`, and
+  the archive fails without a usable [one](ios-app.md#app-key).
+- **Version:** `bin/version` prints or changes the marketing version. A
+  TestFlight version has three parts, such as 1.0.1.
+- **Testers:** `--testers` lists the group, with names and email addresses, which
+  stay out of the repository, issues, and logs.
+- **Database:** a shipped build freezes the migrations it ran, as the
+  [app's rules](../ios/AGENTS.md#project) say.
+
+To try a Release build against production first, build it for a Simulator of your
+own, as [Run the Dev app](ios-app.md#run-the-dev-app) does for Dev, but with these
+settings, and install `Release-iphonesimulator/Honeydo.app`:
+
+```sh
+env -u SDKROOT xcodebuild build -quiet -project ios/Honeydo.xcodeproj \
+  -scheme Honeydo -configuration Release \
+  -destination "platform=iOS Simulator,id=$udid" \
+  -derivedDataPath ios/build/DerivedData \
+  HONEYDO_APS_ENVIRONMENT=development \
+  HONEYDO_APP_KEY="$(sed -n 's/^HONEYDO_APP_KEY=//p' ~/.config/honeydo/build.env)"
+```
+
+A Simulator's push token works only in Apple's sandbox, which the first setting
+has the production server use for that phone. The household's real tasks are
+there, so add only private tasks, which the other person never sees, and delete
+them. Afterward, send `DELETE /v1/devices/<install ID>`, whose ID is `phoneID` in
+the app's `syncState` table, or the server goes on sending that person's
+notifications to the Simulator.
+
 ## Deployment
 
 The server runs on the VPS `knight` as `honeydo-web.service`, deployed by
@@ -255,13 +300,12 @@ runs on.
   from a trusted checkout, with
   `bin/install-deploy-kit root@<knight's tailnet address> <revision>`.
 - **Secrets:** `/etc/honeydo/app.env`, readable only by root, holds
-  `HONEYDO_APP_KEY`, the two people's names, and `SENTRY_DSN`, plus
-  `HONEYDO_IOS_MINIMUM_BUILD` when one is set. The server notifies no one until
-  it also has the three [push settings](#push-notifications), with the key on
-  one line. `/etc/honeydo/backup.env` holds the backup and alert settings. The
-  owner's `~/.config/honeydo` has recovery copies of both, and vps-infra's alert
-  settings sync keeps `backup.env`'s alert lines current in both places. After
-  changing `app.env`, restart `honeydo-web`.
+  `HONEYDO_APP_KEY`, the two people's names, `SENTRY_DSN`, and the three
+  [push settings](#push-notifications), with the key on one line, plus
+  `HONEYDO_IOS_MINIMUM_BUILD` when one is set. `/etc/honeydo/backup.env` holds
+  the backup and alert settings. The owner's `~/.config/honeydo` has recovery
+  copies of both, and vps-infra's alert settings sync keeps `backup.env`'s alert
+  lines current in both places. After changing `app.env`, restart `honeydo-web`.
 
 ### Restoring a backup
 

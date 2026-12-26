@@ -81,6 +81,9 @@ Groceries does where it has the same screen:
 - **Settings,** from the gear at the top, changes who uses the phone. It stays
   open while the phone syncs first, and when that fails, says that the phone is
   still the first person's.
+- **Send Feedback,** last in Settings, opens a form for a message and up to three
+  screenshots (agent, 2026-12-26, for
+  [jubishop/honeydo#14](https://github.com/jubishop/honeydo/issues/14)).
 - **An old build,** once the server stops serving it, shows only that the app
   needs an update and a button that opens TestFlight. Its unsent edits wait on
   the phone.
@@ -93,7 +96,7 @@ It chose how the app handles notifications the same day, for
 - **When they're off,** Settings says so, above a button that opens the app's
   page in the iPhone's Settings. The lists say nothing.
 - **A tap** on a notification opens its task, on its list, once the phone has it.
-  A form with unsaved changes stays open instead.
+  A form with unsaved changes, or half-written feedback, stays open instead.
 - **Its buttons** write the edit and sync it without opening the app. Offline,
   the edit goes in a background task that iOS runs once the phone has a network,
   or when the app next opens.
@@ -144,12 +147,12 @@ enters this public repository: a Release build reads `HONEYDO_APP_KEY` from
 HONEYDO_APP_KEY = <the production key>
 ```
 
-[`bin/testflight`](ios-app/README.md#releases) passes the key to the archive
-from `~/.config/honeydo/build.env`. The key uses only letters, digits, and
-`-._~`, as `openssl rand -hex 32` makes one: an `.xcconfig` file ends a value at
-two slashes, so a key in base64's alphabet could arrive cut short. The app
-target's Check App Key build phase runs only when archiving, and fails the
-archive when the key is empty or has any other character, which
+[`bin/testflight`](development-workflow.md#releasing-the-app) passes the key to
+the archive from `~/.config/honeydo/build.env`. The key uses only letters,
+digits, and `-._~`, as `openssl rand -hex 32` makes one: an `.xcconfig` file
+ends a value at two slashes, so a key in base64's alphabet could arrive cut
+short. The app target's Check App Key build phase runs only when archiving, and
+fails the archive when the key is empty or has any other character, which
 `AppConfiguration` would reject at launch, so no build for testers lacks a
 usable key. Release builds for the Simulator, such as the checks', need no key.
 
@@ -257,14 +260,18 @@ move back.
   problem that sync or the request for the names meets, once a launch: a refused
   or rejected request, an answer it couldn't read, or a failure on the phone.
   Being offline isn't one.
-- **What it leaves out:** anyone's name and anything in a task. An error goes by
-  its domain and code, or by its type alone from the bundle's sync engine, since
-  its description could quote the database. A crash keeps its type, signal, and
-  stacks and loses its reason and
+- **What it leaves out:** anyone's name and anything in a task. The user is only
+  the ID of whoever uses the phone. An error goes by its domain and code, or by
+  its type alone from the bundle's sync engine, since its description could quote
+  the database. A crash keeps its type, signal, and stacks and loses its reason and
   [other text](../Packages/AppTelemetry/README.md#decisions). A sync problem says
   only the request's path, status, and error code, or the record's type and why
   the server rejected it. Breadcrumbs of screens and taps lose their titles and
   labels, and requests leave none, since the app makes them all the while.
+- **Feedback** goes as Sentry user feedback, with its screenshots, which can show
+  tasks, shrunk as a task's photo is. It asks for no name or email, since the
+  user's ID says who sent it. The phone keeps feedback sent offline until it is
+  back online. A build that doesn't report shows the form but can't send.
 
 ## Checks
 
@@ -308,8 +315,9 @@ UI tests launch Honeydo Dev with environment settings that only Dev reads:
 `HONEYDO_LOCKED=1` fails the first try at it, as before the phone's first unlock,
 `HONEYDO_NOW` fixes its time, in milliseconds since the Unix epoch, and
 `HONEYDO_FAKE_SERVER` replaces the network with an in-process server, so no UI
-test needs a real one. The photo library then gives a made-up picture. The server
-names the two people Alex and Sam, and is one of:
+test needs a real one. The photo library then gives a made-up picture, and Send
+Feedback sends nowhere. The server names the two people Alex and Sam, and is one
+of:
 
 | Value | The server |
 | --- | --- |

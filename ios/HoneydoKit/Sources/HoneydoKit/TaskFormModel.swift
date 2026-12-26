@@ -13,7 +13,9 @@ public final class TaskFormModel: Identifiable {
   private let original: TaskDraft
   private let viewer: Person
   private let household: Household
-  private let onClose: @MainActor () -> Void
+  // Closes the form, or nil once a change has. A second tap can come before the form leaves the
+  // screen, and changes nothing.
+  @ObservationIgnored private var onClose: (@MainActor () -> Void)?
 
   init(
     household: Household,
@@ -119,8 +121,10 @@ public final class TaskFormModel: Identifiable {
 
   // Closes the form once a change to the lists goes through.
   private func finish(_ change: () throws -> Void) {
+    guard let onClose else { return }
     do {
       try change()
+      self.onClose = nil
       onClose()
     } catch {
       failure = error.localizedDescription

@@ -102,11 +102,7 @@ public final class ListModel {
   public func access(to task: TaskItem) -> TaskItem.Access { task.access(for: viewer) }
 
   // Opens the form for a new task, which starts on the list that shows.
-  public func add() {
-    form = TaskFormModel(household: household, viewer: viewer, task: nil, list: person) {
-      [weak self] in self?.form = nil
-    }
-  }
+  public func add() { openForm(for: nil, on: person) }
 
   // Opens a task to edit, or to read when that is all the person may do.
   public func open(_ task: TaskItem) {
@@ -114,7 +110,13 @@ public final class ListModel {
       reading = task.id
       return
     }
-    form = TaskFormModel(household: household, viewer: viewer, task: task, list: task.list) {
+    openForm(for: task, on: task.list)
+  }
+
+  // A second tap can come before the first one's form shows, and changes nothing.
+  private func openForm(for task: TaskItem?, on list: Person) {
+    guard form == nil else { return }
+    form = TaskFormModel(household: household, viewer: viewer, task: task, list: list) {
       [weak self] in self?.form = nil
     }
   }

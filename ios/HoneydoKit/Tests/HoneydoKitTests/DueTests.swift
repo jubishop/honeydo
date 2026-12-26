@@ -40,6 +40,16 @@ struct DueTests {
     #expect(time.text(at: noon, in: tokyo).replacing("\u{202F}", with: " ") == "Today, 6:00 AM")
   }
 
+  // Egypt's clocks go from midnight to 1:00 on April 30, 2027, so that day is an hour short.
+  @Test func aDayThatStartsLateIsStillADay() throws {
+    let cairo = calendar("Africa/Cairo")
+    for (today, tomorrow) in [("2027-04-29", "2027-04-30"), ("2027-04-30", "2027-05-01")] {
+      let now = try day(today).date(in: cairo) + 12 * hour
+      #expect(try day(tomorrow).text(at: now, in: cairo) == "Tomorrow", "\(today)")
+      #expect(try day(today).text(at: now + 24 * hour, in: cairo) == "Yesterday", "\(today)")
+    }
+  }
+
   @Test func readsWhatATaskHolds() throws {
     #expect(Due(.null) == nil)
     #expect(Due(.integer(milliseconds(noon))) == Due(at: noon))

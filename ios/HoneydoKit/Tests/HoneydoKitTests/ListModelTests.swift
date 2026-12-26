@@ -96,6 +96,38 @@ struct ListModelTests {
     }
   }
 
+  // A second tap can come before the form opens or closes on screen.
+  @Test func aDoubleTapActsOnce() throws {
+    try withHousehold { household, _ in
+      let model = opened(household)
+      model.add()
+      let new = try #require(model.form)
+      model.add()
+      #expect(model.form === new)
+      new.draft.title = "Dishes"
+      new.save()
+      new.save()
+      #expect(try household.open(.owner) == ["Dishes"])
+
+      let task = try household.task("Dishes")
+      model.open(task)
+      let edited = try #require(model.form)
+      model.open(task)
+      #expect(model.form === edited)
+      edited.draft.list = .second
+      edited.save()
+      edited.save()
+      #expect(edited.failure == nil)
+
+      try model.open(household.task("Dishes"))
+      let withdrawn = try #require(model.form)
+      withdrawn.delete()
+      withdrawn.delete()
+      #expect(withdrawn.failure == nil)
+      #expect(try household.open(.second).isEmpty)
+    }
+  }
+
   // The form stays open, with what the person typed.
   @Test func aFormForATaskThatIsGoneSaysSo() throws {
     try withHousehold { household, _ in

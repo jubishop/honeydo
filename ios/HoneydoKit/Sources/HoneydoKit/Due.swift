@@ -71,13 +71,8 @@ public enum Due: Hashable, Sendable {
       calendar: calendar,
       timeZone: calendar.timeZone
     )
-    let days = calendar.dateComponents(
-      [.day],
-      from: calendar.startOfDay(for: now),
-      to: calendar.startOfDay(for: date)
-    )
     let day =
-      switch days.day {
+      switch Day(date, in: calendar).days(after: Day(now, in: calendar), in: calendar) {
       case 0: "Today"
       case 1: "Tomorrow"
       case -1: "Yesterday"
@@ -118,11 +113,20 @@ public struct Day: Hashable, Sendable, Comparable {
   }
 
   func start(in calendar: Calendar) -> Date {
-    let parts = DateComponents(year: year, month: month, day: day)
-    guard let start = calendar.date(from: parts) else {
+    guard let start = calendar.date(from: parts()) else {
       preconditionFailure("The calendar has no \(text)")
     }
     return start
+  }
+
+  // How many days after another it is, from noon to noon, since a day can start late where the clocks
+  // change at midnight.
+  func days(after other: Day, in calendar: Calendar) -> Int? {
+    calendar.dateComponents([.day], from: other.parts(hour: 12), to: parts(hour: 12)).day
+  }
+
+  private func parts(hour: Int? = nil) -> DateComponents {
+    DateComponents(year: year, month: month, day: day, hour: hour)
   }
 
   public static func < (lhs: Day, rhs: Day) -> Bool {

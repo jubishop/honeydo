@@ -25,6 +25,14 @@ func header(_ name: String) -> HTTPField.Name {
 func withServer(
   _ body: @Sendable (any TestClientProtocol) async throws -> Void
 ) async throws {
+  let server = try HoneydoServer(ServerSettings(prefix: "HONEYDO", environment: names))
+  try await withServerDirectory { directory in
+    try await buildApplication(server, configuration(in: directory)).test(.router, body)
+  }
+}
+
+// Runs `body` with a directory for a server's files, which it removes afterward.
+func withServerDirectory(_ body: (URL) async throws -> Void) async throws {
   let directory = FileManager.default.temporaryDirectory
     .appending(path: "honeydo-server-tests-\(UUID().uuidString)")
   try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -35,13 +43,19 @@ func withServer(
       Issue.record("Couldn't remove \(directory.path): \(error)")
     }
   }
-  let server = try HoneydoServer(ServerSettings(prefix: "HONEYDO", environment: names))
-  let configuration = ServerConfiguration(
+  try await body(directory)
+}
+
+func configuration(
+  in directory: URL,
+  clock: any ServerClock = SystemClock()
+) -> ServerConfiguration {
+  ServerConfiguration(
     databasePath: directory.appending(path: "honeydo.sqlite").path,
     photosDirectory: directory.appending(path: "photos").path,
-    appKey: Phone.appKey
+    appKey: Phone.appKey,
+    clock: clock
   )
-  try await buildApplication(server, configuration).test(.router, body)
 }
 
 // Someone's phone, as the requests it sends.
@@ -51,14 +65,15 @@ struct Phone: Sendable {
   let client: any TestClientProtocol
   let person: Person
   // This install's own ID, which its clocks carry.
-  let id = UUID()
+  let id: UUID
   // What every request but the health check needs, and a fixed request ID, so that two answers
   // alike in all else are equal.
   var headers: HTTPFields
 
-  init(_ client: any TestClientProtocol, _ person: Person) {
+  init(_ client: any TestClientProtocol, _ person: Person, id: UUID = UUID()) {
     self.client = client
     self.person = person
+    self.id = id
     headers = [
       header(honeydo.headers.appKey): Self.appKey,
       header(honeydo.headers.client): "ios/1.0.0/1",

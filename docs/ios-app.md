@@ -100,13 +100,13 @@ icons.
 
 HoneydoKit's `AppDatabase` opens a GRDB `DatabasePool` at
 `Application Support/Database/Honeydo.sqlite` and runs its migrations at launch.
-It registers none yet, and they are to cover only the app's own tables. The
-outbox, the sync state, and whatever else the
-[shared sync bundle](architecture.md#shared-sync-code--2026-12-25) stores are
-the bundle's, as is the sync engine; the sync design says
-[what the app supplies](sync-design.md#the-phone). When the database can't open,
-the app shows why instead of its lists. Tests open their own database in a
-temporary directory.
+It registers none yet. They are to make and change every table in the database,
+using the [`app-sync` bundle's helpers](app-sync/README.md#its-database) for the
+tasks' and sync's own. The bundle never migrates the database, and its
+`PhoneStore` refuses to open on one whose migrations left out something it
+needs. What sync's own tables hold changes only in Project Starter, as the sync
+engine does. When the database can't open, the app shows why instead of its
+lists. Tests open their own database in a temporary directory.
 
 ## Sentry
 

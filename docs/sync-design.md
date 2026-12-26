@@ -553,15 +553,21 @@ database, whose `user_version` already counts its migrations, opens as it is.
 
 ### The phone
 
-**The app supplies** the tables it keeps beside the shared ones, its transport
-and time source for tests, and what to do with sync's problems, as Groceries
-does now.
+**The app supplies** the migrations that make and change every table in the
+phone's database, using the bundle's
+[helpers](app-sync/README.md#its-database) for the records' and sync's own, its
+transport and time source for tests, and what to do with sync's problems.
 
-**The shared code guarantees** that an edit made while the app isn't active,
-even one iOS launched it for, can run cycles until nothing waits to be sent, the
-full push that follows a restore included, or time runs out, and says which.
-Honeydo calls that from a notification's button and a background task. An app
-sees what sync changed by observing the database, so it needs no hook there.
+**The shared code guarantees:**
+
+- Its store refuses to open on a database whose migrations left out something it
+  needs.
+- An edit made while the app isn't active, even one iOS launched it for, can run
+  cycles until nothing waits to be sent, the full push that follows a restore
+  included, or time runs out, and says which. Honeydo calls that from a
+  notification's button and a background task.
+- An app sees what sync changed by observing the database, so it needs no hook
+  there.
 
 ### The harness
 

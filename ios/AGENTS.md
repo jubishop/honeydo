@@ -21,17 +21,17 @@ for the layout, variants, and commands. They adapt
 - **App key:** never commit the production app key; see where the
   [app key](../docs/ios-app.md#app-key) lives.
 - **Code placement:** `HoneydoKit` holds the app's logic: its settings, its
-  own tables, and `@Observable` view models. It builds for macOS as well as
+  database, and `@Observable` view models. It builds for macOS as well as
   iOS, for `swift test` on the Mac, so it imports UIKit only behind
   `#if canImport(UIKit)`. The app target holds SwiftUI views and the app
   lifecycle.
 - **Sync:** HoneydoKit is to build on the sync engine in Project Starter's
-  [shared sync bundle](../docs/architecture.md#shared-sync-code--2026-12-25).
-  The engine, the outbox, the sync state, and whatever else the bundle stores
-  are the bundle's, and change only in Project Starter.
-- **Database:** change the app's own tables only with a new migration in
-  `AppDatabase`. Never change a migration once a build that ran it has
-  shipped.
+  [`app-sync` bundle](../docs/app-sync/README.md#the-phone). The engine, and
+  what its own tables hold, change only in Project Starter.
+- **Database:** make and change every table only with a new migration in
+  `AppDatabase`, using the bundle's
+  [helpers](../docs/app-sync/README.md#its-database) for the tasks' and sync's
+  own. Never change a migration once a build that ran it has shipped.
 - **Dependencies:** GRDB, and Sentry through the `ios-app` bundle's
   AppTelemetry package, are the only third-party packages. Use the platform or
   small in-house code for everything else.

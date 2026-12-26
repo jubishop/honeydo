@@ -336,8 +336,7 @@ are [due today or overdue](#dates-and-times--2026-12-25), private ones included.
   says one push for each app,
   [another](https://developer.apple.com/documentation/updates/usernotifications)
   that collapse IDs allow several (checked 2026-12-25). In the worst case a
-  badge push replaces a waiting alert, whose task the badge and the app still
-  show.
+  badge push replaces a waiting alert, whose task the app still shows.
 
 ## Requests — 2026-12-25
 
@@ -488,10 +487,10 @@ its old member ID as its install ID.
 - Its own tables and migrations, in the same database.
 - **A merge hook,** called for each record a push changes, in the push's
   transaction once the record and its feed entries are saved. It gets the record
-  before, if any, and after, the fields the phone pushed with their clocks, and
-  the member, build, and time of arrival. It can read records and use the app's
-  tables, but not change records. If it throws, the whole push rolls back.
-  Honeydo's updates its notifications there.
+  before, if any, and after, the fields the phone pushed with their clocks, the
+  member, the client header, and the time of arrival. It can read records and use
+  the app's tables, but not change records. If it throws, the whole push rolls
+  back. Honeydo's updates its notifications there.
 - **A rotation hook,** in the transaction that rotates the feeds.
 - Its own routes, each saying whether it needs a member, and its own
   long-running services.
@@ -502,8 +501,8 @@ write in transactions, wait for the next commit, use the server's replaceable
 time source, and stop with the server.
 
 **Groceries'** merge hook keeps its `writes`, and its service is the daily sweep
-of its events. It has no rotation hook or routes of its own. Its database, whose
-`user_version` already counts its migrations, opens as it is.
+of its events and those writes. It has no rotation hook or routes of its own. Its
+database, whose `user_version` already counts its migrations, opens as it is.
 
 ### The phone
 

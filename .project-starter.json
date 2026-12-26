@@ -155,10 +155,12 @@
         "iPhone"
       ],
       "packageTests": [
+        "shared",
         "ios/HoneydoKit"
       ],
       "lintRoots": [
-        "ios"
+        "ios",
+        "shared"
       ],
       "checkedPaths": [
         "ios",

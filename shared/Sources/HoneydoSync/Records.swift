@@ -1,0 +1,78 @@
+import AppSync
+import Foundation
+
+// What Honeydo syncs: tasks, through a feed for each person that carries only those they may see,
+// so a private task never reaches the other person's phone.
+public let honeydo = SyncDefinition(
+  name: "Honeydo",
+  members: Person.allCases.map(\.id),
+  feeds: SyncFeeds(
+    readBy: Dictionary(uniqueKeysWithValues: Person.allCases.map { ($0.id, $0.feed) })
+  ) { feed, task in
+    // Until the server knows whose list a task is on, it can't tell who may see it.
+    guard let id = task.id(.list), let person = Person(id: id) else { return false }
+    return person.feed == feed || !task.isPrivate
+  },
+  types: [.task]
+)
+
+extension SyncRecord {
+  // Whether a task is hidden from the person whose list it isn't on. One that someone assigned
+  // never is, even marked private, so making it private on one phone while another assigns it
+  // leaves it visible to whoever assigned it.
+  public var isPrivate: Bool { bool(.markedPrivate) && id(.assignedBy) == nil }
+}
+
+extension RecordType {
+  // Something to do, on one person's list. Its ID is random.
+  public static let task = RecordType(
+    "task",
+    [
+      .title: .mutable(.name(SyncLimits.title)),
+      .note: .mutable(.text(SyncLimits.note)),
+      // The person whose list it is on.
+      .list: .mutable(.member(Person.allCases.map(\.id))),
+      // The person who assigned it. One that nobody did is its person's own.
+      .assignedBy: .mutable(.member(Person.allCases.map(\.id))),
+      .markedPrivate: .mutable(.bool),
+      // Its place in the list, whose greatest comes first, compared as text.
+      .position: .mutable(.digits(SyncLimits.position)),
+      .due: .mutable(.optional(.dateOrTime)),
+      .photo: .mutable(.optional(.photo)),
+      // When it was completed, or null while it is open.
+      .completedAt: .mutable(.optional(.integer)),
+      // Whether to notify its person at `due`, when that is a time.
+      .notifyWhenDue: .mutable(.bool),
+      // Another time to notify its person.
+      .notifyAt: .mutable(.optional(.integer)),
+      // Whether assigning it notifies its person at once.
+      .notifyNow: .mutable(.bool),
+      // Whether completing it notifies whoever assigned it.
+      .notifyWhenDone: .mutable(.bool),
+      // When a snoozed notification repeats.
+      .snoozedUntil: .mutable(.optional(.integer)),
+      .deleted: .mutable(.bool),
+    ]
+  ) { record throws(RejectionReason) in
+    // No place would be left between a position and the same one with a 0 after it.
+    if record.pushed.string(.position).hasSuffix("0") { throw .outsideLimits }
+  }
+}
+
+extension FieldName {
+  public static let title: FieldName = "title"
+  public static let note: FieldName = "note"
+  public static let list: FieldName = "list"
+  public static let assignedBy: FieldName = "assignedBy"
+  // What someone chose, which an assigned task ignores: `isPrivate` tells whether it is hidden.
+  public static let markedPrivate: FieldName = "private"
+  public static let position: FieldName = "position"
+  public static let due: FieldName = "due"
+  public static let photo: FieldName = "photo"
+  public static let completedAt: FieldName = "completedAt"
+  public static let notifyWhenDue: FieldName = "notifyWhenDue"
+  public static let notifyAt: FieldName = "notifyAt"
+  public static let notifyNow: FieldName = "notifyNow"
+  public static let notifyWhenDone: FieldName = "notifyWhenDone"
+  public static let snoozedUntil: FieldName = "snoozedUntil"
+}

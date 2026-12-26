@@ -1,0 +1,48 @@
+import AppSync
+import Foundation
+import HoneydoSync
+import Testing
+
+// What Honeydo gives the bundle to sync, whose names never change once phones and a server that
+// have shipped rely on them.
+struct DefinitionTests {
+  @Test func namesTheHeaders() {
+    #expect(honeydo.headers.appKey == "Honeydo-App-Key")
+    #expect(honeydo.headers.client == "Honeydo-Client")
+    #expect(honeydo.headers.member == "Honeydo-Member")
+    #expect(honeydo.headers.requestID == "Honeydo-Request-Id")
+  }
+
+  // Each person reads a feed of their own, and nobody else reads any.
+  @Test func givesEachPersonAFeed() {
+    #expect(honeydo.members == Person.allCases.map(\.id))
+    #expect(honeydo.feeds.names == ["owner", "second"])
+    #expect(honeydo.feeds.name(for: Person.owner.id) == "owner")
+    #expect(honeydo.feeds.name(for: Person.second.id) == "second")
+    #expect(honeydo.feeds.name(for: UUID()) == nil)
+  }
+
+  @Test func readsAFieldNeverWrittenAsEmpty() {
+    let expected: [String: FieldValue] = [
+      "title": .string(""), "note": .string(""), "list": .null, "assignedBy": .null,
+      "private": .bool(false), "position": .string(""), "due": .null, "photo": .null,
+      "completedAt": .null, "notifyWhenDue": .bool(false), "notifyAt": .null,
+      "notifyNow": .bool(false), "notifyWhenDone": .bool(false), "snoozedUntil": .null,
+      "deleted": .bool(false),
+    ]
+    #expect(honeydo.types.map(\.rawValue) == ["task"])
+    #expect(honeydo.typesInFeeds == [.task])
+    #expect(Set(RecordType.task.fieldNames.map(\.rawValue)) == Set(expected.keys))
+    let task = SyncRecord(type: .task, id: UUID())
+    for (field, value) in expected {
+      #expect(task.value(FieldName(rawValue: field)) == value, "\(field)")
+    }
+  }
+
+  // Anyone may change any field at any time.
+  @Test func hasNoImmutableField() {
+    for field in RecordType.task.fieldNames {
+      #expect(RecordType.task.rule(field)?.isImmutable == false, "\(field.rawValue)")
+    }
+  }
+}

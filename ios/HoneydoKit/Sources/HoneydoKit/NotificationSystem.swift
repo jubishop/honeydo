@@ -62,7 +62,7 @@ public protocol NotificationSystem: AnyObject {
 }
 
 // A button on a notification, which works without opening the app.
-public enum NotificationAction: String, CaseIterable, Sendable {
+public enum NotificationAction: String, CaseIterable, Codable, Sendable {
   case done = "DONE"
   case inAnHour = "IN_AN_HOUR"
   case tomorrow = "TOMORROW"

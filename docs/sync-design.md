@@ -339,7 +339,9 @@ in the time iOS gives it. In case that fails, it first asks iOS for a background
 task that needs a network, since iOS can suspend it once that time is up, and it
 cancels the request once the edit is sent. iOS chooses when the task runs, so
 the edit goes at the latest when the app is next opened. Until then the server
-doesn't know, so a snooze can come late.
+doesn't know, so a snooze can come late. A button pressed before the phone's first
+unlock after a restart, when the app can't read its database, makes its edit once
+it can, stamped with the time it was pressed.
 
 ### The badge — 2026-12-25
 

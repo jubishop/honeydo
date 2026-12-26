@@ -8,8 +8,14 @@ import HoneydoSync
 extension Household {
   // Completes a task or snoozes its reminder, as a notification's button says. The notification can
   // come before the phone has the task, which the write then waits for on the server. One that is
-  // done, gone, or on the other person's list by now stays as it is.
-  func perform(_ action: NotificationAction, on id: UUID) throws {
+  // done, gone, or on the other person's list by now stays as it is. `time` is when the button was
+  // pressed, if not now: its edit is as old as that among others, and a snooze counts from then.
+  func perform(_ action: NotificationAction, on id: UUID, at time: Date? = nil) throws {
+    var store = store
+    if let time {
+      // Without a device, the phone keeps its ID.
+      store = try PhoneStore(honeydo, writer: store.writer, device: nil, time: .fixed(time))
+    }
     try store.edit { edit in
       if let task = try edit.fetch(.task, id), !task.awaits(edit.member) { return }
       let value: (FieldName, Int) =

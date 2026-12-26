@@ -179,6 +179,12 @@ What sync's own tables hold changes only in Project Starter, as the sync
 engine does. When the database can't open, the app shows why instead of its
 lists. Tests open their own database in a temporary directory.
 
+iOS can launch the app before the phone's first unlock after a restart, as for a
+notification's button. Nothing can read the database then, and SQLite answers 23,
+authorization denied. HoneydoKit's `AppLaunch` waits, reporting nothing, and tries
+again when iOS says that the phone is unlocked, when someone opens the app, and
+when a notification or the background task needs the database.
+
 ## Sync
 
 `AppModel` is the app's state at the top. It makes the
@@ -221,6 +227,11 @@ HoneydoKit's `NotificationsModel` holds what the app does about them, on the
 and `FakeNotificationSystem` is for tests. `AppDelegate` passes it iOS's
 callbacks, which have to be in place before launch ends, since iOS may launch the
 app in the background for a button or the background task.
+
+A button pressed while the [database can't be read](#local-database) waits in
+`HeldActions.json` beside it, so its edit is made even if iOS ends the app first.
+That file has no protection of its own and names the task only by its ID. The edit
+is made as of when the button was pressed, so a snooze counts from then.
 
 `HONEYDO_APS_ENVIRONMENT` in each variant's `.xcconfig` file sets both the
 `aps-environment` entitlement in `Config/Honeydo.entitlements` and the
@@ -293,6 +304,7 @@ env -u SDKROOT xcodebuild test -project ios/Honeydo.xcodeproj \
 
 UI tests launch Honeydo Dev with environment settings that only Dev reads:
 `HONEYDO_FRESH_DATA=1` empties its database first, as at first launch,
+`HONEYDO_LOCKED=1` fails the first try at it, as before the phone's first unlock,
 `HONEYDO_NOW` fixes its time, in milliseconds since the Unix epoch, and
 `HONEYDO_FAKE_SERVER` replaces the network with an in-process server, so no UI
 test needs a real one. The photo library then gives a made-up picture. The server

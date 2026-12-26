@@ -58,6 +58,9 @@ hand-written pages to bypass failed checks.
   product decisions.
 - [Architecture](architecture.md): the stack, the shared sync code, private
   tasks, and notifications.
+- [Sync design](sync-design.md): a task's fields, what each phone receives, merge
+  outcomes, dates, notifications and the badge, and what the shared sync code must
+  let an app define.
 - [Running Honeydo](running-honeydo.md): the Apple and Sentry records, their
   identifiers, and where their secrets are kept.
 - [iOS app tooling](ios-app/README.md): Project Starter's `ios-app` bundle,

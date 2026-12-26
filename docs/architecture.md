@@ -7,7 +7,8 @@ status: current
 Honeydo is to be a Swift iPhone app and a Swift sync server on the VPS `knight`,
 modeled on [Groceries](https://github.com/jubishop/groceries) and sharing its
 sync code. None of it is built yet. The [product brief](product-brief.md)
-defines what it does.
+defines what it does, and the [sync design](sync-design.md) its data model, what
+each phone receives, and how notifications are scheduled and sent.
 
 The owner made these decisions on 2026-12-25, except those marked as the
 agent's.
@@ -32,7 +33,8 @@ automatically and is hard to debug.
 **Decision:** Groceries' sync code moves into a Project Starter bundle first,
 Groceries moves onto it, and Honeydo is built on it. It covers what isn't about
 groceries: clocks, merging, the phone's offline queue and sync engine, and the
-server's change feed.
+server's change feed. The sync design lists
+[what it must let an app define](sync-design.md#what-the-shared-code-must-let-an-app-define).
 
 **Why:** The owner wants no second copy to drift, as with the `ios-app` and
 `vps-service` bundles. The accepted cost is that Honeydo waits for it, and that
@@ -44,8 +46,10 @@ recommended for a sooner v1.
 ### Private tasks never leave the server — 2026-12-25
 
 **Decision (agent):** The server sends each phone only the tasks its person may
-see, so a private task never reaches the other phone, and one made private after
-the other phone has it disappears there. The app alone decides
+see, through
+[a change feed for each person](sync-design.md#what-each-phone-receives--2026-12-25),
+so a private task never reaches the other phone, and one made private after the
+other phone has it disappears there. The app alone decides
 [who may change what](product-brief.md#each-persons-own-list--2026-12-25): the
 server accepts any change from either phone.
 
@@ -59,12 +63,13 @@ would add failures for a phone to recover from and protect nothing.
 
 **Decision (agent):** The server sends all notifications through Apple's push
 service, including those at a task's chosen times, rather than the phone scheduling its
-own. It also sends the badge's count, which changes at midnight with no edit.
+own. It also sends the badge's count, which changes at midnight with no edit. The
+sync design says [how](sync-design.md#scheduling-notifications--2026-12-25).
 
 **Why:** A phone that hasn't opened the app since a task was assigned doesn't
 know of the task, so it couldn't schedule its notification. One sender also
-can't notify twice. The accepted cost is that a task created offline can't
-notify until the phone syncs.
+can't notify twice. The accepted cost is that a task created or snoozed offline
+can't notify until the phone syncs.
 
 ### App key gate — 2026-12-25
 

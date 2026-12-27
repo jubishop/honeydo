@@ -129,6 +129,36 @@ struct PrivacyTests {
     }
   }
 
+  // Ann completes and edits Ben's tasks, and deletes one, while he hides them. What she did reaches his
+  // phones, and she learns nothing more of them, whichever phone syncs first.
+  @Test(arguments: [false, true])
+  func tasksChangedWhileTheirPersonHidesThemStayHidden(isBenFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      for title in ["Gift", "Rake", "Gutters"] { try ben.add(title, to: .second) }
+      #expect(try await server.settle(ben, ann, other) == [])
+      ben.time.set(10)
+      for title in ["Gift", "Rake", "Gutters"] {
+        try ben.edit(title) {
+          $0.isPrivate = true
+          $0.title = "Secret \(title)"
+        }
+      }
+      ann.time.set(20)
+      try ann.complete("Gift")
+      try ann.edit("Rake") { $0.note = "By the shed" }
+      try ann.delete("Gutters")
+      let order = isBenFirst ? [ben, ann, other] : [ann, ben, other]
+      #expect(try await server.settle(order[0], order[1], order[2]) == [])
+      #expect(try ann.records().isEmpty)
+      for phone in [ben, other] {
+        #expect(try phone.completed(.second) == ["Secret Gift"])
+        #expect(try phone.task("Secret Gift").completedBy == .owner)
+        #expect(try phone.open(.second) == ["Secret Rake"])
+        #expect(try phone.task("Secret Rake").note == "By the shed")
+      }
+    }
+  }
+
   // Ben hides his task while Ann, who hasn't heard, moves it to her list. It stays there, and on his
   // phones too, whichever was first and whichever phone syncs first.
   @Test(arguments: [false, true], [false, true])

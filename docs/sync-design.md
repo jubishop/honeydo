@@ -312,6 +312,7 @@ told it is done.
 | Moved by both people to their own list, as after one had sent it to the other | On the list of whoever moved it last, as their own |
 | Completed while the other person moves it to their own list | On that list, in Completed, with who did it |
 | Made private while the other person moves it to their own list | On that list, visible to both, whichever was later |
+| Made private while the other person edits, completes, or deletes it | Hidden from them all the same, with what they did |
 | Completed on one phone and assigned back on another of the same person's | On the other list, in Completed |
 | Given a start on one phone and an earlier due date on another | It waits for its start |
 | Snoozed while its assigner changes when it is due | It notifies at the new time, and at the snooze's too if that was the later edit |

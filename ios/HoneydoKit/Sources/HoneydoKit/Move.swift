@@ -38,4 +38,15 @@ public enum Move: CaseIterable, Sendable {
     case .toBottom: return nil
     }
   }
+
+  // Which of these a drag moved, and which it goes just before, or nil for the end, from the offsets
+  // that SwiftUI's `onMove` reports.
+  static func drag(
+    from offsets: IndexSet,
+    to place: Int,
+    in order: [UUID]
+  ) -> (id: UUID, next: UUID?)? {
+    guard let index = offsets.first, order.indices.contains(index) else { return nil }
+    return (order[index], order.indices.contains(place) ? order[place] : nil)
+  }
 }

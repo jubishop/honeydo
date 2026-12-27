@@ -1,5 +1,6 @@
 import HoneydoKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 // One person's list, which a control at the top switches between the two people's: its open tasks,
 // which a long press picks up to drag, and collapsed groups of those that are still to start, those that
@@ -67,8 +68,13 @@ struct ListView: View {
     if let list = model.list {
       List {
         Section {
-          ForEach(list.open) { TaskRow(task: $0, model: model) }
-            .reorderable()
+          ForEach(list.open) { task in
+            // Only a draggable row tells the list below that a drag starts and ends.
+            TaskRow(task: task, model: model).draggable(DraggedTask(id: task.id))
+          }
+          // `reorderable()` now and then reports the place before the last that a drag passed, when an
+          // unfolded checklist makes that one's row tall.
+          .onMove { model.moveTask(at: $0, to: $1) }
         }
         if !list.upcoming.isEmpty {
           Section {
@@ -97,13 +103,6 @@ struct ListView: View {
           }
         }
       }
-      .reorderContainer(for: TaskItem.self) { difference in
-        guard let task = difference.sources.first else { return }
-        switch difference.destination.position {
-        case .before(let next): model.move(task, before: next)
-        case .end: model.move(task, before: nil)
-        }
-      }
       .onDragSessionUpdated { session in
         switch session.phase {
         case .initial, .active, .ending: model.setDragging(true)
@@ -117,6 +116,15 @@ struct ListView: View {
         }
       }
     }
+  }
+}
+
+// What a drag of a task carries, which nothing outside this app can take.
+private struct DraggedTask: Codable, Transferable {
+  let id: UUID
+
+  static var transferRepresentation: some TransferRepresentation {
+    CodableRepresentation(contentType: .data).visibility(.ownProcess)
   }
 }
 

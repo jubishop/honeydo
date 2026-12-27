@@ -230,8 +230,16 @@ public final class ListModel {
     update(lists)
   }
 
-  // Moves an open task on the list that shows to just before another, or to the end for nil.
-  public func move(_ id: UUID, before next: UUID?) {
+  // Moves an open task on the list that shows as a drag reports it.
+  public func moveTask(at offsets: IndexSet, to place: Int) {
+    guard let ids = list?.open.map(\.id),
+      let (id, next) = Move.drag(from: offsets, to: place, in: ids)
+    else { return }
+    move(id, before: next)
+  }
+
+  // Moves one to just before another, or to the end for nil.
+  private func move(_ id: UUID, before next: UUID?) {
     guard id != next else { return }
     setDragging(false)
     perform { try household.move(id, before: next) }

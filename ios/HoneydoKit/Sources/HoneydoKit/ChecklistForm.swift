@@ -75,12 +75,11 @@ extension TaskFormModel {
     draft.checklist.insert(item, at: place ?? draft.checklist.endIndex)
   }
 
-  // Moves the item at this offset to just before the one that is at another, or to the end for one past
-  // the last, as a drag reports it.
+  // Moves an item as a drag reports it.
   public func moveItem(at offsets: IndexSet, to place: Int) {
     let ids = draft.checklist.map(\.id)
-    guard let moved = offsets.first else { return }
-    moveItem(ids[moved], before: place < ids.count ? ids[place] : nil)
+    guard let (id, next) = Move.drag(from: offsets, to: place, in: ids) else { return }
+    moveItem(id, before: next)
   }
 
   // The ways an item can move from where it is.

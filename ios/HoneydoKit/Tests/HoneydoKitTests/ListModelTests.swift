@@ -278,6 +278,23 @@ struct ListModelTests {
     }
   }
 
+  // A drag reports where the task was and which place it goes before, of those on the list as it was.
+  @Test func aDragMovesATaskToAnyPlace() throws {
+    try withHousehold { household, _ in
+      for title in ["Three", "Two", "One"] { try household.add(title) }
+      let model = opened(household)
+      for (from, to, order) in [
+        (0, 3, ["Two", "Three", "One"]), (2, 0, ["One", "Two", "Three"]),
+        (1, 1, ["One", "Two", "Three"]), (1, 2, ["One", "Two", "Three"]),
+        (0, 2, ["Two", "One", "Three"]),
+      ] {
+        model.moveTask(at: [from], to: to)
+        #expect(try household.open(.owner) == order, "\(from) to \(to)")
+        model.timeChanged()
+      }
+    }
+  }
+
   // What arrives during a drag shows once the person lets go, so nothing moves under their finger.
   @Test(.timeLimit(.minutes(1))) func aDragHoldsBackWhatArrives() async throws {
     try await withAsyncHousehold { household in

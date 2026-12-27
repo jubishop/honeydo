@@ -76,6 +76,10 @@ task. The agent chose how on 2026-12-26, for
   can't be taken back. The row for how often opens two wheels, and Add Date a
   calendar, beneath it (agent, 2026-12-26, as are the next two, for
   [jubishop/honeydo#43](https://github.com/jubishop/honeydo/issues/43)).
+- **Large text:** at the accessibility text sizes, the form's menus of choices, List
+  and "If one is missed", become rows beneath their label, since a menu's button
+  would cut a long choice short (agent, 2026-12-27, for
+  [jubishop/honeydo#61](https://github.com/jubishop/honeydo/issues/61)).
 - **A repeating task's row** ends with the repeat symbol, and VoiceOver says
   "Repeats". In Completed it says the day it was last done, and by whom as other
   tasks do. Its circle puts that back, and it has no swipe, since the task itself

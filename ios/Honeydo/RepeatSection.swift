@@ -19,7 +19,7 @@ struct RepeatSection: View {
       if model.repeats != .never { interval }
       if model.repeats == .onSchedule {
         days
-        Picker("If one is missed", selection: $model.missed) {
+        ChoicePicker(label: "If one is missed", selection: $model.missed) {
           ForEach(RepeatRule.Missed.allCases, id: \.self) { Text($0.label).tag($0) }
         }
       }

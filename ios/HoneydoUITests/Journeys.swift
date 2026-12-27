@@ -8,7 +8,7 @@ extension XCUIApplication {
   // garden", which starts in three days, on their own list. The first two have the same photo.
   // Feedback goes nowhere. iOS asks nothing about notifications, which are "allowed" or "denied".
   // `tapped` is the ID of a task whose notification launches the app. `locked` launches it as before
-  // the phone's first unlock after a restart.
+  // the phone's first unlock after a restart. `largestText` launches it at the largest text size.
   @MainActor
   static func honeydo(
     fresh: Bool = true,
@@ -16,9 +16,15 @@ extension XCUIApplication {
     server: String = "accepting",
     notifications: String = "allowed",
     tapped: String? = nil,
-    locked: Bool = false
+    locked: Bool = false,
+    largestText: Bool = false
   ) -> XCUIApplication {
     let app = XCUIApplication()
+    if largestText {
+      app.launchArguments = [
+        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+      ]
+    }
     if fresh { app.launchEnvironment["HONEYDO_FRESH_DATA"] = "1" }
     app.launchEnvironment["HONEYDO_FAKE_SERVER"] = server
     if let now {
@@ -183,8 +189,10 @@ extension XCUIApplication {
   func reveal(_ element: XCUIElement) {
     let (start, end) = (CGVector(dx: 0.02, dy: 0.5), CGVector(dx: 0.02, dy: 0.35))
     var drags = 0
-    while drags < 12, !element.isHittable,
-      !element.wait(for: \.isHittable, toEqual: true, timeout: 1)
+    // XCTest retries for seconds before it calls a missing element out of reach.
+    while drags < 12,
+      !(element.exists || element.waitForExistence(timeout: 1))
+        || !(element.isHittable || element.wait(for: \.isHittable, toEqual: true, timeout: 1))
     {
       drags += 1
       coordinate(withNormalizedOffset: start)

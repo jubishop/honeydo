@@ -126,6 +126,26 @@ final class RepeatFormTests: XCTestCase {
   }
 }
 
+final class LargestTextTests: XCTestCase {
+  override func setUp() {
+    continueAfterFailure = false
+  }
+
+  // Each choice has a row of the form, where a menu's button would cut it short.
+  @MainActor
+  func testTheFormShowsEveryChoice() throws {
+    let app = XCUIApplication.honeydo(now: try XCTUnwrap(tuesdayNoon.date), largestText: true)
+    app.choose("Alex")
+    app.startTask("Change the filters")
+    for list in ["Mine", "Sam's"] { app.pickRow(list) }
+    app.repeatTask("On a schedule")
+    for choice in ["Keep it overdue", "Move to the new date", "Do every one"] {
+      app.pickRow(choice)
+    }
+    app.finishForm("Assign")
+  }
+}
+
 final class RepeatYearlyTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -176,6 +196,8 @@ extension XCUIApplication {
     let choice = segmentedControls.buttons[way]
     reveal(choice)
     choice.tap()
+    // The due date that a schedule adds can push it off the screen.
+    reveal(choice)
     XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 10))
   }
 
@@ -205,6 +227,15 @@ extension XCUIApplication {
     menu.tap()
     XCTAssertTrue(buttons[choice].waitForExistence(timeout: 10))
     buttons[choice].tap()
+  }
+
+  // Chooses one of the form's rows.
+  @MainActor
+  fileprivate func pickRow(_ choice: String) {
+    let row = collectionViews.buttons[choice].firstMatch
+    reveal(row)
+    row.tap()
+    XCTAssertTrue(row.wait(for: \.isSelected, toEqual: true, timeout: 10))
   }
 
   // The words under the form's Repeat section, which can be below the screen.

@@ -18,6 +18,23 @@ public struct TaskDraft: Equatable, Sendable {
     var at: Int?
   }
 
+  // An item of the checklist.
+  public struct Item: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public var text: String
+    // Whether it was checked off before it was saved. One that is saved already is checked off at once,
+    // whatever becomes of the form.
+    var isChecked = false
+
+    init(id: UUID = UUID(), text: String = "") {
+      self.id = id
+      self.text = text
+    }
+
+    var isEmpty: Bool { SyncText.trimmed(text).isEmpty }
+    var isTooLong: Bool { SyncText.trimmed(text).count > SyncLimits.item.upperBound }
+  }
+
   public var title = ""
   public var note = ""
   // Whose list it goes on. Another's than the task's assigns it.
@@ -81,6 +98,8 @@ public struct TaskDraft: Equatable, Sendable {
   // For a task that the other person assigned to this one, the reminders it has on the list it isn't on.
   // Assigned back, it starts with none.
   private var otherReminders: Reminders?
+  // An empty one isn't saved.
+  var checklist: [Item] = []
   // Nil leaves the task's photo as it is, whatever another phone made of it since the form opened.
   public var photo: PhotoEdit?
 
@@ -101,6 +120,7 @@ public struct TaskDraft: Equatable, Sendable {
     notifyWhenDue = task.notifyWhenDue && hasDueTime
     notifyAt = task.notifyAt
     (movedFrom, usual) = (task.movedFrom, task.usual)
+    checklist = task.checklist.map { Item(id: $0.id, text: $0.text) }
     if task.list == person, task.assignedBy != nil { otherReminders = Reminders() }
   }
 
@@ -135,11 +155,15 @@ public struct TaskDraft: Equatable, Sendable {
     return repeats.changed(repeats.changed(original.turn, to: moved), to: turn)
   }
 
-  // The same, with what else the form holds.
+  // The same, with what else the form holds that saving would write.
   func settled(over original: TaskDraft) -> TaskDraft {
     var draft = self
     let turn = turn(over: original)
     (draft.movedFrom, draft.usual) = (turn.movedFrom, turn.usual)
+    draft.checklist = checklist.filter { !$0.isEmpty }
+    for index in draft.checklist.indices {
+      draft.checklist[index].text = SyncText.trimmed(draft.checklist[index].text)
+    }
     return draft
   }
 
@@ -148,11 +172,13 @@ public struct TaskDraft: Equatable, Sendable {
 
   var hasValidTitle: Bool { SyncLimits.title.contains(SyncText.trimmed(title).count) }
   var hasValidNote: Bool { SyncText.trimmed(note).count <= SyncLimits.note }
+  var hasValidItems: Bool { !checklist.contains(where: \.isTooLong) }
 
   // Without the spaces around its text.
   fileprivate func checked() throws -> TaskDraft {
     guard hasValidTitle else { throw Household.Failure.invalidTitle }
     guard hasValidNote else { throw Household.Failure.invalidNote }
+    guard hasValidItems else { throw Household.Failure.invalidItem }
     var draft = self
     draft.title = SyncText.trimmed(title)
     draft.note = SyncText.trimmed(note)
@@ -182,7 +208,9 @@ extension Household {
       } else if draft.isPrivate {
         values[.markedPrivate] = .bool(true)
       }
-      edit.write(.task, UUID(), values)
+      let task = SyncRecord(type: .task, id: UUID())
+      edit.write(.task, task.id, values)
+      write(draft.checklist, over: [], to: task, in: &edit)
     }
   }
 
@@ -263,6 +291,7 @@ extension Household {
         values[.usual] = draft.turn.values[.usual]
       }
       if !values.isEmpty { edit.write(.task, id, values) }
+      write(draft.checklist, over: original.checklist, to: record, in: &edit)
     }
   }
 

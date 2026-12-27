@@ -39,6 +39,36 @@ final class VoiceOverTests: XCTestCase {
     XCTAssertEqual(try voiceOver.actions(until: "Put Back", in: app), ["Put Back"])
   }
 
+  // Double taps unfold the items and check one off, as each then says, and the form's items offer to move
+  // and to go.
+  @MainActor
+  func testReadsAndArrangesAChecklist() throws {
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
+    app.choose("Alex")
+    app.show("Sam's")
+    app.buttons["Upcoming (1)"].tap()
+    XCTAssertTrue(app.task("Plan the garden").waitForExistence(timeout: 10))
+
+    let voiceOver = try startVoiceOver()
+    let count = app.buttons["Checklist of Plan the garden"]
+    var heard = try voiceOver.moveForward(to: count.label)
+    XCTAssertEqual(heard.last?.contains("1 of 2 done, collapsed"), true, "\(heard)")
+    count.doubleTap()
+    XCTAssertTrue(count.wait(for: \.text, toEqual: "1 of 2 done, expanded", timeout: 10))
+    heard = try voiceOver.moveForward(to: "Order seeds")
+    XCTAssertTrue(heard.contains { $0.contains("Measure the beds Checked") }, "\(heard)")
+    XCTAssertEqual(heard.last?.hasPrefix("Order seeds Not checked"), true, "\(heard)")
+    app.buttons["Order seeds"].doubleTap()
+    XCTAssertTrue(count.wait(for: \.text, toEqual: "2 of 2 done, expanded", timeout: 10))
+
+    app.task("Plan the garden").doubleTap()
+    XCTAssertTrue(app.buttons["Uncheck Order seeds"].waitForExistence(timeout: 10))
+    heard = try voiceOver.moveForward(to: "Item Order seeds")
+    XCTAssertTrue(heard.contains { $0.contains("Uncheck Order seeds") }, "\(heard)")
+    let actions = try voiceOver.actions(until: "Move to Top", in: app)
+    XCTAssertEqual(actions, ["Remove", "Move Up", "Move to Top"])
+  }
+
   @MainActor
   private func startVoiceOver() throws -> XCUIVoiceOverService {
     let voiceOver = XCUIDevice.shared.voiceOverService

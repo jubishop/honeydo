@@ -262,7 +262,7 @@ struct ListModelTests {
       #expect(try model.moves(of: household.task("Two")) == [.up, .down, .toTop, .toBottom])
       #expect(try model.moves(of: household.task("Three")) == [.up, .toTop])
       for (move, order) in [
-        (ListModel.Move.down, ["Two", "One", "Three"]), (.toBottom, ["Two", "Three", "One"]),
+        (Move.down, ["Two", "One", "Three"]), (.toBottom, ["Two", "Three", "One"]),
         (.up, ["Two", "One", "Three"]), (.toTop, ["One", "Two", "Three"]),
       ] {
         try model.move(household.task("One"), move)

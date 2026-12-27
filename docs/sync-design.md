@@ -35,7 +35,9 @@ follows from
 [either person changing any task](product-brief.md#either-person-can-change-any-task--2026-12-26),
 for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48), and from
 [keeping deleted ones](#deleted-tasks--2026-12-26), for
-[jubishop/honeydo#49](https://github.com/jubishop/honeydo/issues/49). They
+[jubishop/honeydo#49](https://github.com/jubishop/honeydo/issues/49), and
+[checklists](#checklists--2026-12-26), for
+[jubishop/honeydo#47](https://github.com/jubishop/honeydo/issues/47). They
 rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -95,6 +97,7 @@ leave one person's private edits to be sent as the other.
 | `usual` | The `start`, `due`, and `notifyAt` that later turns go on from, when they aren't that turn's own, or `null` | They are its own |
 | `history` | When it was done, and what putting it back takes | Never done as a repeating task |
 | `photo` | A photo address or `null` | No photo |
+| `checklist` | Its [items](#checklists--2026-12-26) | No checklist |
 | `completedAt` | When it was completed, or `null` | Open |
 | `completedBy` | The person who completed it, or did a repeating task the last time | Not known |
 | `notifyWhenStarts` | Boolean | Off |
@@ -137,11 +140,13 @@ through a merge.
 | Assign back | The same as assigning. The form starts with every switch off |
 | Move to one's own list | The same as assigning, with oneself in both `list` and `assignedBy`, `notifyNow` and `notifyWhenDone` off, and `private` as the form shows it |
 | Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be. A new date for a scheduled turn also writes [`movedFrom` and `usual`](#repeating-tasks--2026-12-26), and a new `start` or `notifyAt` writes `usual` when the turn has one |
+| Check off an item, or uncheck it | `done` of that item in `checklist` |
+| Save a changed checklist, in adding or editing a task | In `checklist`, each new item's `text` and `position`, with `done: true` if it is checked; each reworded item's `text`; each moved item's `position`; and the removal of each one taken out |
 | Make private, or visible again | `private`, and `assignedBy`: oneself, if one moved it to one's own list |
 | Complete | `completedAt`: now; `completedBy`: oneself |
 | Put back | `completedAt: null`. The task returns to its old place |
-| Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those that it or this turn has; `history` with the time added; `completedBy`: oneself; `completedAt: null`; `snoozedUntil: null`; a `position` on top if the next start is ahead |
-| Put a repeating task back | `history` without its last time; the `start`, `due`, `notifyAt`, `movedFrom`, and `usual` from before that, and the `position` if checking it off moved it; `completedBy`: whoever did it the time before, if known; `snoozedUntil: null` |
+| Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those that it or this turn has; `history` with the time added; `completedBy`: oneself; `completedAt: null`; `snoozedUntil: null`; `done: false` for every item of `checklist`; a `position` on top if the next start is ahead |
+| Put a repeating task back | `history` without its last time; the `start`, `due`, `notifyAt`, `movedFrom`, and `usual` from before that, and the `position` if checking it off moved it; `completedBy`: whoever did it the time before, if known; `snoozedUntil: null`; `done` for every item of `checklist`, as it was before that, if known |
 | Delete one turn of it | What checking it off writes, but `history` and `completedBy` |
 | Delete | `deleted: true`; `deletedBy`: oneself |
 | Put a deleted task back | `deleted: false`. The task returns to its old place |
@@ -212,7 +217,8 @@ The server rejects a malformed rule. A phone shows a task whose rule it can't re
 as an ordinary one.
 
 **The history** holds the times the task was done, and what the task had before
-each of the last ten, with who had done it the time before, if known:
+each of the last ten, with who had done it the time before, if known, and the IDs
+of the checked items if it had a [checklist](#checklists--2026-12-26):
 
 ```json
 {
@@ -223,7 +229,8 @@ each of the last ten, with who had done it the time before, if known:
       "due": "2026-12-28",
       "movedFrom": "2026-12-29",
       "usual": {"start": null, "due": "2026-12-29", "notifyAt": null},
-      "completedBy": "0873F8F2-9202-4FCF-BA24-F47D6801F3B3"
+      "completedBy": "0873F8F2-9202-4FCF-BA24-F47D6801F3B3",
+      "checked": ["5B0C8A57-6A8E-4C0B-9C55-1B8B7F2F7C11"]
     }
   ]
 }
@@ -257,6 +264,41 @@ decides who may see a record from that record alone.
 
 **Rejected:** writing each missed turn as it passes, since two phones and the
 server would each write it, and a private task's phone may be off for weeks.
+
+## Checklists — 2026-12-26
+
+**Decision (agent):** A task's `checklist` is a
+[field of items](app-sync/README.md#items), which merges each field of each item by
+itself. An item's ID is random, and its fields are:
+
+| Field | Value | Absent means |
+| --- | --- | --- |
+| `text` | Text of 1 to 200 characters | The phone doesn't have the item yet, so the app doesn't show it |
+| `done` | Boolean | Not checked |
+| `position` | Its place, a string of digits like a [task's](#order-of-a-list--2026-12-25) | Above every item that has one |
+
+- **The least position comes first,** unlike a list's. So items that go at the end
+  take keys that begin with the action's time, and two people's settle as if they
+  had been added in turn.
+- **Between two items,** new or moved ones take keys in that gap. Saving gives keys
+  only to those, unless one would pass 100 digits, when all get new ones.
+- **The form saves** what changed since it opened, against the items that the phone
+  holds by then. An item the other person added stays, and one they removed stays
+  gone.
+- **The app adds up to 100 items, and the server takes 200,** so two phones that
+  each add items offline never pass that. The server refuses a push that does.
+- **A removal is for good** and wins over any other write to its item.
+- **For the next turn,** checking off a repeating task writes `done: false` for
+  every item, those already unchecked included. So a check that the other phone
+  made earlier, and sends later, doesn't stay for the next turn.
+- **A build from before checklists** syncs, and leaves them alone. An updated phone
+  gets those of the tasks it already held. When such a build checks off a
+  repeating task, its items stay as they are, and the checks kept for earlier
+  turns are lost, so putting one of those back leaves the items' checks alone.
+
+**Rejected:** a record for each item. A
+[feed](#what-each-phone-receives--2026-12-25) decides who may see a record from
+that record alone, which wouldn't tell that its task is private.
 
 ## Deleted tasks — 2026-12-26
 
@@ -357,6 +399,13 @@ told it is done. One that is deleted waits in
 | Marked done from a notification for a turn that is done by then, or that made way for the next | Nothing changes |
 | Marked done from a notification before the phone hears that its assigner moved the turn | Checked off |
 | Made private on one phone and assigned on another of the same person's | Assigned, and so visible. Each person is told what they would be had nobody hidden it |
+| Different items of a checklist checked off by both people | Both checked |
+| An item checked off while the other person rewords or moves it | Checked, with the edit |
+| An item checked off or reworded while the other person removes it | Removed |
+| Items added to a checklist by both people | Both, those added later below |
+| A checklist reordered while the other person adds an item | Both |
+| An item checked off while the other person completes or deletes the task | Both. Put back, the task has the check |
+| An item of a repeating task checked off while the other person checks off the task | Unchecked for the next turn, unless the item was checked off later |
 | A list dragged on one phone while the other person assigns to it | Both, with the new task above whatever was placed before it was assigned |
 | A list sorted while the other person assigns to it | The new task goes above the sorted ones if it was assigned later, and otherwise right below them |
 | One task dragged on two phones | The later drag |

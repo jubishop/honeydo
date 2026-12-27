@@ -36,20 +36,14 @@ public final class ListModel {
     fileprivate func task(_ id: UUID) -> TaskItem? { own.task(id) ?? other.task(id) }
   }
 
-  // A way to move a task without dragging it, as VoiceOver offers.
-  public enum Move: CaseIterable, Sendable {
-    case up
-    case down
-    case toTop
-    case toBottom
-  }
-
   public private(set) var state = State.loading
   // Whose list shows.
   public var person: Person
   // The form for a new task or one being edited, while it is open.
   public var form: TaskFormModel?
   public var failure: String?
+  // The tasks whose checklists show beneath them, which no other phone hears of.
+  private var unfolded: Set<UUID> = []
   private let viewer: Viewer
   private let household: Household
   private let sleeper: any SyncSleeper
@@ -105,11 +99,11 @@ public final class ListModel {
     show(lists)
   }
 
-  // Shows the lists. The form of an open task keeps what it opened with, except that its photo follows
-  // the task's.
+  // Shows the lists. The form of an open task keeps what it opened with, except that its photo and checks
+  // follow the task's.
   private func show(_ lists: Lists) {
     state = .shown(lists)
-    form?.followPhoto(lists.task)
+    form?.follow(lists.task)
     openTapped()
     awaitChange(lists.nextChange(in: household.calendar))
   }
@@ -185,6 +179,15 @@ public final class ListModel {
     perform { try household.setCompleted(task.id, completed) }
   }
 
+  public func isUnfolded(_ task: TaskItem) -> Bool { unfolded.contains(task.id) }
+
+  // Shows a task's checklist beneath it, or hides it again.
+  public func toggleChecklist(of task: TaskItem) { unfolded.formSymmetricDifference([task.id]) }
+
+  public func setChecked(_ item: ChecklistItem, of task: TaskItem, _ checked: Bool) {
+    perform { try household.setChecked(item.id, of: task.id, checked) }
+  }
+
   // Deletes a task. A repeating one goes with every turn.
   public func delete(_ task: TaskItem) {
     perform { try household.delete(task.id) }
@@ -236,25 +239,13 @@ public final class ListModel {
 
   // The ways an open task on the list that shows can move from where it is.
   public func moves(of task: TaskItem) -> [Move] {
-    guard let open = list?.open, let index = open.firstIndex(where: { $0.id == task.id }) else {
-      return []
-    }
-    return Move.allCases.filter { move in
-      switch move {
-      case .up, .toTop: index > 0
-      case .down, .toBottom: index < open.count - 1
-      }
-    }
+    guard let list else { return [] }
+    return Move.all(of: task.id, in: list.open.map(\.id))
   }
 
   public func move(_ task: TaskItem, _ move: Move) {
-    guard let ids = list?.open.map(\.id), let index = ids.firstIndex(of: task.id) else { return }
-    switch move {
-    case .up: self.move(task.id, before: ids[..<index].last)
-    case .down: self.move(task.id, before: ids.dropFirst(index + 2).first)
-    case .toTop: self.move(task.id, before: ids.first)
-    case .toBottom: self.move(task.id, before: nil)
-    }
+    guard let ids = list?.open.map(\.id), ids.contains(task.id) else { return }
+    self.move(task.id, before: move.next(for: task.id, in: ids))
   }
 
   // Whether a task is still to start, as of now.

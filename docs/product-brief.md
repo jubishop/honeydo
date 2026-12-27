@@ -144,8 +144,9 @@ one with no sorting.
 **Decision:** A task has a title, and optionally a note, a
 [start date](#start-dates-and-upcoming--2026-12-26) and a due date, each with or
 without a time, a [repeat](#repeating-tasks--2026-12-26),
-[notifications](#notifications-chosen-task-by-task--2026-12-25), and a photo. It
-shows who assigned it when the other person did.
+[notifications](#notifications-chosen-task-by-task--2026-12-25), a photo, and a
+[checklist](#checklists--2026-12-26). It shows who assigned it when the other
+person did.
 A task holds one photo, uncropped (agent). Completed tasks leave the list for a
 collapsed Completed group, where they can be put back (agent), and which says
 [who did one](#either-person-can-change-any-task--2026-12-26). A due time is one
@@ -157,6 +158,55 @@ today (agent).
 from the extras the agent offered, and left out groups or tags. Repeating tasks,
 which the agent had recommended, waited until the owner asked for them on
 2026-12-26.
+
+### Checklists — 2026-12-26
+
+**Decision:** Any task can hold a checklist, items to check off one by one inside
+the task. A task without items looks and works as if there were no checklists.
+
+- **On the list,** a task with items shows how many are done, such as "2 of 5".
+  Tapping that unfolds the items, to check off right there.
+- **In the open task** they can be checked off too.
+- **Checking off the last item** leaves the task open, at "5 of 5". Someone checks
+  off the task itself.
+- **Both people** can check off, write, reorder, and remove the items of any task
+  they can see, as they can
+  [change anything else on it](#either-person-can-change-any-task--2026-12-26).
+
+The rest is the agent's. For the items:
+
+- **An item** has text of up to 200 characters and a check, and nothing else, such
+  as a date or a photo. A task holds up to 100.
+- **Their order** is the one given in the form. A checked item stays in its place,
+  dimmed.
+- **Each task starts folded.** Unfolding one shows only on that phone, and works
+  the same in Upcoming and Completed.
+- **Completing a task** with items left asks nothing. That and putting it back
+  leave the checks as they are.
+
+In the form:
+
+- **A check counts at once,** as on the list, so closing without saving keeps it.
+  One on an item that isn't saved yet is saved with it, and everything else waits
+  for the checkmark.
+- **Return** starts the next item, or ends typing in an empty one. Pasting several
+  lines makes an item of each that there is room for.
+- **An empty item** isn't saved, and one whose text was cleared is removed.
+- **Saving** writes only what changed, so it never undoes a check that the other
+  person made meanwhile.
+
+With the rest of the app:
+
+- **The checklist goes along** wherever its task goes, checks included, and stays
+  hidden with a [private task](#private-tasks--2026-12-25).
+- **Notifications and the badge** ignore items.
+- **For a [repeating task](#repeating-tasks--2026-12-26),** checking it off or
+  deleting "This One" unchecks every item for the next turn, and putting it back
+  brings the checks back. A missed turn that moves to its new date keeps them. The
+  history has none, so Completed shows no checklist for the last time.
+
+**Why:** Some tasks have parts worth tracking, such as packing for a trip, that
+don't each belong on the list.
 
 ### Start dates and Upcoming — 2026-12-26
 
@@ -258,8 +308,9 @@ For completing and deleting:
 - **On the list,** a task with no start date keeps its place when checked off. One
   whose start is still ahead goes to Upcoming, and returns on top.
 - **Putting it back** from Completed undoes the last completion: it takes the time
-  out of the history and restores the dates the task had. The app remembers those
-  of the last ten times.
+  out of the history and restores the dates the task had and the checks on its
+  [checklist](#checklists--2026-12-26). The app remembers those of the last ten
+  times.
 - **Deleting** asks "This One" or "All". This One moves the task on as checking it
   off would, with nothing in the history or to the assigner. All deletes the task
   with its history, and both

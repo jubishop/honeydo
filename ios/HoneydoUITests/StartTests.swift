@@ -28,7 +28,7 @@ final class StartTests: XCTestCase {
     try app.performHoneydoAudit()
 
     app.edit("Hang the shelves")
-    let whenStarts = app.switches["When it starts, Add a start time to use this."]
+    let whenStarts = app.formSwitch("When it starts, Add a start time to use this.")
     XCTAssertFalse(whenStarts.isEnabled)
     app.flip("Start Time")
     app.flip("Due Date")

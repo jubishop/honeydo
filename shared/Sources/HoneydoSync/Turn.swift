@@ -139,11 +139,20 @@ public struct History: Hashable, Sendable {
     public var position: String?
     // Who had done it the time before, when that is known.
     public var completer: Person?
+    // The items of its checklist that were checked off, or nil when it had none or an older build did
+    // the turn.
+    public var checked: Set<UUID>?
 
-    public init(turn: Turn, position: String? = nil, completer: Person? = nil) {
+    public init(
+      turn: Turn,
+      position: String? = nil,
+      completer: Person? = nil,
+      checked: Set<UUID>? = nil
+    ) {
       self.turn = turn
       self.position = position
       self.completer = completer
+      self.checked = checked
     }
   }
 
@@ -220,13 +229,28 @@ extension History.Undo {
       completer = person
     default: return nil
     }
+    switch members[Self.checked.rawValue] {
+    case nil: break
+    case .array(let items):
+      var checked: Set<UUID> = []
+      for item in items {
+        guard case .string(let text) = item, let id = UUID(uuidString: text) else { return nil }
+        checked.insert(id)
+      }
+      self.checked = checked
+    default: return nil
+    }
   }
+
+  // Holds the checked items.
+  private static let checked: FieldName = "checked"
 
   // Leaves out what the task had none of.
   fileprivate var json: JSONValue {
     var members = turn.values.filter { $0.value != .null }
     if let position { members[.position] = .string(position) }
     if let completer { members[.completedBy] = .id(completer.id) }
+    if let checked { members[Self.checked] = .idSet(checked) }
     return .object(Turn.members(members))
   }
 }

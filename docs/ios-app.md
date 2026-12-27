@@ -95,6 +95,16 @@ task. The agent chose how on 2026-12-26, for
   and as a small square, filled, beside the task's title. The form's photo menu
   takes, picks, replaces, or removes it (agent, 2026-12-26, for
   [jubishop/honeydo#12](https://github.com/jubishop/honeydo/issues/12)).
+- **A checklist's count,** such as "2 of 5", sits at the right of a task's row, or
+  beneath the title at the accessibility text sizes. A tap unfolds the items
+  beneath, and `ListModel` keeps which tasks are unfolded until the app closes. The
+  items are part of their task's row, so dragging takes them along and drops
+  nothing among them (agent, 2026-12-27, as is the next one, for
+  [jubishop/honeydo#47](https://github.com/jubishop/honeydo/issues/47)).
+- **The form's Checklist** sits below the list. A long press on an item's handle
+  drags it, and a swipe removes it. VoiceOver offers both as actions of the item.
+  While the form is open, it shows the checks that the other person makes, but
+  their other changes to the items only once it opens again.
 - **Notification switches** sit under "Notify", or "Notify Sam" for a task on
   Sam's list, with "When it's done" under "Notify Me". "When it starts" and "When
   it's due" say so when the task lacks the time they need. Assigning a task back
@@ -257,6 +267,17 @@ out every date.
   completed as an ordinary one, whenever the database gets one.
 - **`RepeatForm.swift`** holds what the form's Repeat section does, and
   `RepeatText.swift` its words.
+
+## Checklists
+
+The [sync design](sync-design.md#checklists--2026-12-26) says what an item holds
+and what each action writes.
+
+- **`Checklists.swift`** reads a task's items and writes what the person changes.
+- **`ChecklistForm.swift`** holds what the form's Checklist section does. Its
+  `checks` are those of the saved items, which count at once and follow the
+  database, while `TaskDraft` has the items as they will be saved.
+- **`Position`** gives items their keys, as it does tasks.
 
 ## Photos
 

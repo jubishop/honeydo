@@ -24,6 +24,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   // When a repeating task was done, in milliseconds since the Unix epoch, the latest last. An ordinary
   // task has some once it no longer repeats.
   public let timesDone: [Int]
+  // In the order that either person gave it.
+  public let checklist: [ChecklistItem]
   // Nil when it has none, or when it hasn't reached this phone yet.
   public let photo: TaskPhoto?
   // Who did it the last time, or nil when that is unknown, as from an older build.
@@ -59,6 +61,12 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   // How many turns there are to do, when that is more than one.
   public var countLabel: String? { countToDo > 1 ? "\(countToDo) to do" : nil }
 
+  // How many of its items are checked off, such as "2 of 5", or nil without a checklist.
+  public var checklistLabel: String? {
+    guard !checklist.isEmpty else { return nil }
+    return "\(checklist.count(where: \.isChecked)) of \(checklist.count)"
+  }
+
   // When a repeating task was done, the latest first.
   public var datesDone: [Date] { timesDone.reversed().map(Date.init(milliseconds:)) }
 
@@ -90,6 +98,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     repeats = rule
     countToDo = rule?.countToDo(from: written, at: now) ?? 1
     nextTurn = rule?.nextChange(from: written, after: now)
+    checklist = record.checklist
     let address = record.string(.photo)
     photo = photos.contains(address) ? .held(address) : nil
     completedAt = record.integer(.completedAt)

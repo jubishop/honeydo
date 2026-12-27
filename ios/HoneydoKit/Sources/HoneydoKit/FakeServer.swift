@@ -69,7 +69,8 @@ private struct NamingTransport: HTTPTransport {
 }
 
 // Made-up tasks by the second person: one assigned to the owner, and an open one, one that the owner
-// completed, and one that starts in three days on their own list. The first two have the same photo.
+// completed, and one that starts in three days, with a checklist, on their own list. The first two have
+// the same photo.
 enum SampleTasks {
   static func records(at now: Int) -> [SyncRecord] {
     let hour = 3_600_000
@@ -96,7 +97,13 @@ enum SampleTasks {
           .completedBy: .id(Person.owner.id),
         ]
       ),
-      (.second, [.title: .string("Plan the garden"), .start: .integer(now + 72 * hour)]),
+      (
+        .second,
+        [
+          .title: .string("Plan the garden"), .start: .integer(now + 72 * hour),
+          .checklist: checklist(at: now - 2 * hour),
+        ]
+      ),
     ]
     return tasks.enumerated()
       .map { index, task in
@@ -110,6 +117,20 @@ enum SampleTasks {
           fields: values.mapValues { SyncField($0, clock: clock) }
         )
       }
+  }
+
+  // Of two items, the first of them checked off.
+  private static func checklist(at time: Int) -> FieldValue {
+    let clock = SyncClock(time: time, counter: 0, phone: id(0))
+    let items = [("Measure the beds", true), ("Order seeds", false)].enumerated()
+      .map { index, item in
+        let fields: [FieldName: FieldValue] = [
+          .text: .string(item.0), .done: .bool(item.1), .position: .string("\(index + 1)"),
+        ]
+        let held = SyncItem.held(fields.mapValues { SyncField($0, clock: clock) })
+        return (id(UInt8(index + 10)), held)
+      }
+    return .items(Dictionary(uniqueKeysWithValues: items))
   }
 
   private static func id(_ number: UInt8) -> UUID {

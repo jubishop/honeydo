@@ -17,7 +17,7 @@ extension Household {
     from told: PushTurn? = nil,
     in edit: inout RecordEdit
   ) throws {
-    var values = try next(after: record, by: rule, at: time, from: told, in: edit)
+    var values = try next(after: record, by: rule, at: time, from: told, in: &edit)
     var position: String?
     if values[.position] != nil, record.fields[.position] != nil {
       position = record.string(.position)
@@ -28,7 +28,8 @@ extension Household {
       undo: History.Undo(
         turn: record.writtenTurn,
         position: position,
-        completer: record.completer(in: .history)
+        completer: record.completer(in: .history),
+        checked: record.checkedItems
       )
     )
     values[.history] = history.value
@@ -37,7 +38,7 @@ extension Household {
   }
 
   // Takes the last time that a repeating task was done out of its history, and gives it back the dates
-  // it had then, unless that was too many times ago to know them.
+  // and checks it had then, unless that was too many times ago to know them.
   func putBack(_ record: SyncRecord, in edit: inout RecordEdit) {
     var history = record.history
     guard !history.done.isEmpty else { return }
@@ -46,6 +47,7 @@ extension Household {
       values.merge(undo.turn.values) { $1 }
       if let position = undo.position { values[.position] = .string(position) }
       if let completer = undo.completer { values[.completedBy] = .id(completer.id) }
+      if let checked = undo.checked { check(only: checked, of: record, in: &edit) }
     }
     values[.history] = history.value
     edit.write(.task, record.id, values)
@@ -56,18 +58,21 @@ extension Household {
     try store.edit { edit in
       let (record, task) = try held(id, in: edit)
       guard let rule = task.repeats, !task.isCompleted else { return }
-      edit.write(.task, id, try next(after: record, by: rule, at: edit.now, in: edit))
+      let values = try next(after: record, by: rule, at: edit.now, in: &edit)
+      edit.write(.task, id, values)
     }
   }
 
-  // What a repeating task's next turn writes. One that is still to start goes on top when it does.
+  // Unchecks a repeating task's items for its next turn, and returns what else that writes. One that is
+  // still to start goes on top when it does.
   private func next(
     after record: SyncRecord,
     by rule: RepeatRule,
     at time: Int,
     from told: PushTurn? = nil,
-    in edit: RecordEdit
+    in edit: inout RecordEdit
   ) throws -> [FieldName: FieldValue] {
+    check(only: [], of: record, in: &edit)
     let turn = rule.next(
       after: record.writtenTurn,
       doneAt: Date(milliseconds: time),

@@ -122,50 +122,39 @@ struct ListView: View {
 
 // A task: a circle that completes it or puts it back, then its title, when it is due, or until it
 // starts, when it does, whether it repeats, who did it and who assigned it, whether it is private, and
-// its photo, which opens it.
+// its photo, which opens it, and how many items of its checklist are checked off, which unfolds them. They
+// are part of the row, so they move with the task and nothing can be dropped among them.
 private struct TaskRow: View {
   let task: TaskItem
   let model: ListModel
   // Whether it stands for the last time that a repeating task was done, and not for the task to do.
   var showsLastTime = false
   @State private var question: DeletionQuestion?
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     // An unchanged list doesn't render again, so the row reads the time each minute, for a task that
     // becomes overdue and a day that ends.
     TimelineView(.everyMinute) { _ in
-      HStack(spacing: 4) {
-        circle
-        Button {
-          model.open(task)
-        } label: {
-          HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-              TaskTitle(title: task.title, isPrivate: task.isPrivate, isMuted: isDone)
-              if summary != nil || task.repeats != nil {
-                // The symbol inside the text would have the audit find that clipped.
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                  if let summary { summary }
-                  if task.repeats != nil { Image(systemName: "repeat") }
-                }
-                .font(.footnote)
-                .foregroundStyle(.muted)
-              }
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 4) {
+          circle
+          // Beside the count, large text would leave the title little room.
+          if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+              details
+              count
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            if let photo = task.photo { TaskPhotoThumbnail(photo: photo) }
+          } else {
+            details
+            count
           }
-          .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("task")
-        .accessibilityLabel(task.title)
-        .accessibilityValue(spokenSummary)
-        .accessibilityHint("Opens it to edit.")
-        .accessibilityActions {
-          ForEach(showsLastTime ? [] : model.moves(of: task), id: \.self) { move in
-            Button(title(move)) { model.move(task, move) }
+        if checklistLabel != nil, model.isUnfolded(task) {
+          ForEach(task.checklist) { item in
+            ChecklistItemRow(item: item) { model.setChecked(item, of: task, $0) }
           }
+          .padding(.leading, 48)
         }
       }
     }
@@ -178,6 +167,47 @@ private struct TaskRow: View {
       deleteTurn: { model.deleteTurn(task) },
       delete: { model.delete(task) }
     )
+  }
+
+  private var details: some View {
+    Button {
+      model.open(task)
+    } label: {
+      HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 2) {
+          TaskTitle(title: task.title, isPrivate: task.isPrivate, isMuted: isDone)
+          if summary != nil || task.repeats != nil {
+            // The symbol inside the text would have the audit find that clipped.
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+              if let summary { summary }
+              if task.repeats != nil { Image(systemName: "repeat") }
+            }
+            .font(.footnote)
+            .foregroundStyle(.muted)
+          }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        if let photo = task.photo { TaskPhotoThumbnail(photo: photo) }
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityIdentifier("task")
+    .accessibilityLabel(task.title)
+    .accessibilityValue(spokenSummary)
+    .accessibilityHint("Opens it to edit.")
+    .accessibilityActions {
+      ForEach(showsLastTime ? [] : model.moves(of: task), id: \.self) { move in
+        Button(move.label) { model.move(task, move) }
+      }
+    }
+  }
+
+  // What is done of a repeating task has no checks of its own, since they are its next turn's.
+  private var checklistLabel: String? { showsLastTime ? nil : task.checklistLabel }
+
+  @ViewBuilder private var count: some View {
+    if let checklistLabel { ChecklistCount(task: task, label: checklistLabel, model: model) }
   }
 
   // Asks first. A destructive button would take the row away before the answer.
@@ -251,15 +281,6 @@ private struct TaskRow: View {
     ]
     .compactMap(\.self)
     .joined(separator: ", ")
-  }
-
-  private func title(_ move: ListModel.Move) -> String {
-    switch move {
-    case .up: "Move Up"
-    case .down: "Move Down"
-    case .toTop: "Move to Top"
-    case .toBottom: "Move to Bottom"
-    }
   }
 }
 

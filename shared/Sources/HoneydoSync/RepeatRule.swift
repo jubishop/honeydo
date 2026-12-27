@@ -169,8 +169,11 @@ extension RepeatRule {
       var ends: Date?
       if case .schedule(let days, let missed) = basis, missed != .keep {
         let next = moved(turn, to: self.day(in: days, after: day))
-        // A turn isn't missed until its date has passed, even if the next has started by then.
-        if missed == .move { ends = max(begins(next), passes(turn)) }
+        if missed == .move {
+          // One that is due only after the next starts is still the one to do until its day is over.
+          let starts = begins(next)
+          ends = starts > passes(turn) ? starts : day.adding(days: 1).start(in: calendar)
+        }
         state = next
       }
       return Stay(turn: turn, day: day, begins: begins(turn), ends: ends)

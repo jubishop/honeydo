@@ -179,7 +179,8 @@ The rest is the agent's. For the dates:
 For missed turns:
 
 - **Move to the new date** happens when the next turn starts, or on the day it is
-  due if it has no start date, but never before the missed one's date has passed.
+  due if it has no start date. If it starts before the missed one is due, the
+  task moves once the day that one is due is over.
 - **Notifications** come once for each turn, and "At another time" keeps its
   distance from the date. With "Keep it overdue", the dates that pass meanwhile
   notify nobody. With the other two, each one does.

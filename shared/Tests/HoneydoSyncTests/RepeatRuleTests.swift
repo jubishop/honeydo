@@ -238,17 +238,30 @@ struct RepeatRuleTests {
     #expect(every.countToDo(from: turn, at: starts) == 2)
   }
 
-  // One that starts ten days before it is due starts before the last is even due.
-  @Test func aTurnIsNotMissedBeforeItsDatePasses() {
+  // One that starts ten days before it is due starts before the last is even due, which stays on until
+  // its day is over.
+  @Test(
+    arguments: [
+      Turn(start: on("2026-12-12"), due: on("2026-12-22")),
+      Turn(start: at("2026-12-12 09:00"), due: at("2026-12-22 17:00")),
+    ]
+  )
+  func aTurnIsNotMissedBeforeItsDayIsOver(turn: Turn) {
     let move = schedule(tuesdays, .move)
-    for (start, due, passes) in [
-      (on("2026-12-12"), on("2026-12-22"), "2026-12-23 00:00"),
-      (at("2026-12-12 09:00"), at("2026-12-22 17:00"), "2026-12-22 17:00"),
-    ] {
-      let turn = Turn(start: start, due: due)
-      #expect(move.current(turn, at: time(passes) - 1) == turn)
-      #expect(move.current(turn, at: time(passes)).due?.day(in: calendar) == day("2026-12-29"))
-    }
+    let midnight = time("2026-12-23 00:00")
+    #expect(move.current(turn, at: midnight - 1) == turn)
+    #expect(move.current(turn, at: midnight).due?.day(in: calendar) == day("2026-12-29"))
+    // Done that evening, it is this turn that is done, and not the next.
+    let next = move.next(after: turn, doneAt: time("2026-12-22 18:00"))
+    #expect(next.due?.day(in: calendar) == day("2026-12-29"))
+  }
+
+  // The next starts later on the day that this one was due, and takes its place then.
+  @Test func aTurnThatWasDueMakesWayTheSameDay() {
+    let turn = Turn(start: at("2026-12-15 17:00"), due: at("2026-12-22 09:00"))
+    let (move, starts) = (schedule(tuesdays, .move), time("2026-12-22 17:00"))
+    #expect(move.current(turn, at: starts - 1) == turn)
+    #expect(move.current(turn, at: starts).due == at("2026-12-29 09:00"))
   }
 
   @Test func saysWhenAMissedTurnNextChangesTheTask() {

@@ -92,6 +92,32 @@ struct RepeatTests {
     }
   }
 
+  // The next turn starts on the day this one is due, which is still the one to do until that is over.
+  @Test func aTurnIsToldOfThoughTheNextHasStarted() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        try await run.ann.add(
+          UUID(),
+          "Trash",
+          at: noon,
+          Self.due(.move).merging([.start: .string("2026-12-18")]) { $1 }
+        )
+        run.advance(by: hour)
+        for _ in 1...2 {
+          try await run.expectSent(["Ann: Trash / Due now (1)"])
+          run.advance(by: 11 * hour - 1)
+          try await run.expectSent([])
+          run.advance(by: 1)
+          try await run.expectSent(["Ann: (0)"])
+          run.advance(by: 6 * day)
+          try await run.expectSent(["Ann: (1)"])
+          run.advance(by: 13 * hour)
+        }
+      }
+    }
+  }
+
   // Three days to do it, from its start, and another time to notify in between. The task that moves is
   // due again only on the new date.
   @Test(arguments: [(RepeatRule.Missed.move, 0), (.every, 1)])

@@ -295,10 +295,14 @@ runs on.
   `.project-starter.json`.
 - **Manual override:** run the Repository checks workflow on `main`, as
   `gh workflow run check.yml --ref main` does, which always deploys.
-- **Deploy kit:** a change to `ops/vps-service/`, `ops/Caddyfile`, or the
-  bundle's settings changes the kit, so install it before that change deploys,
-  from a trusted checkout, with
-  `bin/install-deploy-kit root@<knight's tailnet address> <revision>`.
+- **Deploy kit:** a change to `ops/vps-service/`, `ops/host/`, `ops/Caddyfile`,
+  or the bundle's settings changes the kit. Within minutes of one reaching
+  `main`, the owner's `~/bin/auto-deploy`, through `.auto-deploy.json`,
+  installs that kit on `knight` and reruns the deployment if it was refused
+  first; `~/bin/auto-deploy honeydo` does so at once. To install one from
+  elsewhere, run
+  `bin/install-deploy-kit root@<knight's tailnet address> <revision>` in a
+  trusted checkout.
 - **Secrets:** `/etc/honeydo/app.env`, readable only by root, holds
   `HONEYDO_APP_KEY`, the two people's names, `SENTRY_DSN`, and the three
   [push settings](#push-notifications), with the key on one line, plus

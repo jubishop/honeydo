@@ -59,7 +59,7 @@ struct NotificationTests {
       benFirst: [done]
     ),
     Outcome(
-      testDescription: "Marked done after it was withdrawn",
+      testDescription: "Marked done after it was deleted",
       actions: [
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
         .ben(at: 20) { ben, dishes in try ben.household.perform(.done, on: dishes) },
@@ -68,13 +68,35 @@ struct NotificationTests {
       benFirst: [done]
     ),
     Outcome(
-      testDescription: "Snoozed after it was withdrawn",
+      testDescription: "Snoozed after it was deleted",
       actions: [
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
         .ben(at: 20) { ben, dishes in try ben.household.perform(.inAnHour, on: dishes) },
       ],
       annFirst: [],
       benFirst: []
+    ),
+    Outcome(
+      testDescription: "Done by its assigner",
+      actions: [.ann(at: 10) { ann, _ in try ann.complete("Dishes") }],
+      annFirst: [],
+      benFirst: []
+    ),
+    // She is told of it only when she might not know.
+    Outcome(
+      testDescription: "Done by both people",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.complete("Dishes") },
+      ],
+      annFirst: [],
+      benFirst: [done]
+    ),
+    Outcome(
+      testDescription: "Moved to its assigner's own list before its due time",
+      actions: [.ann(at: 10) { ann, _ in try ann.edit("Dishes") { $0.list = .owner } }],
+      annFirst: ["Ann: Dishes, 60"],
+      benFirst: ["Ann: Dishes, 60"]
     ),
     Outcome(
       testDescription: "Assigned back before its due time",

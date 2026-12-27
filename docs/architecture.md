@@ -57,8 +57,8 @@ see, through
 [a change feed for each person](sync-design.md#what-each-phone-receives--2026-12-25),
 so a private task never reaches the other phone, and one made private after the
 other phone has it disappears there. The app alone decides
-[who may change what](product-brief.md#each-persons-own-list--2026-12-25): the
-server accepts any change from either phone.
+[who may change what](product-brief.md#either-person-can-change-any-task--2026-12-26):
+the server accepts any change from either phone.
 
 **Why:** Groceries sends every phone everything, so this is the main way
 Honeydo's sync differs, and the shared code has to allow for it. A task only

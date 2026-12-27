@@ -22,7 +22,7 @@ struct VisibilityTests {
   @Test(arguments: [(Person.owner, Person.second), (.second, .owner)])
   func carriesWhatEachPersonMaySee(person: Person, other: Person) {
     let list = FieldValue.id(person.id)
-    let assigned = FieldValue.id(other.id)
+    let (assigned, own) = (FieldValue.id(other.id), list)
     let cases: [(task: [FieldName: FieldValue], seesOther: Bool)] = [
       ([.list: list], true),
       ([.list: list, .markedPrivate: .bool(false)], true),
@@ -30,6 +30,9 @@ struct VisibilityTests {
       ([.list: list, .assignedBy: assigned], true),
       // An assigned task is never private, whoever marks it so.
       ([.list: list, .assignedBy: assigned, .markedPrivate: .bool(true)], true),
+      // One that its person moved to their list is theirs.
+      ([.list: list, .assignedBy: own], true),
+      ([.list: list, .assignedBy: own, .markedPrivate: .bool(true)], false),
       // The other person's phones hear that a task is done or gone only if they had it.
       ([.list: list, .completedAt: .integer(time(5))], true),
       ([.list: list, .markedPrivate: .bool(true), .completedAt: .integer(time(5))], false),
@@ -94,6 +97,29 @@ struct VisibilityTests {
     try home.sync()
     #expect(home[.seconds].open(.owner) == ["Blue scarf", "Dishes"])
     #expect(home[.seconds].tasks[Self.gift]?.value(.due) == .string("2026-12-31"))
+  }
+
+  // The other person moves a task to their list while its person hides it, whichever comes first. It is on
+  // theirs, where both still see it, until its new person hides it.
+  @Test(arguments: [(hide: 1, take: 2), (2, 1)])
+  func aTaskMovedWhileItIsMadePrivateStaysVisible(minutes: (hide: Int, take: Int)) throws {
+    var home = Household()
+    home[.owners].add(Self.gift, "Gift", at: 0)
+    try home.sync()
+    home[.owners].write(Self.gift, at: minutes.hide, [.markedPrivate: .bool(true)])
+    home[.seconds].take(Self.gift, at: minutes.take)
+    try home.sync()
+    for install in Install.allCases { #expect(home[install].open(.second) == ["Gift"]) }
+
+    home[.seconds]
+      .write(
+        Self.gift,
+        at: 3,
+        [.markedPrivate: .bool(true), .assignedBy: .id(Person.second.id)]
+      )
+    try home.sync()
+    #expect(home[.owners].tasks.isEmpty)
+    #expect(home[.secondsOther].open(.second) == ["Gift"])
   }
 
   // Assigning a private task shows it to the person it goes to, and it can't be private again, even

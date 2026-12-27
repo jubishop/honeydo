@@ -12,16 +12,12 @@ public struct Household: Sendable {
     case invalidNote
     // The task was deleted, as by another phone, or never existed.
     case missing
-    // The task is on the other person's list, as once another phone assigned it back, and only they
-    // may do this.
-    case notAllowed
 
     public var errorDescription: String? {
       switch self {
       case .invalidTitle: "That title is empty or too long."
       case .invalidNote: "That note is too long."
       case .missing: "That task is no longer there."
-      case .notAllowed: "Only the person whose list it's on can do that."
       }
     }
   }

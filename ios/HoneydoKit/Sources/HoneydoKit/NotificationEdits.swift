@@ -29,17 +29,24 @@ extension Household {
         if action == .done, let rule = task.repeats,
           TaskItem(task, holding: [], at: now) != nil
         {
-          try checkOff(task, by: rule, at: edit.now, from: turn, in: &edit)
+          try checkOff(
+            task,
+            by: rule,
+            at: edit.now,
+            completer: Person(id: edit.member),
+            from: turn,
+            in: &edit
+          )
           return
         }
       }
-      let value: (FieldName, Int) =
+      let values: [FieldName: FieldValue] =
         switch action {
-        case .done: (.completedAt, edit.now)
-        case .inAnHour: (.snoozedUntil, edit.now + 3_600_000)
-        case .tomorrow: (.snoozedUntil, tomorrowMorning(after: edit.now))
+        case .done: Self.completion(in: edit)
+        case .inAnHour: [.snoozedUntil: .integer(edit.now + 3_600_000)]
+        case .tomorrow: [.snoozedUntil: .integer(tomorrowMorning(after: edit.now))]
         }
-      edit.write(.task, id, [value.0: .integer(value.1)])
+      edit.write(.task, id, values)
     }
   }
 

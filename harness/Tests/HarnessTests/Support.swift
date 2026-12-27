@@ -261,16 +261,17 @@ extension TestPhone {
   // Changes a task in its form.
   func edit(_ title: String, _ change: (inout TaskDraft) -> Void) throws {
     let task = try task(title)
-    var draft = TaskDraft(task)
+    let opened = TaskDraft(task, for: try #require(try store.read(Household.person)))
+    var draft = opened
     change(&draft)
-    try household.save(draft, over: TaskDraft(task), to: task.id)
+    try household.save(draft, over: opened, to: task.id)
   }
 
   func complete(_ title: String) throws {
     try household.setCompleted(task(title).id, true)
   }
 
-  // Deletes a task, or withdraws one that the person assigned.
+  // Deletes a task.
   func delete(_ title: String) throws { try household.delete(task(title).id) }
 
   // Drags a task to just before another, or to the end for nil.

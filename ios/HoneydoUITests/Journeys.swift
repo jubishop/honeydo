@@ -4,8 +4,8 @@ import XCTest
 extension XCUIApplication {
   // Launches Honeydo Dev, on an empty database unless `fresh` is false, against a fake server, at a
   // fixed time when `now` is given. From "sample-tasks", Sam has assigned Alex "Pick up the cake", due
-  // a day from now, and has "Book the dentist", a completed "Return the drill", and "Plan the garden",
-  // which starts in three days, on their own list. The first two have the same photo.
+  // a day from now, and has "Book the dentist", "Return the drill", which Alex completed, and "Plan the
+  // garden", which starts in three days, on their own list. The first two have the same photo.
   // Feedback goes nowhere. iOS asks nothing about notifications, which are "allowed" or "denied".
   // `tapped` is the ID of a task whose notification launches the app. `locked` launches it as before
   // the phone's first unlock after a restart.
@@ -50,8 +50,8 @@ extension XCUIApplication {
     XCTAssertTrue(listChoice(list).wait(for: \.isSelected, toEqual: true, timeout: 10))
   }
 
-  // A task's row, whose value reads when it is due or, until then, starts, who assigned it, and whether
-  // it is private and has a photo, and which opens it.
+  // A task's row, whose value reads when it is due or, until then, starts, who did it and who assigned
+  // it, and whether it is private and has a photo, and which opens it.
   @MainActor
   func task(_ title: String) -> XCUIElement {
     buttons.matching(identifier: "task").matching(NSPredicate(format: "label == %@", title))
@@ -110,6 +110,28 @@ extension XCUIApplication {
     if isPrivate { flip("Private") }
     finishForm("Add")
     XCTAssertTrue(task(title).waitForExistence(timeout: 10))
+  }
+
+  // Picks a task up with a long press, drags it to another's place, and lets go.
+  @MainActor
+  func drag(_ title: String, onto other: String) {
+    task(title)
+      .press(
+        forDuration: 1,
+        thenDragTo: task(other),
+        withVelocity: .slow,
+        thenHoldForDuration: 0.5
+      )
+  }
+
+  // Deletes the task in the form, which asks first.
+  @MainActor
+  func deleteFromForm() {
+    reveal(buttons["Delete Task"])
+    buttons["Delete Task"].tap()
+    let confirm = buttons.matching(identifier: "Delete Task").element(boundBy: 1)
+    XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+    confirm.tap()
   }
 
   // Opens a task's form from its row.

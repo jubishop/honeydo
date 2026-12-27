@@ -16,7 +16,7 @@ enum NotificationKind: String, Sendable {
   case snoozed
   // The other person assigned it.
   case assigned
-  // The person it was assigned to finished it.
+  // The person it was assigned to finished it, rather than whoever assigned it.
   case done
 }
 
@@ -105,12 +105,6 @@ extension SyncRecord {
   fileprivate var isCompleted: Bool { integer(.completedAt) != nil }
 
   fileprivate var isOpen: Bool { isLive && !isCompleted }
-
-  // Whoever assigned the task to someone else, or nil.
-  fileprivate var assigner: UUID? {
-    guard let assigner = id(.assignedBy), assigner != id(.list) else { return nil }
-    return assigner
-  }
 
   // The times that the task calls for a reminder at, by the switches of its own. Each needs the
   // latest write it rests on to come before it, so a time set in the past, or a task put back after
@@ -215,9 +209,13 @@ extension Transaction {
       try await notify(person, .assigned, of: task, at: now)
     }
     // Checking off a repeating task writes its history, and an older build only `completedAt`, which
-    // the next phone to see it moves into the history without a second notification.
+    // the next phone to see it moves into the history without a second notification. Whoever assigned
+    // the task isn't told of what they did themselves.
+    let completions: [FieldName] = task.isCompleted ? [.completedAt, .history] : [.history]
     if task.isLive, timesDone > timesBefore, task.bool(.notifyWhenDone),
-      [.completedAt, .history].contains(where: { isNew($0) && isSinceAssigned($0) })
+      completions.contains(where: {
+        isNew($0) && isSinceAssigned($0) && task.completer(in: $0)?.id != assigner
+      })
     {
       try await notify(assigner, .done, of: task, at: now)
     }

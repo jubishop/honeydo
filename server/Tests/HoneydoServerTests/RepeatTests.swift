@@ -26,7 +26,13 @@ struct RepeatTests {
     ]
   }
 
-  // Checks off a task as its person's phone does, and returns the history it then has.
+  private static func adding(_ time: Int, to history: History) -> History {
+    var history = history
+    history.add(time, undo: History.Undo(turn: Turn()))
+    return history
+  }
+
+  // Checks off a task as a phone does, and returns the history it then has.
   @discardableResult
   private static func checkOff(
     _ task: UUID,
@@ -42,6 +48,7 @@ struct RepeatTests {
     let next = fridays(missed).next(after: turn, doneAt: Date(milliseconds: time))
     var values = next.values
     values[.history] = history.value
+    values[.completedBy] = .id(phone.person.id)
     values[.completedAt] = .null
     values[.snoozedUntil] = .null
     try await phone.edit(task, at: time, values)
@@ -418,10 +425,25 @@ struct RepeatTests {
         )
         try await run.expectSent(done)
 
+        // Ann, who assigned it, does a turn herself, and deletes the next before her phone syncs.
+        let own = run.ann.write(
+          task,
+          at: noon + 6,
+          [
+            .history: Self.adding(noon + 6, to: history).value, .completedAt: .null,
+            .completedBy: .id(Person.owner.id),
+          ]
+        )
+        var record = own
+        record.fields.merge(run.ann.write(task, at: noon + 7, [.completedAt: .null]).fields) { $1 }
+        #expect(try await run.ann.push(record).isEmpty)
+        try await run.expectSent([])
+        history = Self.adding(noon + 6, to: history)
+
         // An older build completes it, which the next phone to see it makes a check-off.
-        try await run.ben.complete(task, at: noon + 6)
+        try await run.ben.completeUnnamed(task, at: noon + 8)
         try await run.expectSent(done)
-        try await Self.checkOff(task, by: run.ben, due: next, after: history, at: noon + 7)
+        try await Self.checkOff(task, by: run.ben, due: next, after: history, at: noon + 9)
         try await run.expectSent([])
       }
     }

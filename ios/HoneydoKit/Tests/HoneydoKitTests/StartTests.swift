@@ -89,7 +89,7 @@ struct StartTests {
       try household.add("Taxes", due: try day("2026-12-31"))
       try household.add("Trash")
       let shelves = try household.record("Shelves")
-      try household.sortByDue()
+      try household.sortByDue(.owner)
       #expect(try household.open(.owner) == ["Taxes", "Trash", "Dishes"])
       try household.move(household.task("Dishes").id, before: household.task("Taxes").id)
       #expect(try household.open(.owner) == ["Dishes", "Taxes", "Trash"])
@@ -98,7 +98,7 @@ struct StartTests {
 
       time.advance(by: 12 * hour)
       #expect(try household.open(.owner) == ["Shelves", "Dishes", "Taxes", "Trash"])
-      try household.sortByDue()
+      try household.sortByDue(.owner)
       #expect(try household.open(.owner) == ["Shelves", "Taxes", "Dishes", "Trash"])
     }
   }
@@ -293,21 +293,6 @@ struct StartingTests {
     time.advance(by: 10 * hour)
     sleeper.wake()
     await until { model.list?.open.map(\.title) == ["Trip"] }
-  }
-
-  // The sheet that reads the other person's task says when it starts, or that it has.
-  @Test func aTaskCompletedBeforeItStartsStillStartsLater() throws {
-    let time = FakeTime()
-    let household = try syncingHousehold(of: .owner, at: time)
-    try household.receiveSams(
-      "Trip",
-      [.start: .string("2026-12-26"), .completedAt: .integer(milliseconds(noon))]
-    )
-    let (model, _) = opened(household)
-    let trip = try household.task("Trip")
-    #expect(model.startsLater(trip) && !model.isWaiting(trip))
-    time.advance(by: 12 * hour)
-    #expect(!model.startsLater(trip))
   }
 
   // One that starts sooner takes the wait over, and one that starts during a drag comes after it.

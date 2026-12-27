@@ -32,11 +32,7 @@ final class OwnListTests: XCTestCase {
     app.edit("Clean the back gutters")
     XCTAssertEqual(app.textFields["Note"].text, "The ladder is in the shed")
 
-    app.reveal(app.buttons["Delete Task"])
-    app.buttons["Delete Task"].tap()
-    let confirm = app.buttons.matching(identifier: "Delete Task").element(boundBy: 1)
-    XCTAssertTrue(confirm.waitForExistence(timeout: 10))
-    confirm.tap()
+    app.deleteFromForm()
     app.waitForTasks(["Wash the car"])
 
     app.task("Wash the car").swipeLeft()

@@ -2,8 +2,8 @@ import HoneydoKit
 import SwiftUI
 
 // One person's list, which a control at the top switches between the two people's: its open tasks,
-// which a long press picks up to drag on one's own list, and collapsed groups of those that are still
-// to start and those that are completed.
+// which a long press picks up to drag, and collapsed groups of those that are still to start and those
+// that are completed.
 struct ListView: View {
   @State private var model: ListModel
   @State private var upcomingExpanded = false
@@ -40,16 +40,13 @@ struct ListView: View {
             .pickerStyle(.segmented)
           }
           ToolbarItemGroup(placement: .topBarTrailing) {
-            if model.showsOwnList {
-              Button("Sort by Due Date", systemImage: "arrow.up.arrow.down") { model.sortByDue() }
-                .disabled(!model.canSort)
-            }
+            Button("Sort by Due Date", systemImage: "arrow.up.arrow.down") { model.sortByDue() }
+              .disabled(!model.canSort)
             Button("New Task", systemImage: "plus") { model.add() }
           }
         }
     }
     .keyboardSafeSheet(item: $model.form) { TaskFormView(model: $0) }
-    .keyboardSafeSheet(item: readTask) { TaskReadingView(opened: $0, model: model) }
     .failureAlert($model.failure)
     .onAppear { model.start() }
     .onTimeChange { model.timeChanged() }
@@ -64,21 +61,12 @@ struct ListView: View {
     }
   }
 
-  // The task of the other person's own that is open to read, which closing its sheet clears.
-  private var readTask: Binding<TaskItem?> {
-    Binding(get: { model.readTask }, set: { if $0 == nil { model.reading = nil } })
-  }
-
   @ViewBuilder private var content: some View {
     if let list = model.list {
       List {
         Section {
-          if model.showsOwnList {
-            ForEach(list.open) { TaskRow(task: $0, model: model) }
-              .reorderable()
-          } else {
-            ForEach(list.open) { TaskRow(task: $0, model: model) }
-          }
+          ForEach(list.open) { TaskRow(task: $0, model: model) }
+            .reorderable()
         }
         if !list.upcoming.isEmpty {
           Section {
@@ -120,9 +108,9 @@ struct ListView: View {
   }
 }
 
-// A task: on one's own list, a circle that completes it or puts it back, then its title, when it is
-// due, or until it starts, when it does, whether it repeats, who assigned it, whether it is private,
-// and its photo, which opens it.
+// A task: a circle that completes it or puts it back, then its title, when it is due, or until it
+// starts, when it does, whether it repeats, who did it and who assigned it, whether it is private, and
+// its photo, which opens it.
 private struct TaskRow: View {
   let task: TaskItem
   let model: ListModel
@@ -135,7 +123,7 @@ private struct TaskRow: View {
     // becomes overdue and a day that ends.
     TimelineView(.everyMinute) { _ in
       HStack(spacing: 4) {
-        if access == .manage { circle }
+        circle
         Button {
           model.open(task)
         } label: {
@@ -169,7 +157,7 @@ private struct TaskRow: View {
         .accessibilityIdentifier("task")
         .accessibilityLabel(task.title)
         .accessibilityValue(spokenSummary)
-        .accessibilityHint(access == .read ? "Shows its details." : "Opens it to edit.")
+        .accessibilityHint("Opens it to edit.")
         .accessibilityActions {
           ForEach(showsLastTime ? [] : model.moves(of: task), id: \.self) { move in
             Button(title(move)) { model.move(task, move) }
@@ -179,17 +167,10 @@ private struct TaskRow: View {
     }
     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
       // What is done stays in the history, and the task itself is in another group.
-      if !showsLastTime {
-        switch access {
-        case .manage: deletion("Delete", systemImage: "trash")
-        case .correct: deletion("Withdraw", systemImage: "arrow.uturn.backward")
-        case .read: EmptyView()
-        }
-      }
+      if !showsLastTime { deletion }
     }
     .deletionDialog(
       $confirmsDeletion,
-      withdraws: access == .correct,
       nextDay: model.nextDay(of: task),
       deleteTurn: { model.deleteTurn(task) },
       delete: { model.delete(task) }
@@ -198,17 +179,14 @@ private struct TaskRow: View {
 
   // Deletes an ordinary task at once, and asks what goes of a repeating one, whose row a destructive
   // button would take away before then.
-  @ViewBuilder
-  private func deletion(_ title: String, systemImage: String) -> some View {
+  @ViewBuilder private var deletion: some View {
     if model.nextDay(of: task) == nil {
-      Button(title, systemImage: systemImage, role: .destructive) { model.delete(task) }
+      Button("Delete", systemImage: "trash", role: .destructive) { model.delete(task) }
     } else {
-      Button(title, systemImage: systemImage) { confirmsDeletion = true }
+      Button("Delete", systemImage: "trash") { confirmsDeletion = true }
         .tint(.red)
     }
   }
-
-  private var access: TaskItem.Access { model.access(to: task) }
 
   private var isDone: Bool { task.isCompleted || showsLastTime }
 
@@ -228,10 +206,17 @@ private struct TaskRow: View {
 
   private var isOverdue: Bool { model.isOverdue(task) }
 
-  // "Done" and the day, for the last time that a repeating task was.
+  // "Done" and the day, for the last time that a repeating task was, and who did it when that wasn't the
+  // list's person.
   private var lastDone: String? {
-    showsLastTime ? model.lastDone(task).map { "Done \($0)" } : nil
+    guard showsLastTime, let day = model.lastDone(task) else { return nil }
+    return ["Done \(day)", completer].compactMap(\.self).joined(separator: " ")
   }
+
+  // "Done" and who did it, for a completed task that wasn't done by the list's person.
+  private var doneBy: String? { task.isCompleted ? completer.map { "Done \($0)" } : nil }
+
+  private var completer: String? { model.completer(of: task).map { "by \($0)" } }
 
   // "Starts" and when, until it does.
   private var starts: String? {
@@ -239,12 +224,13 @@ private struct TaskRow: View {
     return model.start(task).map { "Starts \($0)" }
   }
 
-  // When it was done, starts, or is due, and who assigned it, or nil for none.
+  // When it was done, starts, or is due, who did it, and who assigned it, or nil for none.
   private var summary: Text? {
     let when = (lastDone ?? starts).map { Text($0) } ?? due
-    let assigner = model.assigner(of: task).map { Text("From \($0)") }
-    guard let when, let assigner else { return when ?? assigner }
-    return Text("\(when) \u{00B7} \(assigner)")
+    let people = [doneBy, model.assigner(of: task).map { "From \($0)" }].compactMap(\.self)
+      .joined(separator: " \u{00B7} ")
+    guard let when, !people.isEmpty else { return when ?? (people.isEmpty ? nil : Text(people)) }
+    return Text("\(when) \u{00B7} \(people)")
   }
 
   // When it is due, and how many turns there are to do when missed ones add up.
@@ -260,6 +246,7 @@ private struct TaskRow: View {
       lastDone ?? starts ?? model.due(task).map { "\(isOverdue ? "Overdue:" : "Due") \($0)" },
       showsLastTime ? nil : task.countLabel,
       task.repeats == nil ? nil : "Repeats",
+      doneBy,
       model.assigner(of: task).map { "From \($0)" },
       task.isPrivate ? "Private" : nil,
       task.photo == nil ? nil : "Has a photo",
@@ -274,53 +261,6 @@ private struct TaskRow: View {
     case .down: "Move Down"
     case .toTop: "Move to Top"
     case .toBottom: "Move to Bottom"
-    }
-  }
-}
-
-// A task of the other person's own, which only they can change.
-private struct TaskReadingView: View {
-  // The task as it opened, which still shows while the sheet closes and the model has none.
-  let opened: TaskItem
-  let model: ListModel
-  @Environment(\.dismiss) private var dismiss
-
-  var body: some View {
-    let task = model.readTask ?? opened
-    NavigationStack {
-      Form {
-        Section {
-          Text(task.title)
-          if !task.note.isEmpty { Text(task.note) }
-          if let photo = task.photo { TaskPhotoView(photo: photo) }
-          HistoryRow(task: task)
-        }
-        if task.start != nil || task.due != nil {
-          Section {
-            if let start = model.start(task) {
-              LabeledContent(model.startsLater(task) ? "Starts" : "Started") {
-                Text(start).foregroundStyle(.muted)
-              }
-            }
-            if let due = model.due(task) {
-              LabeledContent(model.isOverdue(task) ? "Overdue" : "Due") {
-                Text([due, task.countLabel].compactMap(\.self).joined(separator: " \u{00B7} "))
-                  .foregroundStyle(model.isOverdue(task) ? .danger : .muted)
-              }
-            }
-          } footer: {
-            if let repeats = model.repeats(task) { Text(repeats).foregroundStyle(.muted) }
-          }
-        }
-      }
-      .historyDestination()
-      .navigationTitle("\(model.otherLabel) Task")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Close", systemImage: "xmark", role: .close) { dismiss() }
-        }
-      }
     }
   }
 }

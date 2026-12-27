@@ -53,7 +53,7 @@ struct BadgeTests {
     }
   }
 
-  @Test func itChangesWhenTheOtherPersonAssignsOrWithdraws() async throws {
+  @Test func itChangesWhenTheOtherPersonAssignsOrDeletes() async throws {
     try await NotifiedHousehold.with { household in
       try await household.session { run in
         try await run.register()

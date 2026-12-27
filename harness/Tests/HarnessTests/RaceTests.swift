@@ -62,7 +62,7 @@ struct RaceTests {
       bensCompleted: ["Dishes and pans"]
     ),
     Race(
-      testDescription: "Completed while its assigner withdraws it",
+      testDescription: "Completed while its assigner deletes it",
       actions: [
         .ben(at: 20) { ben, _ in try ben.complete("Dishes") },
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
@@ -104,7 +104,7 @@ struct RaceTests {
       ]
     ),
     Race(
-      testDescription: "Assigned back while its first assigner withdraws it",
+      testDescription: "Assigned back while its first assigner deletes it",
       actions: [
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
         .ben(at: 20) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } },
@@ -117,6 +117,80 @@ struct RaceTests {
         .bensOther(at: 20) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } },
       ],
       annsCompleted: ["Dishes"]
+    ),
+    Race(
+      testDescription: "Completed by both people, last by its assigner",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.complete("Dishes") },
+      ],
+      bensCompleted: ["Dishes"],
+      dishes: [.completedAt: seconds(20), .completedBy: .id(Person.owner.id)]
+    ),
+    Race(
+      testDescription: "Completed by both people, last by the one whose list it is on",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.complete("Dishes") },
+        .ben(at: 20) { ben, _ in try ben.complete("Dishes") },
+      ],
+      bensCompleted: ["Dishes"],
+      dishes: [.completedAt: seconds(20), .completedBy: .id(Person.second.id)]
+    ),
+    Race(
+      testDescription: "Completed by the other person while its own deletes it",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.delete("Gift") },
+        .ann(at: 20) { ann, _ in try ann.complete("Gift") },
+      ],
+      bens: ["Dishes", "Taxes"]
+    ),
+    Race(
+      testDescription: "Edited by the other person while its own deletes it",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.edit("Gift") { $0.title = "Blue scarf" } },
+        .ben(at: 20) { ben, _ in try ben.delete("Gift") },
+      ],
+      bens: ["Dishes", "Taxes"]
+    ),
+    Race(
+      testDescription: "Deleted by the other person while its own completes one and edits another",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.delete("Gift") },
+        .ann(at: 11) { ann, _ in try ann.delete("Taxes") },
+        .ben(at: 20) { ben, _ in try ben.complete("Gift") },
+        .ben(at: 21) { ben, _ in try ben.edit("Taxes") { $0.note = "By mail" } },
+      ],
+      bens: ["Dishes"]
+    ),
+    // Ben has sent it to Ann's list, and moves it back.
+    Race(
+      testDescription: "Moved by both people to their own list, last by the one it was assigned to",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.list = .owner } },
+        .ben(at: 30) { ben, _ in try ben.edit("Dishes") { $0.list = .second } },
+      ],
+      bens: ["Dishes", "Gift", "Taxes"],
+      dishes: [.list: .id(Person.second.id), .assignedBy: .id(Person.second.id)]
+    ),
+    Race(
+      testDescription: "Moved by both people to their own list, last by its assigner",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } },
+        .ben(at: 20) { ben, _ in try ben.edit("Dishes") { $0.list = .second } },
+        .ann(at: 30) { ann, _ in try ann.edit("Dishes") { $0.list = .owner } },
+      ],
+      anns: ["Dishes"],
+      dishes: [.list: .id(Person.owner.id), .assignedBy: .id(Person.owner.id)]
+    ),
+    Race(
+      testDescription: "Completed while the other person moves it to their own list",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.list = .owner } },
+      ],
+      annsCompleted: ["Dishes"],
+      dishes: [.completedBy: .id(Person.second.id)]
     ),
     Race(
       testDescription: "Snoozed before its assigner changes when it is due",
@@ -157,7 +231,7 @@ struct RaceTests {
       ]
     ),
     Race(
-      testDescription: "Snoozed after it was withdrawn",
+      testDescription: "Snoozed after it was deleted",
       actions: [
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
         .ben(at: 20) { ben, dishes in try ben.write(dishes, [.snoozedUntil: snoozed]) },
@@ -200,7 +274,7 @@ struct RaceTests {
     Race(
       testDescription: "Sorted before the other person assigns a task",
       actions: [
-        .ben(at: 10) { ben, _ in try ben.household.sortByDue() },
+        .ben(at: 10) { ben, _ in try ben.household.sortByDue(.second) },
         .ann(at: 20) { ann, _ in try ann.add("Plumber", to: .second) },
       ],
       bens: ["Plumber", "Taxes", "Dishes", "Gift"]
@@ -209,7 +283,7 @@ struct RaceTests {
       testDescription: "Sorted after the other person assigns a task",
       actions: [
         .ann(at: 10) { ann, _ in try ann.add("Plumber", to: .second) },
-        .ben(at: 20) { ben, _ in try ben.household.sortByDue() },
+        .ben(at: 20) { ben, _ in try ben.household.sortByDue(.second) },
       ],
       bens: ["Taxes", "Dishes", "Plumber", "Gift"]
     ),
@@ -232,7 +306,7 @@ struct RaceTests {
     Race(
       testDescription: "Sorted before a task is dragged on another phone",
       actions: [
-        .ben(at: 10) { ben, _ in try ben.household.sortByDue() },
+        .ben(at: 10) { ben, _ in try ben.household.sortByDue(.second) },
         .bensOther(at: 20) { ben, _ in try ben.drag("Dishes", before: nil) },
       ],
       bens: ["Taxes", "Gift", "Dishes"]
@@ -241,7 +315,31 @@ struct RaceTests {
       testDescription: "Sorted after a task is dragged on another phone",
       actions: [
         .bensOther(at: 10) { ben, _ in try ben.drag("Dishes", before: nil) },
-        .ben(at: 20) { ben, _ in try ben.household.sortByDue() },
+        .ben(at: 20) { ben, _ in try ben.household.sortByDue(.second) },
+      ],
+      bens: ["Taxes", "Dishes", "Gift"]
+    ),
+    Race(
+      testDescription: "Two tasks dragged by the two people",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.drag("Taxes", before: "Gift") },
+        .ben(at: 20) { ben, _ in try ben.drag("Gift", before: nil) },
+      ],
+      bens: ["Taxes", "Dishes", "Gift"]
+    ),
+    Race(
+      testDescription: "Sorted by the other person before its own drags a task",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.household.sortByDue(.second) },
+        .ben(at: 20) { ben, _ in try ben.drag("Dishes", before: nil) },
+      ],
+      bens: ["Taxes", "Gift", "Dishes"]
+    ),
+    Race(
+      testDescription: "Sorted by the other person after its own drags a task",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.drag("Dishes", before: nil) },
+        .ann(at: 20) { ann, _ in try ann.household.sortByDue(.second) },
       ],
       bens: ["Taxes", "Dishes", "Gift"]
     ),
@@ -260,6 +358,11 @@ struct RaceTests {
   ]
 
   private static let snoozed = FieldValue.integer(milliseconds(minute(80)))
+
+  // A time this many seconds after the phones' start, as a task holds one.
+  private static func seconds(_ seconds: Int) -> FieldValue {
+    .integer(milliseconds(PhoneTime.start) + seconds * 1000)
+  }
 
   @Test(arguments: races, [false, true])
   func everyPhoneShowsTheSame(race: Race, lastSyncsFirst: Bool) async throws {
@@ -317,6 +420,42 @@ struct RaceTests {
         #expect(try phone.completed(.second) == (isDone ? ["Dishes"] : []))
         #expect(try phone.record(.task, dishes)?.value(field) == Self.snoozed)
       }
+    }
+  }
+
+  // Ben's phone has the build before tasks said who completed them, which syncs all the same. What it
+  // completes names nobody.
+  @Test func anOlderBuildSyncsWithNoNames() async throws {
+    try await withPhones { server, ann, ben, other in
+      ben.link.hide([.task: [.completedBy]])
+      // His phone can't match its feed, which holds fields it doesn't know.
+      func settle() async throws {
+        for phone in [ben, ann, other, ben] { #expect(await phone.sync() == .synced) }
+        #expect(try await server.settle(ann, other) == [])
+      }
+      func expect(_ completed: [String], by completers: [Person?]) throws {
+        for phone in [ann, ben, other] { #expect(try phone.completed(.second) == completed) }
+        for phone in [ann, other] {
+          #expect(try phone.list(of: .second).completed.map(\.completedBy) == completers)
+        }
+      }
+      for title in ["Dishes", "Rake", "Gutters"] { try ben.add(title, to: .second) }
+      try await settle()
+      ben.time.set(10)
+      try ben.complete("Dishes")
+      ann.time.set(20)
+      try ann.complete("Rake")
+      try ann.edit("Gutters") { $0.list = .owner }
+      try await settle()
+      try expect(["Rake", "Dishes"], by: [.owner, nil])
+      #expect(try ben.open(.owner) == ["Gutters"])
+
+      // Ann's name doesn't stay on what Ben's phone then completes.
+      ben.time.set(30)
+      try ben.household.setCompleted(ben.task("Rake").id, false)
+      try ben.complete("Rake")
+      try await settle()
+      try expect(["Rake", "Dishes"], by: [nil, nil])
     }
   }
 

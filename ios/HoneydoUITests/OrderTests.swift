@@ -37,17 +37,3 @@ final class OrderTests: XCTestCase {
     again.edit("Water the plants")
   }
 }
-
-extension XCUIApplication {
-  // Picks a task up with a long press, drags it to another's place, and lets go.
-  @MainActor
-  fileprivate func drag(_ title: String, onto other: String) {
-    task(title)
-      .press(
-        forDuration: 1,
-        thenDragTo: task(other),
-        withVelocity: .slow,
-        thenHoldForDuration: 0.5
-      )
-  }
-}

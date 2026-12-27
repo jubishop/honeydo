@@ -51,7 +51,7 @@ struct MergeOutcomeTests {
   }
 
   @Test(arguments: orders)
-  func completedWhileItsAssignerWithdrawsIt(order: [Install]) throws {
+  func completedWhileItsAssignerDeletesIt(order: [Install]) throws {
     var home = try Self.household()
     home[.seconds].complete(Self.dishes, at: 20)
     home[.owners].delete(Self.dishes, at: 10)
@@ -93,7 +93,7 @@ struct MergeOutcomeTests {
   }
 
   @Test(arguments: orders)
-  func assignedBackWhileItsFirstAssignerWithdrawsIt(order: [Install]) throws {
+  func assignedBackWhileItsFirstAssignerDeletesIt(order: [Install]) throws {
     var home = try Self.household()
     home[.seconds].assign(Self.dishes, to: .owner, at: 20)
     home[.owners].delete(Self.dishes, at: 10)
@@ -216,7 +216,7 @@ struct MergeOutcomeTests {
   }
 
   @Test(arguments: orders, [FieldName.completedAt, .snoozedUntil])
-  func markedDoneOrSnoozedAfterItWasWithdrawn(order: [Install], field: FieldName) throws {
+  func markedDoneOrSnoozedAfterItWasDeleted(order: [Install], field: FieldName) throws {
     var home = try Self.household()
     home[.owners].delete(Self.dishes, at: 10)
     try home.sync([.owners])

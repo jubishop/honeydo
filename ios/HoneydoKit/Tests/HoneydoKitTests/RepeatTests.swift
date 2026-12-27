@@ -119,7 +119,7 @@ struct RepeatTests {
       #expect(task.due == on("2026-12-29"))
       #expect(task.timesDone == [noon.milliseconds])
       let record = try household.record("Trash")
-      #expect(record.latestFields == [.due, .history, .snoozedUntil, .completedAt])
+      #expect(record.latestFields == [.due, .history, .snoozedUntil, .completedAt, .completedBy])
       #expect(record.integer(.completedAt) == nil)
     }
   }
@@ -239,23 +239,42 @@ struct RepeatTests {
     }
   }
 
-  // Alex can withdraw one turn of a task on Sam's list, but not check it off, and can do neither with
-  // one of Sam's own.
-  @Test func onlyWhoMayDoesEither() throws {
+  // Sam did it last. Alex checks off the next turn, deletes the one after, and puts back the one Alex did,
+  // which leaves Sam's. Nobody knows who did the one before that.
+  @Test func checksOffAndDeletesTurnsOnTheOtherList() throws {
     try withHousehold { household, _ in
-      let values: [FieldName: FieldValue] = [
-        .due: .string("2026-12-22"), .repeats: trash.value,
-      ]
+      var history = History()
+      for day in ["2026-12-08", "2026-12-15"] {
+        let time = try #require(at(day, 9)?.time)
+        history.add(time, undo: History.Undo(turn: Turn(due: on(day))))
+      }
       try household.receiveSams(
-        "Assigned",
-        values.merging([.assignedBy: .id(Person.owner.id)]) { $1 }
+        "Trash",
+        [
+          .due: .string("2026-12-22"), .repeats: weekly([3], .every).value,
+          .history: history.value, .completedBy: .id(Person.second.id),
+        ]
       )
-      try household.receiveSams("Own", values)
-      let (assigned, own) = (try household.task("Assigned").id, try household.task("Own").id)
-      #expect(throws: Household.Failure.notAllowed) { try household.setCompleted(assigned, true) }
-      #expect(throws: Household.Failure.notAllowed) { try household.deleteTurn(own) }
-      try household.deleteTurn(assigned)
-      #expect(try household.task("Assigned").due == on("2026-12-29"))
+      func expect(
+        _ due: String,
+        _ timesDone: Int,
+        by completer: Person?,
+        line: SourceLocation = #_sourceLocation
+      ) throws {
+        let task = try household.task("Trash")
+        #expect(task.due == on(due), sourceLocation: line)
+        #expect(task.timesDone.count == timesDone, sourceLocation: line)
+        #expect(task.completedBy == completer, sourceLocation: line)
+      }
+      try expect("2026-12-22", 2, by: .second)
+      try household.check("Trash")
+      try expect("2026-12-29", 3, by: .owner)
+      try household.deleteTurn(household.task("Trash").id)
+      try expect("2027-01-05", 3, by: .owner)
+      try household.check("Trash", false)
+      try expect("2026-12-22", 2, by: .second)
+      try household.check("Trash", false)
+      try expect("2026-12-15", 1, by: nil)
     }
   }
 
@@ -615,6 +634,24 @@ struct RepeatTests {
     }
   }
 
+  // The phone that moves a completion into the history names whoever that was by, and never its own
+  // person. An older build names nobody.
+  @Test(arguments: [nil, Person.owner, .second])
+  func aCompletedRepeatingTaskKeepsWhoDidIt(completer: Person?) throws {
+    try withHousehold { household, _ in
+      var values: [FieldName: FieldValue] = [
+        .due: .string("2026-12-22"), .repeats: trash.value,
+        .completedAt: .integer((noon - hour).milliseconds),
+      ]
+      if let completer { values[.completedBy] = .id(completer.id) }
+      try household.receiveAssigned("Trash", values)
+      #expect(try household.task("Trash").completedBy == completer)
+      try household.checkOffCompletedRepeats()
+      let task = try household.task("Trash")
+      #expect(task.wasDone && task.completedBy == completer)
+    }
+  }
+
   // A rule from a newer build, or none, leaves a task that is done once.
   @Test func aRuleThePhoneCannotReadIsNone() throws {
     try withHousehold { household, _ in
@@ -781,7 +818,7 @@ struct RepeatModelTests {
     }
   }
 
-  @Test func theListSaysHowATaskRepeats() throws {
+  @Test func theListSaysWhenATaskWasDoneAndMovesTo() throws {
     try withHousehold { household, _ in
       try household.addRepeating("Trash", trash)
       try household.check("Trash")
@@ -793,7 +830,6 @@ struct RepeatModelTests {
       let task = try #require(model.list?.completed.first)
       #expect(task.timesDoneLabel == "Done 1 time" && task.countLabel == nil)
       #expect(model.lastDone(task) == "Today")
-      #expect(model.repeats(task) == "Due every Tuesday.")
       #expect(model.nextDay(of: task) == "Tue, Jan 5")
       model.deleteTurn(task)
       #expect(model.failure == nil)

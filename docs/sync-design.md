@@ -30,8 +30,11 @@ corrected some on 2026-12-26, for
 [start dates](product-brief.md#start-dates-and-upcoming--2026-12-26) and
 [repeating tasks](#repeating-tasks--2026-12-26) the same day, for
 [jubishop/honeydo#42](https://github.com/jubishop/honeydo/issues/42) and
-[jubishop/honeydo#43](https://github.com/jubishop/honeydo/issues/43). They rest
-on the owner's in the [product brief](product-brief.md) and the
+[jubishop/honeydo#43](https://github.com/jubishop/honeydo/issues/43), and what
+follows from
+[either person changing any task](product-brief.md#either-person-can-change-any-task--2026-12-26),
+for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48). They
+rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
 ## People and phones — 2026-12-25
@@ -80,7 +83,7 @@ leave one person's private edits to be sent as the other.
 | `title` | Text | The phone doesn't have the task yet, so the app doesn't show it |
 | `note` | Text | No note |
 | `list` | The person whose list it is on | Not known yet, so no phone is sent it |
-| `assignedBy` | The person who assigned it | Nobody: it is its person's own |
+| `assignedBy` | The person who assigned it, or the one whose list it is on once they moved it there | Nobody: it is its person's own |
 | `private` | Boolean | Visible to both |
 | `position` | Its [place in the list](#order-of-a-list--2026-12-25) | Below every task that has one |
 | `start` | A date or a time, as [Dates and times](#dates-and-times--2026-12-25) says, or `null` | No start date |
@@ -91,6 +94,7 @@ leave one person's private edits to be sent as the other.
 | `history` | When it was done, and what putting it back takes | Never done as a repeating task |
 | `photo` | A photo address or `null` | No photo |
 | `completedAt` | When it was completed, or `null` | Open |
+| `completedBy` | The person who completed it, or did a repeating task the last time | Not known |
 | `notifyWhenStarts` | Boolean | Off |
 | `notifyWhenDue` | Boolean | Off |
 | `notifyAt` | The time chosen for "At another time", or `null` | Off |
@@ -99,35 +103,45 @@ leave one person's private edits to be sent as the other.
 | `snoozedUntil` | When a snoozed notification repeats, or `null` | Not snoozed |
 | `deleted` | Boolean | Not deleted |
 
-Times are in milliseconds since the Unix epoch. A task is private only while
-`private` is true and `assignedBy` is empty. So an assigned task never is,
-whichever edits meet, and neither person can make one so.
+Times are in milliseconds since the Unix epoch.
+
+- **A task is its person's own** when `assignedBy` is empty or names them. Moving a
+  task to one's own list names oneself there, since builds from before that can't
+  read a `null`.
+- **A task is private** only while `private` is true and it is its person's own. So
+  an assigned task never is, whichever edits meet, and neither person can make one
+  so. When `assignedBy` names its person, `private` counts only if one edit wrote
+  both. So a mark that the other person made while it was still on their list
+  never hides it from them.
+- **`completedBy` counts** only while it has the same clock as `completedAt`, or as
+  `history` on a repeating task that isn't completed. A build from before it writes
+  those alone, which leaves the task's last completion to nobody.
 
 ### What each action writes
 
-The app alone keeps to the brief's
-[table](product-brief.md#each-persons-own-list--2026-12-25). The server takes
-any valid edit from either phone. Each action stamps all its fields with one
-clock, so fields that change together stay together through a merge.
+The app alone sets the brief's
+[one limit](product-brief.md#either-person-can-change-any-task--2026-12-26), on
+private tasks. The server takes any valid edit from either phone. Each action
+stamps all its fields with one clock, so fields that change together stay together
+through a merge.
 
 | Action | Writes |
 | --- | --- |
 | Add to one's own list | `title`, `list`, a `position` on top, and whatever else was set |
-| Assign, whether a new task or one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all five switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
+| Assign, whether a new task or an open one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all five switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
 | Assign back | The same as assigning. The form starts with every switch off |
+| Move to one's own list | The same as assigning, with oneself in both `list` and `assignedBy`, `notifyNow` and `notifyWhenDone` off, and `private` as the form shows it |
 | Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be. A new date for a scheduled turn also writes [`movedFrom` and `usual`](#repeating-tasks--2026-12-26), and a new `start` or `notifyAt` writes `usual` when the turn has one |
-| Make private, or visible again | `private` |
-| Complete, or put back | `completedAt`: now, or `null`. A task put back returns to its old place |
-| Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those that it or this turn has; `history` with the time added; `completedAt: null`; `snoozedUntil: null`; a `position` on top if the next start is ahead |
-| Put a repeating task back | `history` without its last time; the `start`, `due`, `notifyAt`, `movedFrom`, and `usual` from before that, and the `position` if checking it off moved it; `snoozedUntil: null` |
-| Delete, or withdraw, one turn of it | What checking it off writes, but `history` |
-| Delete, or withdraw | `deleted: true`, for good |
+| Make private, or visible again | `private`, and `assignedBy`: oneself, if one moved it to one's own list |
+| Complete | `completedAt`: now; `completedBy`: oneself |
+| Put back | `completedAt: null`. The task returns to its old place |
+| Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those that it or this turn has; `history` with the time added; `completedBy`: oneself; `completedAt: null`; `snoozedUntil: null`; a `position` on top if the next start is ahead |
+| Put a repeating task back | `history` without its last time; the `start`, `due`, `notifyAt`, `movedFrom`, and `usual` from before that, and the `position` if checking it off moved it; `completedBy`: whoever did it the time before, if known; `snoozedUntil: null` |
+| Delete one turn of it | What checking it off writes, but `history` and `completedBy` |
+| Delete | `deleted: true`, for good |
 | Drag | `position` |
 | Sort | `position`, for each open task with a due date that isn't still to start |
 | Snooze | `snoozedUntil` |
-
-Withdrawing is deleting by whoever assigned the task. It doesn't move the task
-to their list.
 
 ## Order of a list — 2026-12-25
 
@@ -135,7 +149,7 @@ to their list.
 digits that never ends in 0. Lists show the greatest first, compared as text,
 which orders them as decimal fractions. Ties go by task ID.
 
-- **On top:** a new, assigned, or dragged task that goes on top takes the 13
+- **On top:** a new, moved, or dragged task that goes on top takes the 13
   digits of the action's clock time, or of the top task's time plus a
   millisecond if that is later, then six random digits.
 - **Until a task starts,** its key holds the start's time in place of the
@@ -192,7 +206,7 @@ The server rejects a malformed rule. A phone shows a task whose rule it can't re
 as an ordinary one.
 
 **The history** holds the times the task was done, and what the task had before
-each of the last ten:
+each of the last ten, with who had done it the time before, if known:
 
 ```json
 {
@@ -202,7 +216,8 @@ each of the last ten:
     {
       "due": "2026-12-28",
       "movedFrom": "2026-12-29",
-      "usual": {"start": null, "due": "2026-12-29", "notifyAt": null}
+      "usual": {"start": null, "due": "2026-12-29", "notifyAt": null},
+      "completedBy": "0873F8F2-9202-4FCF-BA24-F47D6801F3B3"
     }
   ]
 }
@@ -231,7 +246,8 @@ decides who may see a record from that record alone.
   writes all the dates of the turn it shows.
 - **A `completedAt` on a repeating task** comes from an older build, or from Done
   on a phone that hasn't pulled the task yet. The next updated phone of its person
-  that holds the whole task checks it off as of that time.
+  that holds the whole task checks it off as of that time. It keeps the
+  `completedBy` that came with it, or else names nobody.
 
 **Rejected:** writing each missed turn as it passes, since two phones and the
 server would each write it, and a private task's phone may be off for weeks.
@@ -282,27 +298,32 @@ moving `head` would tell that something had changed.
 
 These follow from the shared merge, where each field keeps its latest write, and
 the rules above. Where a row names an assigner, the task is on the other
-person's list.
+person's list. A task of that person's own fares the same, except that nobody is
+told it is done.
 
 | Situation | Outcome |
 | --- | --- |
 | Completed while its assigner edits it | Completed, with the edit |
-| Completed while its assigner withdraws it | Gone from both lists. The assigner is told it is done only if the completion reached the server first |
-| Deleted while its assigner edits it | Gone |
+| Completed while its assigner deletes it | Gone from both lists. The assigner is told it is done only if the completion reached the server first |
+| Deleted while its assigner edits or completes it | Gone |
+| Completed by both people | Completed at the later time, by whoever that was. The assigner is told only if the other person's completion reached the server first |
 | Assigned back while its first assigner edits it | On the first assigner's list, with the edit. A switch both changed keeps the later write |
-| Assigned back while its first assigner withdraws it | Gone |
+| Assigned back while its first assigner deletes it | Gone |
+| Moved by both people to their own list, as after one had sent it to the other | On the list of whoever moved it last, as their own |
+| Completed while the other person moves it to their own list | On that list, in Completed, with who did it |
+| Made private while the other person moves it to their own list | On that list, visible to both, whichever was later |
 | Completed on one phone and assigned back on another of the same person's | On the other list, in Completed |
 | Given a start on one phone and an earlier due date on another | It waits for its start |
 | Snoozed while its assigner changes when it is due | It notifies at the new time, and at the snooze's too if that was the later edit |
 | Marked done from a notification while its assigner moves the due time | Done, with the moved notification canceled once the server knows |
-| Marked done or snoozed from a notification after it was withdrawn | Gone, with no notification |
+| Marked done or snoozed from a notification after it was deleted | Gone, with no notification |
 | Marked done or snoozed from a notification before the phone has pulled the task | The phone writes that field alone and shows the task once a pull brings the rest |
 | A repeating task checked off while its assigner edits it | On its next turn, with the edit. A date they changed later stands for that turn |
-| A repeating task checked off while its assigner withdraws it | Gone |
+| A repeating task checked off while its assigner deletes it | Gone |
 | A turn moved on one phone and checked off on another | Done, and on whichever date was written last, which counts as moved only if the move wrote it |
 | A turn moved on one phone while its start or reminder changes on another | Moved, with the later write of each. Later turns have the change if it is later than the move, and otherwise what was usual before it |
-| One turn checked off on two phones of the same person's | Done once, at the later time, and the assigner is told once |
-| A repeating task completed by an older build | Checked off as of then, once an updated phone of its person has it, and the assigner is told once |
+| One turn checked off on two phones, of one person's or of both | Done once, at the later time, by whoever that was. The assigner is told once, and only if the other person's reached the server first |
+| A repeating task completed by an older build | Checked off as of then, once an updated phone of its person has it, by nobody known. The assigner is told once |
 | Marked done from a notification for a turn that is done by then, or that made way for the next | Nothing changes |
 | Marked done from a notification before the phone hears that its assigner moved the turn | Checked off |
 | Made private on one phone and assigned on another of the same person's | Assigned, and so visible |
@@ -356,11 +377,11 @@ took the push.
 | Chosen | At `notifyAt` | The same person |
 | Snoozed | At `snoozedUntil` | The same person |
 | Assigned | At once, when a push brings a new assignment with `notifyNow` on | The same person |
-| Done | At once, when a push completes an assigned task, or adds to its history, with `notifyWhenDone` on | `assignedBy` |
+| Done | At once, when a push completes an assigned task, or adds to its history, with `notifyWhenDone` on, unless `completedBy` says that its assigner did it | `assignedBy` |
 
 - **Moving and canceling:** a changed time replaces the waiting notification.
-  Completing, deleting, or withdrawing the task drops what waits, and assigning
-  it leaves only what its new switches ask for. "Done" waits only until the task
+  Completing or deleting the task drops what waits, and moving it to the other list
+  leaves only what its new switches ask for. "Done" waits only until the task
   is put back.
 - **Only times still ahead:** due, start, chosen, and snoozed ones come only if the
   latest write they rest on, by its clock, came before their time. They rest on

@@ -78,8 +78,8 @@ public struct TaskDraft: Equatable, Sendable {
   // the task writes.
   public var notifyNow = false
   public var notifyWhenDone = false
-  // For a task that the other person assigned, the reminders it has on the list it isn't on. Assigned
-  // back, it starts with none.
+  // For a task that the other person assigned to this one, the reminders it has on the list it isn't on.
+  // Assigned back, it starts with none.
   private var otherReminders: Reminders?
   // Nil leaves the task's photo as it is, whatever another phone made of it since the form opened.
   public var photo: PhotoEdit?
@@ -88,7 +88,8 @@ public struct TaskDraft: Equatable, Sendable {
     self.list = list
   }
 
-  init(_ task: TaskItem) {
+  // What the form holds as this person opens a task in it.
+  init(_ task: TaskItem, for person: Person) {
     title = task.title
     note = task.note
     list = task.list
@@ -100,7 +101,7 @@ public struct TaskDraft: Equatable, Sendable {
     notifyWhenDue = task.notifyWhenDue && hasDueTime
     notifyAt = task.notifyAt
     (movedFrom, usual) = (task.movedFrom, task.usual)
-    if task.assignedBy != nil { otherReminders = Reminders() }
+    if task.list == person, task.assignedBy != nil { otherReminders = Reminders() }
   }
 
   var turn: Turn {
@@ -128,7 +129,7 @@ public struct TaskDraft: Equatable, Sendable {
       return repeats.beginning(with: turn)
     }
     guard list != original.list else { return repeats.changed(original.turn, to: turn) }
-    // Assigning a task sets its other time to notify anew, even along with the date.
+    // Moving a task to the other list sets its other time to notify anew, even along with the date.
     var moved = turn
     moved.notifyAt = original.notifyAt
     return repeats.changed(repeats.changed(original.turn, to: moved), to: turn)
@@ -159,8 +160,7 @@ public struct TaskDraft: Equatable, Sendable {
   }
 }
 
-// The actions the app offers on tasks. Each checks that the person may take it, since the server
-// takes any edit from either phone.
+// The actions the app offers on tasks. Either person may take each on any task their phone holds.
 extension Household {
   // Adds a task to the person's own list, or assigns one to the other person.
   func add(_ draft: TaskDraft) throws {
@@ -191,11 +191,7 @@ extension Household {
   func save(_ draft: TaskDraft, over original: TaskDraft, to id: UUID) throws {
     let draft = try draft.checked().settled(over: original)
     try store.edit { edit in
-      let (record, saved) = try held(
-        id,
-        in: edit,
-        for: draft.list == original.list ? .correct : .manage
-      )
+      let (record, saved) = try held(id, in: edit)
       var values: [FieldName: FieldValue] = [:]
       // The dates of a missed turn that made way for the next are written nowhere, so an edit that
       // bears on any of them writes them all.
@@ -251,8 +247,14 @@ extension Household {
         )
         values[.list] = .id(draft.list.id)
         values.merge(assignment(as: draft, in: edit)) { $1 }
-      } else if draft.isPrivate != original.isPrivate {
+      } else if draft.isPrivate != original.isPrivate, draft.list.id == edit.member,
+        saved.list == draft.list
+      {
         values[.markedPrivate] = .bool(draft.isPrivate)
+        // The mark on one that the person moved to their list counts only along with their name.
+        if record.fields[.assignedBy] != nil, saved.assignedBy == nil {
+          values[.assignedBy] = .id(edit.member)
+        }
       }
       // What later turns go on from counts only while it is as new as the dates it stands beside, so any
       // new one takes it along.
@@ -268,24 +270,30 @@ extension Household {
   // turn, and is put back on the last one that was done.
   func setCompleted(_ id: UUID, _ completed: Bool) throws {
     try store.edit { edit in
-      let (record, task) = try held(id, in: edit, for: .manage)
+      let (record, task) = try held(id, in: edit)
       if let rule = task.repeats, !task.isCompleted {
         if completed {
-          try checkOff(record, by: rule, at: edit.now, in: &edit)
+          let person = Person(id: edit.member)
+          try checkOff(record, by: rule, at: edit.now, completer: person, in: &edit)
         } else {
           putBack(record, in: &edit)
         }
         return
       }
       guard task.isCompleted != completed else { return }
-      edit.write(.task, id, [.completedAt: completed ? .integer(edit.now) : .null])
+      edit.write(.task, id, completed ? Self.completion(in: edit) : [.completedAt: .null])
     }
   }
 
-  // Deletes a task, or withdraws one that the person assigned, for good.
+  // What completing an ordinary task writes.
+  static func completion(in edit: RecordEdit) -> [FieldName: FieldValue] {
+    [.completedAt: .integer(edit.now), .completedBy: .id(edit.member)]
+  }
+
+  // Deletes a task for good.
   func delete(_ id: UUID) throws {
     try store.edit { edit in
-      _ = try task(id, in: edit, for: .correct)
+      _ = try held(id, in: edit)
       edit.write(.task, id, [.deleted: .bool(true)])
     }
   }
@@ -294,7 +302,7 @@ extension Household {
   // phone gave a later start meanwhile keeps the place it takes then.
   func move(_ id: UUID, before next: UUID?) throws {
     try store.edit { edit in
-      let moved = try task(id, in: edit, for: .manage)
+      let moved = try held(id, in: edit).task
       guard !isAhead(moved.start) else { return }
       let shown = try list(of: moved.list, in: edit.db).open
       var tasks = shown.filter { $0.id != id }
@@ -319,11 +327,10 @@ extension Household {
     }
   }
 
-  // Puts the open tasks with due dates on top of the person's list, the soonest first. Those due
+  // Puts the open tasks with due dates on top of a person's list, the soonest first. Those due
   // together keep their order, as do the rest.
-  func sortByDue() throws {
+  func sortByDue(_ person: Person) throws {
     try store.edit { edit in
-      guard let person = Person(id: edit.member) else { return }
       let tasks = try list(of: person, in: edit.db).open
       let sorted =
         tasks.compactMap { task in task.due.map { (task: task, due: $0) } }
@@ -334,34 +341,21 @@ extension Household {
     }
   }
 
-  // The task as the phone holds it now, which the person may at least correct or manage.
-  private func task(
-    _ id: UUID,
-    in edit: RecordEdit,
-    for access: TaskItem.Access
-  ) throws -> TaskItem {
-    try held(id, in: edit, for: access).task
-  }
-
-  // The same, with its record.
-  func held(
-    _ id: UUID,
-    in edit: RecordEdit,
-    for access: TaskItem.Access
-  ) throws -> (record: SyncRecord, task: TaskItem) {
+  // The task as the phone holds it now, with its record.
+  func held(_ id: UUID, in edit: RecordEdit) throws -> (record: SyncRecord, task: TaskItem) {
     let photos = try HeldPhotos.addresses(edit.db)
     guard let record = try edit.fetch(.task, id),
       let task = TaskItem(record, holding: photos, at: now)
     else { throw Failure.missing }
-    let own = Person(id: edit.member).map(task.access(for:))
-    guard own == .manage || own == access else { throw Failure.notAllowed }
     return (record, task)
   }
 
-  // What assigning a task writes beside its list and place, with every switch as the form shows it.
+  // What putting a task on another list writes beside its list and place, with every switch as the form
+  // shows it. The person's name says that they assigned it or, on their own list, that it is theirs.
   private func assignment(as draft: TaskDraft, in edit: RecordEdit) -> [FieldName: FieldValue] {
     [
-      .assignedBy: .id(edit.member), .markedPrivate: .bool(false),
+      .assignedBy: .id(edit.member),
+      .markedPrivate: .bool(draft.list.id == edit.member && draft.isPrivate),
       .notifyWhenStarts: .bool(draft.notifyWhenStarts),
       .notifyWhenDue: .bool(draft.notifyWhenDue),
       .notifyAt: draft.notifyAt.map(FieldValue.integer) ?? .null,

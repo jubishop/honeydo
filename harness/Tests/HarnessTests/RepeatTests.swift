@@ -29,6 +29,7 @@ struct RepeatTests {
     let title: String?
     var due: Date?
     var done: [Int] = []
+    var completer = Person.second
   }
 
   // Seconds after the phones' start, as the history has them.
@@ -77,7 +78,7 @@ struct RepeatTests {
       done: [time(10)]
     ),
     Race(
-      testDescription: "Checked off before its assigner withdraws it",
+      testDescription: "Checked off before its assigner deletes it",
       actions: [
         .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
         .ann(at: 20) { ann, _ in try ann.delete("Dishes") },
@@ -85,7 +86,7 @@ struct RepeatTests {
       title: nil
     ),
     Race(
-      testDescription: "Checked off after its assigner withdraws it",
+      testDescription: "Checked off after its assigner deletes it",
       actions: [
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
         .ben(at: 20) { ben, _ in try ben.complete("Dishes") },
@@ -93,6 +94,27 @@ struct RepeatTests {
       title: nil
     ),
     // One turn, done once, at the later time.
+    Race(
+      testDescription: "Checked off by both people, last by its assigner",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.complete("Dishes") },
+      ],
+      title: "Dishes",
+      due: second,
+      done: [time(20)],
+      completer: .owner
+    ),
+    Race(
+      testDescription: "Checked off by both people, last by the one whose list it is on",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.complete("Dishes") },
+        .ben(at: 20) { ben, _ in try ben.complete("Dishes") },
+      ],
+      title: "Dishes",
+      due: second,
+      done: [time(20)]
+    ),
     Race(
       testDescription: "Checked off on two phones",
       actions: [
@@ -104,7 +126,7 @@ struct RepeatTests {
       done: [time(20)]
     ),
     Race(
-      testDescription: "Checked off while its assigner withdraws this turn",
+      testDescription: "Checked off while its assigner deletes this turn",
       actions: [
         .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
         .ann(at: 20) { ann, dishes in try ann.household.deleteTurn(dishes) },
@@ -140,6 +162,7 @@ struct RepeatTests {
         let task = try phone.task(title)
         #expect(task.due == race.due.map(Due.init(at:)))
         #expect(task.timesDone == race.done)
+        #expect(task.completedBy == race.completer)
       }
     }
   }
@@ -153,7 +176,7 @@ struct RepeatTests {
       let updated = try TestPhone(of: .second, now: { run.clock.instant })
       defer { updated.remove() }
       updated.link.connect(ann.link.client)
-      ben.link.hide([.task: [.repeats, .history]])
+      ben.link.hide([.task: [.repeats, .history, .completedBy]])
       ann.time.set(-20)
       try ann.add("Dishes", to: .second, due: Due(at: Self.first)) { draft in
         draft.repeats = Self.weekly
@@ -182,6 +205,8 @@ struct RepeatTests {
         #expect(try phone.task("Dishes").due == Due(at: Self.second))
       }
       #expect(try ann.task("Dishes").timesDone == [Self.time(10)])
+      // The phone that checked it off doesn't say that its own person did it.
+      #expect(try ann.task("Dishes").completedBy == nil)
     }
   }
 
@@ -215,6 +240,7 @@ struct RepeatTests {
       for phone in [ann, ben] {
         #expect(try phone.task("Dishes").due == Due(at: Self.second))
         #expect(try phone.task("Dishes").timesDone == [Self.time(3700)])
+        #expect(try phone.task("Dishes").completedBy == .second)
       }
       // Pressed again on the notification of the turn that is done.
       try ben.household.perform(.done, on: dishes, turn: turn)

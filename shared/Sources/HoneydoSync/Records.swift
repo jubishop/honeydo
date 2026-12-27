@@ -17,10 +17,23 @@ public let honeydo = SyncDefinition(
 )
 
 extension SyncRecord {
+  // Whoever assigned the task to the person whose list it is on, or nil for one of that person's own,
+  // which they may have moved there themselves.
+  public var assigner: UUID? {
+    guard let assigner = id(.assignedBy), assigner != id(.list) else { return nil }
+    return assigner
+  }
+
   // Whether a task is hidden from the person whose list it isn't on. One that someone assigned
   // never is, even marked private, so making it private on one phone while another assigns it
   // leaves it visible to whoever assigned it.
-  public var isPrivate: Bool { bool(.markedPrivate) && id(.assignedBy) == nil }
+  //
+  // Whoever moves a task to their own list goes on naming themselves as they mark it, so the mark of
+  // the person whose list it was on, made meanwhile, never hides it from that person.
+  public var isPrivate: Bool {
+    guard bool(.markedPrivate), assigner == nil else { return false }
+    return fields[.assignedBy].map { $0.clock == fields[.markedPrivate]?.clock } ?? true
+  }
 }
 
 extension RecordType {
@@ -32,7 +45,7 @@ extension RecordType {
       .note: .mutable(.text(SyncLimits.note)),
       // The person whose list it is on.
       .list: .mutable(.member(Person.allCases.map(\.id))),
-      // The person who assigned it. One that nobody did is its person's own.
+      // The person who assigned it. One that nobody did, or that names its own person, is theirs.
       .assignedBy: .mutable(.member(Person.allCases.map(\.id))),
       .markedPrivate: .mutable(.bool),
       // Its place in the list, whose greatest comes first, compared as text.
@@ -54,6 +67,9 @@ extension RecordType {
       // When it was completed, or null while it is open. Checking off a repeating task leaves it null,
       // but an older build does not.
       .completedAt: .mutable(.optional(.integer)),
+      // Who completed it or, for a repeating task, did it the last time. It counts only while it is from
+      // the same write as `completedAt` or `history`, since an older build writes those alone.
+      .completedBy: .mutable(.member(Person.allCases.map(\.id))),
       // Whether to notify its person at `start`, when that is a time.
       .notifyWhenStarts: .mutable(.bool),
       // Whether to notify its person at `due`, when that is a time.
@@ -98,6 +114,7 @@ extension FieldName {
   public static let history: FieldName = "history"
   public static let photo: FieldName = "photo"
   public static let completedAt: FieldName = "completedAt"
+  public static let completedBy: FieldName = "completedBy"
   public static let notifyWhenStarts: FieldName = "notifyWhenStarts"
   public static let notifyWhenDue: FieldName = "notifyWhenDue"
   public static let notifyAt: FieldName = "notifyAt"

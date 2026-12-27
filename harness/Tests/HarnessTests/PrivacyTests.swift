@@ -22,7 +22,7 @@ struct PrivacyTests {
         { try ben.edit("Gift") { $0.note = "The blue one" } },
         { try ben.drag("Gift", before: nil) },
         { try ben.edit("Gift") { $0.due = Due(at: minute(60)) } },
-        { try ben.household.sortByDue() },
+        { try ben.household.sortByDue(.second) },
         { try ben.complete("Gift") },
         { try ben.delete("Gift") },
       ]
@@ -95,6 +95,59 @@ struct PrivacyTests {
       try ben.edit("Blue scarf") { $0.isPrivate = false }
       #expect(try await server.settle(ben, ann, other) == [])
       #expect(try ann.open(.second) == ["Taxes", "Blue scarf", "Rake"])
+    }
+  }
+  // Once Ann has moved Ben's task to her list, she can hide it from him, and then from there on his
+  // phones hear of nothing.
+  @Test func aTaskMovedToOnesOwnListTurnsPrivate() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.add("Rake", to: .second)
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(10)
+      try ann.edit("Rake") { $0.list = .owner }
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.owner) == ["Rake"] && phone.open(.second).isEmpty)
+        #expect(try phone.task("Rake").assignedBy == nil)
+      }
+
+      ann.time.set(20)
+      try ann.edit("Rake") { $0.isPrivate = true }
+      #expect(try await server.settle(ann, ben, other) == [])
+      #expect(try ann.task("Rake").isPrivate)
+      for phone in [ben, other] { #expect(try phone.records().isEmpty) }
+      let tag = try await server.feedTag(of: ben)
+      ann.time.set(30)
+      try ann.complete("Rake")
+      #expect(try await server.settle(ann, ben, other) == [])
+      #expect(try await server.feedTag(of: ben) == tag)
+
+      ann.time.set(40)
+      try ann.edit("Rake") { $0.isPrivate = false }
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ben, other] { #expect(try phone.completed(.owner) == ["Rake"]) }
+    }
+  }
+
+  // Ben hides his task while Ann, who hasn't heard, moves it to her list. It stays there, and on his
+  // phones too, whichever was first and whichever phone syncs first.
+  @Test(arguments: [false, true], [false, true])
+  func aTaskMovedWhileItsPersonHidesItStaysVisible(isHiddenLast: Bool, isBenFirst: Bool)
+    async throws
+  {
+    try await withPhones { server, ann, ben, other in
+      try ben.add("Rake", to: .second)
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(20)
+      try ann.edit("Rake") { $0.list = .owner }
+      ben.time.set(isHiddenLast ? 30 : 10)
+      try ben.edit("Rake") { $0.isPrivate = true }
+      let order = isBenFirst ? [ben, ann, other] : [ann, ben, other]
+      #expect(try await server.settle(order[0], order[1], order[2]) == [])
+      for phone in order {
+        #expect(try phone.open(.owner) == ["Rake"] && phone.open(.second).isEmpty)
+        #expect(try !phone.task("Rake").isPrivate)
+      }
     }
   }
 }

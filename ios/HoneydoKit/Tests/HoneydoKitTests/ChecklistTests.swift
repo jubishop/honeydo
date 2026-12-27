@@ -350,46 +350,69 @@ struct ChecklistTests {
 // The checklist in the form and beneath its task, on a phone that Alex uses.
 @MainActor
 struct ChecklistFormTests {
+  // The row typed in goes to the next item, so the keyboard never moves.
   @Test func returnStartsTheNextItemAndEndsAtAnEmptyOne() throws {
     try withHousehold { household, _ in
       let form = form(household)
-      let first = try #require(form.addItem())
-      #expect(form.addItem() == first)
+      let row = try #require(form.addItem())
+      #expect(form.addItem() == row)
       #expect(!form.hasChanges)
-      form.setText(of: first, to: "Passports\n")
-      let second = try #require(form.splitLines(of: first))
+      #expect(form.splitLines("Passports\n", inRow: row))
       #expect(form.checklist.map(\.text) == ["Passports", ""])
-      #expect(form.checklist.last?.id == second)
-      form.setText(of: second, to: "\n")
-      #expect(form.splitLines(of: second) == nil)
+      #expect(form.checklist.last?.row == row)
+      #expect(!form.splitLines("\n", inRow: row))
       #expect(form.checklist.map(\.text) == ["Passports", ""])
-      // Between two others.
-      form.setText(of: second, to: "Towels")
-      form.setText(of: first, to: "Passports\nChargers")
-      let middle = try #require(form.splitLines(of: first))
+      #expect(form.checklist.last?.row == row)
+      // Between two others, with letters typed before the form caught up with Return.
+      form.setText(inRow: row, to: "Towels")
+      let first = try #require(form.checklist.first?.row)
+      #expect(form.splitLines("Passports\nCh", inRow: first))
+      form.setText(inRow: first, to: form.text(inRow: first) + "argers")
       #expect(form.checklist.map(\.text) == ["Passports", "Chargers", "Towels"])
-      #expect(form.checklist[1].id == middle)
+      #expect(form.checklist[1].row == first)
+      #expect(Set(form.checklist.map(\.row)).count == 3)
+    }
+  }
+
+  // A saved item stays the one that Return ends, though the next takes its row.
+  @Test func returnInASavedItemLeavesItAsItWas() throws {
+    try withHousehold { household, _ in
+      try household.addPacking("Passports", "Towels")
+      try household.check("Passports")
+      let ids = try household.task("Pack").checklist.map(\.id)
+      let form = form(household, try household.task("Pack"))
+      let row = form.checklist[0].row
+      #expect(form.splitLines("Passports\n", inRow: row))
+      #expect(form.checklist.map(\.text) == ["Passports", "", "Towels"])
+      #expect(form.checklist.map(form.isChecked) == [true, false, false])
+      #expect(form.checklist[1].row == row)
+      #expect(!form.hasChanges)
+      form.setText(inRow: row, to: "Chargers")
+      form.save()
+      #expect(try household.packing() == ["Passports *", "Chargers", "Towels"])
+      let saved = try household.task("Pack").checklist.map(\.id)
+      #expect([saved[0], saved[2]] == ids)
     }
   }
 
   @Test func pastedLinesEachMakeAnItemUntilTheChecklistIsFull() throws {
     try withHousehold { household, _ in
       let form = form(household)
-      let first = try #require(form.addItem())
-      form.setText(of: first, to: "\nPassports\r\n\n  \nChargers\nTowels")
-      #expect(form.splitLines(of: first) == form.checklist.last?.id)
+      let row = try #require(form.addItem())
+      #expect(form.splitLines("\nPassports\r\n\n  \nChargers\nTowels", inRow: row))
       #expect(form.checklist.map(\.text) == ["Passports", "Chargers", "Towels"])
+      #expect(form.checklist.last?.row == row)
       #expect(form.canAddItem && form.checklistLimit == nil)
 
-      let last = try #require(form.checklist.last?.id)
-      form.setText(of: last, to: (1...120).map(String.init).joined(separator: "\n"))
-      _ = form.splitLines(of: last)
+      let numbers = (1...120).map(String.init).joined(separator: "\n")
+      #expect(form.splitLines(numbers, inRow: row))
       #expect(form.checklist.count == 100 && form.checklist.last?.text == "98")
+      #expect(form.checklist.last?.row == row)
       #expect(!form.canAddItem && form.addItem() == nil)
       #expect(form.checklistLimit == "A checklist can have up to 100 items.")
       // Return has nothing to start.
-      form.setText(of: last, to: "1\n")
-      #expect(form.splitLines(of: last) == nil)
+      #expect(!form.splitLines("98\n", inRow: row))
+      #expect(form.checklist.last?.text == "98")
       form.draft.title = "Pack"
       form.save()
       #expect(try household.task("Pack").checklistLabel == "0 of 100")
@@ -401,10 +424,10 @@ struct ChecklistFormTests {
       let form = form(household)
       form.draft.title = "Pack"
       let item = try #require(form.addItem())
-      form.setText(of: item, to: String(repeating: "a", count: 201))
+      form.setText(inRow: item, to: String(repeating: "a", count: 201))
       #expect(!form.canSave)
       #expect(form.checklistLimit == "An item can have up to 200 characters.")
-      form.setText(of: item, to: String(repeating: "a", count: 200) + " ")
+      form.setText(inRow: item, to: String(repeating: "a", count: 200) + " ")
       #expect(form.canSave && form.checklistLimit == nil)
     }
   }
@@ -420,7 +443,7 @@ struct ChecklistFormTests {
       form.setChecked(form.checklist[0], true)
       #expect(form.isChecked(form.checklist[0]) && !form.hasChanges)
       let new = try #require(form.addItem())
-      form.setText(of: new, to: "Towels")
+      form.setText(inRow: new, to: "Towels")
       form.setChecked(form.checklist[2], true)
       #expect(form.isChecked(form.checklist[2]) && form.hasChanges)
       #expect(try household.packing() == ["Passports *", "Chargers"])
@@ -430,7 +453,7 @@ struct ChecklistFormTests {
       try model.open(household.task("Pack"))
       form = try #require(model.form)
       #expect(form.checklist.map(form.isChecked) == [true, false])
-      form.setText(of: try #require(form.addItem()), to: "Towels")
+      form.setText(inRow: try #require(form.addItem()), to: "Towels")
       form.setChecked(form.checklist[2], true)
       form.setChecked(form.checklist[0], false)
       form.save()
@@ -451,7 +474,7 @@ struct ChecklistFormTests {
       #expect(form.isChecked(passports) && !form.hasChanges)
       form.setChecked(chargers, true)
       #expect(form.failure == "That item is no longer there.")
-      form.setText(of: passports.id, to: "Both passports")
+      form.setText(inRow: passports.row, to: "Both passports")
       form.save()
       #expect(try household.packing() == ["Both passports *"])
     }

@@ -238,7 +238,7 @@ extension XCUIApplication {
   // The top of the keyboard, whose word suggestions sit above the frame of its keys, or without one,
   // the bottom of the screen.
   @MainActor
-  private var uncoveredBottom: CGFloat {
+  var uncoveredBottom: CGFloat {
     keyboards.firstMatch.exists ? otherElements["inputView"].frame.minY : frame.maxY
   }
 

@@ -88,16 +88,7 @@ final class ChecklistFormTests: XCTestCase {
     let item =
       "Sunscreen, the big bottle from the cabinet in the hall, and the small one for the car"
     app.addItems([item])
-    let above = XCTNSPredicateExpectation(
-      predicate: NSPredicate { app, _ in
-        MainActor.assumeIsolated {
-          guard let app = app as? XCUIApplication else { return false }
-          return app.itemField(item).frame.maxY <= app.keyboards.firstMatch.frame.minY
-        }
-      },
-      object: app
-    )
-    XCTAssertEqual(XCTWaiter().wait(for: [above], timeout: 10), .completed)
+    app.waitUntilAboveTheKeyboard(item)
   }
 
   @MainActor
@@ -111,6 +102,44 @@ final class ChecklistFormTests: XCTestCase {
     app.swipeUp()
     XCTAssertTrue(app.item("Order seeds").isHittable)
     try app.performHoneydoAudit()
+  }
+}
+
+final class ChecklistTypingTests: XCTestCase {
+  override func setUp() {
+    continueAfterFailure = false
+  }
+
+  // Right after each Return, and far faster than by hand. The last items would be beneath the keyboard had
+  // the form not scrolled.
+  @MainActor
+  func testKeepsEveryLetterTypedAfterReturn() {
+    let app = XCUIApplication.honeydo()
+    app.choose("Alex")
+    app.startTask("Pack for the beach\n")
+    let items = (1...12).map { "Thing number \($0)" }
+    app.addItems(items)
+    app.waitUntilAboveTheKeyboard("Thing number 12")
+    app.finishForm("Add")
+    let count = app.buttons["Checklist of Pack for the beach"]
+    XCTAssertTrue(count.wait(for: \.text, toEqual: "0 of 12 done, collapsed", timeout: 10))
+    count.tap()
+    XCTAssertTrue(app.item("Thing number 1").waitForExistence(timeout: 10))
+    XCTAssertEqual(app.items, items)
+  }
+
+  // Typing goes on before the rest of the item, and undoing it stops there, since the item above is done.
+  @MainActor
+  func testReturnInTheMiddleOfAnItemSplitsIt() {
+    let app = XCUIApplication.honeydo()
+    app.choose("Alex")
+    app.startTask("Pack for the beach\n")
+    app.addItems(["Passports Chargers"])
+    app.typeKey(.leftArrow, modifierFlags: .option)
+    app.typeText("\nBig ")
+    app.waitForItemFields(["Passports ", "Big Chargers"])
+    for _ in 0..<6 { app.typeKey("z", modifierFlags: .command) }
+    app.waitForItemFields(["Passports ", "Chargers"])
   }
 }
 
@@ -128,20 +157,28 @@ extension XCUIApplication {
     textFields.matching(NSPredicate(format: "value == %@", text)).firstMatch
   }
 
-  // Types items at the end of the form's checklist, each after Return, whose new item takes a moment to have
-  // the keyboard.
+  // Types items at the end of the form's checklist in one go, with Return between them.
   @MainActor
   fileprivate func addItems(_ items: [String]) {
     reveal(buttons["Add Item"])
     buttons["Add Item"].tap()
-    for (index, item) in items.enumerated() {
-      if index > 0 { typeText("\n") }
-      let typed = textFields.matching(
-        NSPredicate(format: "label == 'Item' AND hasKeyboardFocus == true AND value == ''")
-      )
-      XCTAssertTrue(typed.firstMatch.waitForExistence(timeout: 10))
-      typeText(item)
-    }
+    typeText(items.joined(separator: "\n"))
+  }
+
+  // Waits until a form's item shows whole above the keyboard, since the form takes a moment to scroll.
+  @MainActor
+  fileprivate func waitUntilAboveTheKeyboard(_ item: String) {
+    let above = XCTNSPredicateExpectation(
+      predicate: NSPredicate { app, _ in
+        MainActor.assumeIsolated {
+          guard let app = app as? XCUIApplication else { return false }
+          let field = app.itemField(item)
+          return field.exists && field.frame.maxY <= app.uncoveredBottom
+        }
+      },
+      object: self
+    )
+    XCTAssertEqual(XCTWaiter().wait(for: [above], timeout: 10), .completed)
   }
 
   // Drags one of the form's items by its handle, which VoiceOver and so XCTest pass over, to another's.

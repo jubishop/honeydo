@@ -14,7 +14,7 @@ final class ChecklistTests: XCTestCase {
     for title in ["Water the plants", "Wash the car"] { app.addTask(title) }
     app.startTask("Pack for the beach\n")
     app.addItems(["Passports", "Chargers", "Towels"])
-    XCTAssertEqual(app.itemFields, ["Passports", "Chargers", "Towels"])
+    app.waitForItemFields(["Passports", "Chargers", "Towels"])
     app.finishForm("Add")
 
     let count = app.buttons["Checklist of Pack for the beach"]
@@ -64,7 +64,7 @@ final class ChecklistFormTests: XCTestCase {
     app.typeText("\n")
     XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
     app.dragItem("Buy soil", onto: "Measure the beds")
-    XCTAssertEqual(app.itemFields, ["Buy soil", "Measure the beds", "Order seeds", ""])
+    app.waitForItemFields(["Buy soil", "Measure the beds", "Order seeds", ""])
     app.itemField("Order seeds").swipeLeft()
     app.buttons["Remove"].tap()
     XCTAssertTrue(app.itemField("Order seeds").waitForNonExistence(timeout: 10))
@@ -169,9 +169,21 @@ extension XCUIApplication {
       .map(\.label)
   }
 
-  // The texts of the form's items, from the top.
+  // Waits for the form's items to have these texts, from the top, since a drop takes a moment to settle.
   @MainActor
-  fileprivate var itemFields: [String] {
+  fileprivate func waitForItemFields(_ texts: [String], line: UInt = #line) {
+    let shown = XCTNSPredicateExpectation(
+      predicate: NSPredicate { app, _ in
+        MainActor.assumeIsolated { (app as? XCUIApplication)?.itemFields == texts }
+      },
+      object: self
+    )
+    _ = XCTWaiter().wait(for: [shown], timeout: 10)
+    XCTAssertEqual(itemFields, texts, line: line)
+  }
+
+  @MainActor
+  private var itemFields: [String] {
     textFields.matching(NSPredicate(format: "label == 'Item'")).allElementsBoundByIndex
       .sorted { $0.frame.minY < $1.frame.minY }
       .map(\.text)

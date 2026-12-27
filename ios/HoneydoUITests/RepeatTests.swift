@@ -114,8 +114,9 @@ final class RepeatFormTests: XCTestCase {
     app.repeatTask("On a schedule")
     app.reveal(app.buttons["Friday"])
     app.buttons["Friday"].tap()
-    app.expectSummary("Due every Tuesday and Friday.")
+    // With the summary out of sight, which the audit can misread at the end of the screen.
     try app.auditRepeat()
+    app.expectSummary("Due every Tuesday and Friday.")
 
     app.setInterval(1, "month")
     app.reveal(app.buttons["Last day"])
@@ -173,8 +174,10 @@ final class RepeatYearlyTests: XCTestCase {
 
     // Opened again, since the audit finds the text of a calendar that has closed clipped.
     app.edit("Change the filters")
-    app.expectSummary("Due every 2 years on December 22 and December 24.")
+    // With the summary out of sight, which the audit can misread at the end of the screen.
+    app.reveal(app.buttons["Remove Dec 22"])
     try app.auditRepeat()
+    app.expectSummary("Due every 2 years on December 22 and December 24.")
     app.buttons["Remove Dec 22"].tap()
     app.expectSummary("Due every 2 years on December 24.")
     XCTAssertFalse(app.buttons["Remove Dec 24"].exists)

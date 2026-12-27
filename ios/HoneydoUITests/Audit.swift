@@ -90,9 +90,10 @@ extension XCUIApplication {
   @MainActor
   private func showsAll(of element: XCUIElement) -> Bool {
     guard frame.contains(element.frame) else { return false }
-    // A sheet's bar comes after the one it covers, which ends higher up.
+    // A sheet's bar comes after the one it covers, which ends higher up. What has scrolled past it is
+    // above it.
     guard let bar = navigationBars.allElementsBoundByIndex.last else { return true }
-    return !bar.frame.intersects(element.frame)
+    return element.frame.minY >= bar.frame.maxY
       || bar.descendants(matching: .any)[element.label].exists
   }
 }

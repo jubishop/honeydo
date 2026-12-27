@@ -12,6 +12,9 @@ extension XCUIApplication {
   // what is above pushes it off the screen. It calls such a text's sizes
   // partially unsupported, and a fixed size unsupported, which fails even here.
   //
+  // It passes over the Dynamic Type of a form's List label too: large text replaces that picker with
+  // rows, whose label is another element, so the check no longer finds the one it began with.
+  //
   // It passes over the contrast of what has scrolled beneath the navigation bar, which blurs it, or
   // partly off the screen.
   //
@@ -77,7 +80,7 @@ extension XCUIApplication {
     guard let element = issue.element else { return false }
     switch issue.auditType {
     case .dynamicType:
-      return pushedOff.contains(element.label)
+      return (pushedOff.contains(element.label) || element.label == "List")
         && issue.compactDescription.contains("partially unsupported")
     case .contrast: return !showsAll(of: element)
     default: return false

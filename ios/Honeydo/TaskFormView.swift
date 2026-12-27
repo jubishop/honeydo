@@ -39,7 +39,7 @@ struct TaskFormView: View {
           TextField("Note", text: $model.draft.note, axis: .vertical)
             .accessibilityLabel("Note")
           if model.canChooseList {
-            Picker("List", selection: $model.draft.list) {
+            ChoicePicker(label: "List", selection: $model.draft.list) {
               ForEach(model.lists) { choice in
                 Text(choice.label).tag(choice.person)
               }
@@ -229,6 +229,29 @@ enum FormPicker {
   case repeatInterval
   case yearDate
   case notifyTime
+}
+
+// A menu of choices or, once the text is large, a row of the form for each beneath the label, since a
+// menu's button keeps to one line and would cut a long choice short.
+struct ChoicePicker<Choice: Hashable, Choices: View>: View {
+  let label: String
+  @Binding var selection: Choice
+  @ViewBuilder let choices: Choices
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  var body: some View {
+    if typeSize.isAccessibilitySize {
+      Picker(selection: $selection) {
+        choices
+      } label: {
+        // In the choices' own color, it would look like one of them.
+        Text(label).foregroundStyle(.muted)
+      }
+      .pickerStyle(.inline)
+    } else {
+      Picker(label, selection: $selection) { choices }
+    }
+  }
 }
 
 // A row that opens and closes its picker in the form. A compact picker's popover would bring back the

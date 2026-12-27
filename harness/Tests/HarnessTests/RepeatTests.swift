@@ -261,29 +261,81 @@ struct RepeatTests {
     }
   }
 
-  // Ann moves the turn to the day before. Ben does it then, puts it back on his other phone, and does
-  // it again.
+  // Ann moves the turn to the day before, and its reminder with it, but not its start. Ben does it then,
+  // puts it back on his other phone, and does it again. The next has its usual start and reminder.
   @Test func aMovedTurnStandsForItsOwnDayOnEveryPhone() async throws {
     try await withPhones { server, ann, ben, other in
-      try ann.add("Dishes", to: .second, due: Due(at: Self.second)) { $0.repeats = Self.weekly }
+      let (usual, next) = (Self.turn(due: Self.second), Self.turn(due: Self.third))
+      try Self.add(usual, by: ann)
       #expect(try await server.settle(ann, ben, other) == [])
-      let moved = Self.second - 24 * 3600
-      try ann.edit("Dishes") { $0.due = Due(at: moved) }
+      var moved = Self.turn(due: Self.second - Self.day)
+      moved.start = usual.start
+      try ann.edit("Dishes") { draft in
+        draft.due = moved.due
+        draft.notifyAt = moved.notifyAt
+      }
       let dishes = try ann.task("Dishes").id
-      let actions: [(act: () throws -> Void, due: Date)] = [
-        ({}, moved), ({ try ben.complete("Dishes") }, Self.third),
+      let actions: [(act: () throws -> Void, turn: Turn)] = [
+        ({}, moved), ({ try ben.complete("Dishes") }, next),
         ({ try other.household.setCompleted(dishes, false) }, moved),
-        ({ try ben.complete("Dishes") }, Self.third),
+        ({ try ben.complete("Dishes") }, next),
       ]
       for phone in [ann, ben, other] { phone.time.set(6 * 24 * 3600) }
-      for (act, due) in actions {
+      for (act, turn) in actions {
         try act()
         #expect(try await server.settle(ann, ben, other) == [])
         for phone in [ann, ben, other] {
-          #expect(try phone.task("Dishes").due == Due(at: due))
+          #expect(try Self.dates(on: phone) == turn)
         }
       }
     }
+  }
+
+  // Ben has done the turn already when Ann, who hasn't heard, moves it to the day before. Once he does
+  // it again, the next has its usual start and reminder.
+  @Test func aTurnMovedAfterItWasDoneLeavesTheOtherDatesOfLaterOnes() async throws {
+    try await withPhones { server, ann, ben, other in
+      let (usual, next) = (Self.turn(due: Self.second), Self.turn(due: Self.third))
+      try Self.add(usual, by: ann)
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(10)
+      try ben.complete("Dishes")
+      ann.time.set(20)
+      let moved = Self.second - Self.day
+      try ann.edit("Dishes") { $0.due = Due(at: moved) }
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(30)
+      #expect(try ben.task("Dishes").due == Due(at: moved))
+      try ben.complete("Dishes")
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] { #expect(try Self.dates(on: phone) == next) }
+    }
+  }
+
+  private static let day: TimeInterval = 24 * 3600
+
+  // One that starts three days before it is due and reminds two days before.
+  private static func turn(due: Date) -> Turn {
+    Turn(
+      start: Due(at: due - 3 * day),
+      due: Due(at: due),
+      notifyAt: milliseconds(due - 2 * day)
+    )
+  }
+
+  // Assigns the dishes to Ben from this turn on.
+  private static func add(_ turn: Turn, by ann: TestPhone) throws {
+    try ann.add("Dishes", to: .second, due: turn.due) { draft in
+      draft.repeats = weekly
+      draft.start = turn.start
+      draft.notifyAt = turn.notifyAt
+    }
+  }
+
+  // Those of the turn that a phone shows them on.
+  private static func dates(on phone: TestPhone) throws -> Turn {
+    let task = try phone.task("Dishes")
+    return Turn(start: task.start, due: task.due, notifyAt: task.notifyAt)
   }
 
   // The task and turn that the notification with this title names, as a phone reads them.

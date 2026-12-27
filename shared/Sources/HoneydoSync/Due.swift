@@ -31,12 +31,13 @@ public enum Due: Hashable, Sendable {
     }
   }
 
-  public var isTime: Bool {
-    switch self {
-    case .day: false
-    case .time: true
-    }
+  // The time in milliseconds since the Unix epoch, or nil for a date.
+  public var time: Int? {
+    guard case .time(let time) = self else { return nil }
+    return time
   }
+
+  public var isTime: Bool { time != nil }
 
   // The time, or the start of the date where the calendar is.
   public func date(in calendar: Calendar) -> Date {

@@ -37,7 +37,9 @@ public struct TaskDraft: Equatable, Sendable {
   // `notifyWhenStarts` needs a start time, which leaves it off.
   public var start: Due? {
     didSet {
-      keepDay(of: Turn(start: oldValue, due: due, movedFrom: movedFrom))
+      var last = turn
+      last.start = oldValue
+      follow(last)
       guard !hasStartTime else { return }
       notifyWhenStarts = false
       otherReminders?.whenStarts = false
@@ -46,7 +48,9 @@ public struct TaskDraft: Equatable, Sendable {
   // A due time turns `notifyWhenDue` on, which needs one.
   public var due: Due? {
     didSet {
-      keepDay(of: Turn(start: start, due: oldValue, movedFrom: movedFrom))
+      var last = turn
+      last.due = oldValue
+      follow(last)
       let isTime = hasDueTime
       guard isTime != (oldValue?.isTime == true) else { return }
       notifyWhenDue = isTime
@@ -55,18 +59,21 @@ public struct TaskDraft: Equatable, Sendable {
   }
   // How it repeats, which needs a date.
   public var repeats: RepeatRule?
-  // The day that the schedule gave the turn, when the date is another.
+  // The day that the schedule gave the turn, when the date is another, and the dates that later turns go
+  // on from, when they aren't the same.
   private(set) var movedFrom: Day?
-  // The same, or the date's own day for a turn that wasn't moved.
-  var scheduledDay: Day? {
-    get { movedFrom ?? repeats?.day(of: turn) }
-    set { movedFrom = newValue == repeats?.day(of: turn) ? nil : newValue }
-  }
+  private(set) var usual: [FieldName: FieldValue] = [:]
   // Whether to notify whoever's list it is on when it starts, and when it is due.
   public var notifyWhenStarts = false
   public var notifyWhenDue = false
   // Another time to notify them, in milliseconds since the Unix epoch.
-  public var notifyAt: Int?
+  public var notifyAt: Int? {
+    didSet {
+      var last = turn
+      last.notifyAt = oldValue
+      follow(last)
+    }
+  }
   // Whether to notify them at once, and to notify the person once it is done, which only assigning
   // the task writes.
   public var notifyNow = false
@@ -92,35 +99,47 @@ public struct TaskDraft: Equatable, Sendable {
     notifyWhenStarts = task.notifyWhenStarts && hasStartTime
     notifyWhenDue = task.notifyWhenDue && hasDueTime
     notifyAt = task.notifyAt
-    movedFrom = task.movedFrom
+    (movedFrom, usual) = (task.movedFrom, task.usual)
     if task.assignedBy != nil { otherReminders = Reminders() }
   }
 
   var turn: Turn {
-    get { Turn(start: start, due: due, notifyAt: notifyAt, movedFrom: movedFrom) }
+    get { Turn(start: start, due: due, notifyAt: notifyAt, movedFrom: movedFrom, usual: usual) }
     set {
       (start, due, notifyAt) = (newValue.start, newValue.due, newValue.notifyAt)
-      movedFrom = newValue.movedFrom
+      (movedFrom, usual) = (newValue.movedFrom, newValue.usual)
     }
   }
 
-  // Choosing another date moves only the turn that the task is on, which still stands for the day that
-  // the schedule gave it.
-  private mutating func keepDay(of last: Turn) {
+  // Works out what a change to one of its dates does to later turns.
+  private mutating func follow(_ last: Turn) {
+    let turn = repeats?.changed(last, to: turn)
+    (movedFrom, usual) = (turn?.movedFrom, turn?.usual ?? [:])
+  }
+
+  // The turn that saving makes of the one the form opened with. All that changed is one edit, whichever
+  // the person changed first.
+  func turn(over original: TaskDraft) -> Turn {
     guard let repeats, repeats.days != nil else {
-      movedFrom = nil
-      return
+      return Turn(start: start, due: due, notifyAt: notifyAt)
     }
-    scheduledDay = last.movedFrom ?? repeats.day(of: last)
+    // A schedule that the person set or changed begins with the turn as it was worked out at each change.
+    guard repeats.days == original.repeats?.days, repeats.every == original.repeats?.every else {
+      return repeats.beginning(with: turn)
+    }
+    guard list != original.list else { return repeats.changed(original.turn, to: turn) }
+    // Assigning a task sets its other time to notify anew, even along with the date.
+    var moved = turn
+    moved.notifyAt = original.notifyAt
+    return repeats.changed(repeats.changed(original.turn, to: moved), to: turn)
   }
 
-  // The day to save as the one that the turn was moved from. A schedule that the person set or changed
-  // since `rule` begins at the date they chose, when that is one of its days.
-  fileprivate func movedFrom(since rule: RepeatRule?) -> Day? {
-    guard let repeats, let days = repeats.days else { return nil }
-    let isChanged = days != rule?.days || repeats.every != rule?.every
-    if isChanged, let day = repeats.day(of: turn), repeats.firstDay(from: day) == day { return nil }
-    return movedFrom
+  // The same, with what else the form holds.
+  func settled(over original: TaskDraft) -> TaskDraft {
+    var draft = self
+    let turn = turn(over: original)
+    (draft.movedFrom, draft.usual) = (turn.movedFrom, turn.usual)
+    return draft
   }
 
   var hasStartTime: Bool { start?.isTime == true }
@@ -145,21 +164,19 @@ public struct TaskDraft: Equatable, Sendable {
 extension Household {
   // Adds a task to the person's own list, or assigns one to the other person.
   func add(_ draft: TaskDraft) throws {
-    let draft = try draft.checked()
+    let draft = try draft.checked().settled(over: TaskDraft(list: draft.list))
     try store.edit { edit in
-      var values: [FieldName: FieldValue] = [
-        .title: .string(draft.title), .list: .id(draft.list.id),
-        .position: .string(try positionOnTop(of: draft.list, startingAt: draft.start, in: edit)),
-      ]
+      var values = draft.turn.values.filter { $0.value != .null }
+      values[.title] = .string(draft.title)
+      values[.list] = .id(draft.list.id)
+      values[.position] = .string(
+        try positionOnTop(of: draft.list, startingAt: draft.start, in: edit)
+      )
       if !draft.note.isEmpty { values[.note] = .string(draft.note) }
-      if let start = draft.start { values[.start] = start.value }
-      if let due = draft.due { values[.due] = due.value }
       if let rule = draft.repeats { values[.repeats] = rule.value }
-      if let day = draft.movedFrom(since: nil) { values[.movedFrom] = .string(day.text) }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
       if draft.notifyWhenStarts { values[.notifyWhenStarts] = .bool(true) }
       if draft.notifyWhenDue { values[.notifyWhenDue] = .bool(true) }
-      if let time = draft.notifyAt { values[.notifyAt] = .integer(time) }
       if draft.list.id != edit.member {
         values.merge(assignment(as: draft, in: edit)) { $1 }
       } else if draft.isPrivate {
@@ -172,7 +189,7 @@ extension Household {
   // Writes what the person changed in the form, which leaves alone what another phone changed since
   // it opened with `original`.
   func save(_ draft: TaskDraft, over original: TaskDraft, to id: UUID) throws {
-    let draft = try draft.checked()
+    let draft = try draft.checked().settled(over: original)
     try store.edit { edit in
       let (record, saved) = try held(
         id,
@@ -191,10 +208,9 @@ extension Household {
       if draft.repeats != original.repeats { values[.repeats] = draft.repeats?.value ?? .null }
       // The day that a turn was moved from counts only while it is as new as the date, so each new date
       // takes it along.
-      let movedFrom = draft.movedFrom(since: original.repeats)
       let isDated = draft.due != original.due || draft.turn.date != original.turn.date
-      if movedFrom != original.movedFrom || (isDated && movedFrom != nil) {
-        values[.movedFrom] = movedFrom.map { .string($0.text) } ?? .null
+      if draft.movedFrom != original.movedFrom || (isDated && draft.movedFrom != nil) {
+        values[.movedFrom] = draft.turn.values[.movedFrom]
       }
       if draft.title != original.title { values[.title] = .string(draft.title) }
       if draft.note != original.note { values[.note] = .string(draft.note) }
@@ -237,6 +253,12 @@ extension Household {
         values.merge(assignment(as: draft, in: edit)) { $1 }
       } else if draft.isPrivate != original.isPrivate {
         values[.markedPrivate] = .bool(draft.isPrivate)
+      }
+      // What later turns go on from counts only while it is as new as the dates it stands beside, so any
+      // new one takes it along.
+      let isNew = Turn.dates.contains { values[$0] != nil }
+      if draft.usual != original.usual || (isNew && !draft.usual.isEmpty) {
+        values[.usual] = draft.turn.values[.usual]
       }
       if !values.isEmpty { edit.write(.task, id, values) }
     }

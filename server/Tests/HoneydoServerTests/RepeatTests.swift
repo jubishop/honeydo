@@ -118,6 +118,39 @@ struct RepeatTests {
     }
   }
 
+  // The turn of Friday, January 1 reminds the day before. Moved to that day, it reminds then or another
+  // day sooner, and the next one on Thursday again.
+  @Test(arguments: [RepeatRule.Missed.move, .every], [false, true])
+  func laterTurnsRemindAsUsual(missed: RepeatRule.Missed, isSooner: Bool) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let (task, due, reminder) = (UUID(), noon + hour + week, noon + week - day)
+        let values = Self.due(missed)
+          .merging([.due: .integer(due), .notifyAt: .integer(reminder)]) { $1 }
+        try await run.ann.add(task, "Trash", at: noon, values)
+        var moved: [FieldName: FieldValue] = [
+          .due: .integer(due - day), .movedFrom: .string("2027-01-01"),
+        ]
+        if isSooner {
+          moved[.notifyAt] = .integer(reminder - day)
+          moved[.usual] = .object(["notifyAt": .integer(reminder)])
+        }
+        try await run.ann.edit(task, at: noon + 1, moved)
+        for (time, body) in [
+          (isSooner ? reminder - day : reminder, "Reminder"), (due - day, "Due now"),
+          (reminder + week, "Reminder"), (due + week, "Due now"),
+        ] {
+          run.clock.advance(to: time - 1)
+          #expect(try await run.pushes().allSatisfy { $0.title == nil })
+          run.clock.advance(to: time)
+          let alerts = try await run.pushes().filter { $0.title != nil }
+          #expect(alerts.map(\.body) == [body])
+        }
+      }
+    }
+  }
+
   // The next turn starts on the day this one is due, which is still the one to do until that is over.
   @Test func aTurnIsToldOfThoughTheNextHasStarted() async throws {
     try await NotifiedHousehold.with { household in

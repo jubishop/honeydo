@@ -143,7 +143,7 @@ extension SyncRecord {
       for (kind, time, resting) in times where end.map({ time < $0.milliseconds }) ?? true {
         // The dates of a later turn rest on all of the first one's.
         let others: [FieldName] =
-          turn == written ? [] : [.start, .due, .notifyAt, .movedFrom, .repeats]
+          turn == written ? [] : Turn.dates + [.movedFrom, .usual, .repeats]
         remind(kind, of: day, at: time, resting: resting + others)
       }
       return times.map(\.time).min()

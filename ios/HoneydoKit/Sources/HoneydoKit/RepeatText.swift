@@ -5,9 +5,10 @@ extension RepeatRule {
   // Such as "1 week" or "3 years".
   var interval: String { unit.count(every) }
 
-  // What it comes to for a task with these dates, such as "Due every Tuesday and Friday." or "Due 3
-  // years after it's checked off. Starts 14 days before."
+  // What it comes to for a task on this turn, such as "Due every Tuesday and Friday." or "Due 3 years
+  // after it's checked off. Starts 14 days before."
   func summary(of turn: Turn, in calendar: Calendar) -> String {
+    let turn = usual(of: turn)
     let verb = turn.due == nil ? "Starts" : "Due"
     var text =
       switch basis {

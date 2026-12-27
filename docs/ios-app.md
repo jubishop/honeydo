@@ -237,8 +237,9 @@ out every date.
 
 - **`TaskItem`** gives the turn the task is on as of the time its list is read,
   which can be later than the dates last written.
-- **`TaskDraft`** keeps the day that the schedule gave a turn as the form moves it
-  to another.
+- **`TaskDraft`** works out what each change in the form does to later turns, and as
+  it is saved, compares the turn with the one the form opened with. The words under
+  Repeat are about later turns.
 - **`AppModel`** checks off each of the person's repeating tasks that something else
   completed as an ordinary one, whenever the database gets one.
 - **`RepeatForm.swift`** holds what the form's Repeat section does, and

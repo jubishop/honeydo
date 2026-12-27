@@ -7,11 +7,19 @@ public struct Turn: Hashable, Sendable {
   public var due: Due?
   // Another time to notify its person, in milliseconds since the Unix epoch.
   public var notifyAt: Int?
+  // The day that the schedule gave the turn, when someone moved it to another.
+  public var movedFrom: Day?
 
-  public init(start: Due? = nil, due: Due? = nil, notifyAt: Int? = nil) {
+  public init(
+    start: Due? = nil,
+    due: Due? = nil,
+    notifyAt: Int? = nil,
+    movedFrom: Day? = nil
+  ) {
     self.start = start
     self.due = due
     self.notifyAt = notifyAt
+    self.movedFrom = movedFrom
   }
 
   // The date that a repeat sets, from which the others keep their distance: when the task is due, or
@@ -23,6 +31,7 @@ public struct Turn: Hashable, Sendable {
     [
       .start: start?.value ?? .null, .due: due?.value ?? .null,
       .notifyAt: notifyAt.map(FieldValue.integer) ?? .null,
+      .movedFrom: movedFrom.map { .string($0.text) } ?? .null,
     ]
   }
 }
@@ -31,7 +40,16 @@ extension SyncRecord {
   // The dates as they were last written, which for a repeating task that nobody checked off since can
   // be of a turn that has passed.
   public var writtenTurn: Turn {
-    Turn(start: Due(value(.start)), due: Due(value(.due)), notifyAt: integer(.notifyAt))
+    var turn = Turn(start: Due(value(.start)), due: Due(value(.due)), notifyAt: integer(.notifyAt))
+    // The day it was moved from goes with the date it was moved to. A later write of the date, such as
+    // for the next turn, leaves that behind.
+    let dates: [FieldName] = turn.due == nil ? [.due, .start] : [.due]
+    if case .schedule = repeats?.basis, let day = fields[.movedFrom],
+      dates.allSatisfy({ fields[$0].map { $0.clock <= day.clock } ?? true })
+    {
+      turn.movedFrom = Day(string(.movedFrom))
+    }
+    return turn
   }
 
   // When the date that a repeat sets was last written, in milliseconds since the Unix epoch.
@@ -120,6 +138,11 @@ extension History.Undo {
     }
     do throws(Malformed) {
       turn = Turn(start: try date(.start), due: try date(.due))
+      switch try date(.movedFrom) {
+      case nil: break
+      case .day(let day): turn.movedFrom = day
+      case .time: throw Malformed()
+      }
     } catch {
       return nil
     }

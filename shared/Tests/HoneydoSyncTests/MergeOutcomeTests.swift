@@ -147,6 +147,37 @@ struct MergeOutcomeTests {
     #expect(home.server[Self.dishes]?.integer(.due) == time(120))
   }
 
+  // A turn's own day goes with the date it was moved to, and not with another phone's later date. That
+  // phone's build, like an older one, says nothing of the day.
+  @Test(arguments: orders, [(move: 10, done: 20), (20, 10)])
+  func aTurnMovedWhileItIsCheckedOff(order: [Install], minutes: (move: Int, done: Int)) throws {
+    let (tuesday, monday) = (Day("2026-12-29"), Day("2026-12-28"))
+    let next = Day("2027-01-05").map(Due.day)
+    let rule = RepeatRule(every: 1, .schedule(.week([3]), missed: .keep), zone: "UTC")
+    var home = Household()
+    home[.owners]
+      .assign(
+        Self.dishes,
+        to: .second,
+        at: 0,
+        [
+          .title: .string("Dishes"), .due: .string("2026-12-29"), .repeats: rule.value,
+        ]
+      )
+    try home.sync()
+    let moved = Turn(due: monday.map(Due.day), movedFrom: tuesday)
+    home[.owners]
+      .write(
+        Self.dishes,
+        at: minutes.move,
+        moved.values.filter { $0.value != .null }
+      )
+    home[.seconds].write(Self.dishes, at: minutes.done, [.due: .string("2027-01-05")])
+    try home.sync(order)
+    let isMovedLater = minutes.move > minutes.done
+    #expect(home.server[Self.dishes]?.writtenTurn == (isMovedLater ? moved : Turn(due: next)))
+  }
+
   @Test(arguments: orders, [FieldName.completedAt, .snoozedUntil])
   func markedDoneOrSnoozedAfterItWasWithdrawn(order: [Install], field: FieldName) throws {
     var home = try Self.household()

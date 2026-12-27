@@ -261,6 +261,31 @@ struct RepeatTests {
     }
   }
 
+  // Ann moves the turn to the day before. Ben does it then, puts it back on his other phone, and does
+  // it again.
+  @Test func aMovedTurnStandsForItsOwnDayOnEveryPhone() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Dishes", to: .second, due: Due(at: Self.second)) { $0.repeats = Self.weekly }
+      #expect(try await server.settle(ann, ben, other) == [])
+      let moved = Self.second - 24 * 3600
+      try ann.edit("Dishes") { $0.due = Due(at: moved) }
+      let dishes = try ann.task("Dishes").id
+      let actions: [(act: () throws -> Void, due: Date)] = [
+        ({}, moved), ({ try ben.complete("Dishes") }, Self.third),
+        ({ try other.household.setCompleted(dishes, false) }, moved),
+        ({ try ben.complete("Dishes") }, Self.third),
+      ]
+      for phone in [ann, ben, other] { phone.time.set(6 * 24 * 3600) }
+      for (act, due) in actions {
+        try act()
+        #expect(try await server.settle(ann, ben, other) == [])
+        for phone in [ann, ben, other] {
+          #expect(try phone.task("Dishes").due == Due(at: due))
+        }
+      }
+    }
+  }
+
   // The task and turn that the notification with this title names, as a phone reads them.
   @MainActor
   private func reminder(of title: String, in run: NotifiedRun) throws -> (UUID, PushTurn) {

@@ -198,8 +198,70 @@ struct RepeatRuleTests {
     #expect(move.nextChange(from: Turn(), after: done) == nil)
   }
 
-  // A turn moved for a holiday, whose week the schedule then counts from.
-  @Test func aMovedTurnLeavesTheScheduleItsDays() {
+  // A turn moved to another day and done then, whichever its schedule does with one that is missed.
+  @Test(
+    arguments: [
+      // Trash of Tuesday, December 29: the day before, the week before, two days after, and past the
+      // next one.
+      (schedule(tuesdays), "2026-12-29", "2026-12-28", "2027-01-05"),
+      (schedule(tuesdays), "2026-12-29", "2026-12-24", "2027-01-05"),
+      (schedule(tuesdays), "2026-12-29", "2026-12-31", "2027-01-05"),
+      (schedule(tuesdays), "2026-12-29", "2027-01-06", "2027-01-12"),
+      // Every 2 weeks from Friday, December 25, into the next week, on its Friday too, and the week
+      // before.
+      (schedule(.week([6]), every: 2), "2026-12-25", "2026-12-24", "2027-01-08"),
+      (schedule(.week([6]), every: 2), "2026-12-25", "2026-12-28", "2027-01-08"),
+      (schedule(.week([6]), every: 2), "2026-12-25", "2027-01-01", "2027-01-08"),
+      (schedule(.week([6]), every: 2), "2026-12-25", "2026-12-18", "2027-01-08"),
+      // The other day of the same week is still to come.
+      (schedule(.week([3, 6]), every: 2), "2026-12-22", "2026-12-20", "2026-12-25"),
+      (schedule(.month([1]), every: 2), "2027-01-01", "2026-12-31", "2027-03-01"),
+      (schedule(.month([RepeatRule.Days.lastDay])), "2026-12-31", "2027-01-02", "2027-01-31"),
+      (schedule(dates("01-01"), every: 3), "2027-01-01", "2026-12-31", "2030-01-01"),
+      (schedule(.any, every: 3), "2026-12-25", "2026-12-24", "2026-12-28"),
+      (schedule(.any, every: 3), "2026-12-25", "2026-12-26", "2026-12-28"),
+    ] as [(rule: RepeatRule, from: String, to: String, next: String)],
+    RepeatRule.Missed.allCases
+  )
+  func aMovedTurnStandsForItsOwnDay(
+    moved: (rule: RepeatRule, from: String, to: String, next: String),
+    missed: RepeatRule.Missed
+  ) throws {
+    let days = try #require(moved.rule.days)
+    let rule = schedule(days, every: moved.rule.every, missed)
+    let turn = Turn(due: on(moved.to), movedFrom: day(moved.from))
+    let next = Turn(due: on(moved.next))
+    #expect(rule.next(after: turn, doneAt: time("\(moved.to) 12:00")) == next)
+    // The same with nobody doing it.
+    let begins = day(moved.next).start(in: calendar)
+    #expect(rule.current(turn, at: begins - 1) == turn)
+    #expect(rule.current(turn, at: begins) == (missed == .move ? next : turn))
+    #expect(rule.countToDo(from: turn, at: begins - 1) == 1)
+    #expect(rule.countToDo(from: turn, at: begins) == (missed == .every ? 2 : 1))
+    let change = rule.nextChange(from: turn, after: time("\(moved.to) 12:00"))
+    #expect(change == (missed == .keep ? nil : begins))
+  }
+
+  // Trash moved from Tuesday to Monday, and done on the Tuesday or later.
+  @Test(
+    arguments: [
+      (.keep, "2026-12-29", "2027-01-05"), (.keep, "2027-01-05", "2027-01-12"),
+      (.move, "2026-12-29", "2027-01-05"), (.move, "2027-01-05", "2027-01-12"),
+      (.every, "2026-12-29", "2027-01-05"), (.every, "2027-01-05", "2027-01-05"),
+    ] as [(RepeatRule.Missed, String, String)]
+  )
+  func aMovedTurnDoneLateGoesPastWhatWasMissed(
+    missed: RepeatRule.Missed,
+    done: String,
+    next: String
+  ) {
+    let turn = Turn(due: on("2026-12-28"), movedFrom: day("2026-12-29"))
+    let rule = schedule(tuesdays, missed)
+    #expect(rule.next(after: turn, doneAt: time("\(done) 12:00")) == Turn(due: on(next)))
+  }
+
+  // One that an older build moved, which keeps no other day than the one it is on.
+  @Test func aTurnMovedByAnOlderBuildCountsFromItsDate() {
     let done = time("2026-12-23 12:00")
     let turn = Turn(due: on("2026-12-23"))
     #expect(schedule(tuesdays).next(after: turn, doneAt: done).due == on("2026-12-29"))

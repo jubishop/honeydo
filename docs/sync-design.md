@@ -23,8 +23,9 @@ The agent made every decision here on 2026-12-25, for
 [jubishop/honeydo#2](https://github.com/jubishop/honeydo/issues/2), and
 corrected some on 2026-12-26, for
 [jubishop/honeydo#19](https://github.com/jubishop/honeydo/issues/19),
-[jubishop/honeydo#7](https://github.com/jubishop/honeydo/issues/7), and
-[jubishop/honeydo#26](https://github.com/jubishop/honeydo/issues/26), and added
+[jubishop/honeydo#7](https://github.com/jubishop/honeydo/issues/7),
+[jubishop/honeydo#26](https://github.com/jubishop/honeydo/issues/26), and
+[jubishop/honeydo#53](https://github.com/jubishop/honeydo/issues/53), and added
 [start dates](product-brief.md#start-dates-and-upcoming--2026-12-26) and
 [repeating tasks](#repeating-tasks--2026-12-26) the same day, for
 [jubishop/honeydo#42](https://github.com/jubishop/honeydo/issues/42) and
@@ -84,6 +85,7 @@ leave one person's private edits to be sent as the other.
 | `start` | A date or a time, as [Dates and times](#dates-and-times--2026-12-25) says, or `null` | No start date |
 | `due` | The same, or `null` | No due date |
 | `repeats` | Its [rule](#repeating-tasks--2026-12-26), or `null` | It doesn't repeat |
+| `movedFrom` | The date its schedule gave the turn it is on, once someone moved that, or `null` | The turn wasn't moved |
 | `history` | When it was done, and what putting it back takes | Never done as a repeating task |
 | `photo` | A photo address or `null` | No photo |
 | `completedAt` | When it was completed, or `null` | Open |
@@ -111,11 +113,11 @@ clock, so fields that change together stay together through a merge.
 | Add to one's own list | `title`, `list`, a `position` on top, and whatever else was set |
 | Assign, whether a new task or one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all five switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
 | Assign back | The same as assigning. The form starts with every switch off |
-| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be |
+| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be. A new date for a scheduled turn also writes [`movedFrom`](#repeating-tasks--2026-12-26) |
 | Make private, or visible again | `private` |
 | Complete, or put back | `completedAt`: now, or `null`. A task put back returns to its old place |
 | Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those it has; `history` with the time added; `completedAt: null`; `snoozedUntil: null`; a `position` on top if the next start is ahead |
-| Put a repeating task back | `history` without its last time; the `start`, `due`, and `notifyAt` from before that, and the `position` if checking it off moved it; `snoozedUntil: null` |
+| Put a repeating task back | `history` without its last time; the `start`, `due`, `notifyAt`, and `movedFrom` from before that, and the `position` if checking it off moved it; `snoozedUntil: null` |
 | Delete, or withdraw, one turn of it | What checking it off writes, but `history` |
 | Delete, or withdraw | `deleted: true`, for good |
 | Drag | `position` |
@@ -193,7 +195,7 @@ each of the last ten:
 ```json
 {
   "done": [1798000000000, 1798604800000],
-  "undo": [{"due": "2026-12-22"}, {"due": "2026-12-29"}]
+  "undo": [{"due": "2026-12-22"}, {"due": "2026-12-28", "movedFrom": "2026-12-29"}]
 }
 ```
 
@@ -201,10 +203,14 @@ Ten years of daily times take about 50 KB, well within the 1 MiB push limit. It 
 on the task's own record, since a [feed](#what-each-phone-receives--2026-12-25)
 decides who may see a record from that record alone.
 
+- **A moved turn** keeps the date it was moved from in `movedFrom`, from which the
+  phones and the server work out the next one. It counts only while no write to the
+  task's date, `due` or else `start`, is later than its own. So each new date
+  writes it again, and checking off, or an older build's edit, leaves it behind.
 - **Turns that nobody did** write nothing. Each phone and the server works out from
   the dates last written, the rule, and the time which turn a task that moves is
   on, and how many are to do. An edit to such a task's dates, rule, or list
-  writes all three dates of the turn it shows.
+  writes all the dates of the turn it shows.
 - **A `completedAt` on a repeating task** comes from an older build, or from Done
   on a phone that hasn't pulled the task yet. The next updated phone of its person
   that holds the whole task checks it off as of that time.
@@ -275,6 +281,7 @@ person's list.
 | Marked done or snoozed from a notification before the phone has pulled the task | The phone writes that field alone and shows the task once a pull brings the rest |
 | A repeating task checked off while its assigner edits it | On its next turn, with the edit. A date they changed later stands for that turn |
 | A repeating task checked off while its assigner withdraws it | Gone |
+| A turn moved on one phone and checked off on another | Done, and on whichever date was written last, which counts as moved only if the move wrote it |
 | One turn checked off on two phones of the same person's | Done once, at the later time, and the assigner is told once |
 | A repeating task completed by an older build | Checked off as of then, once an updated phone of its person has it, and the assigner is told once |
 | Marked done from a notification for a turn that is done by then, or that made way for the next | Nothing changes |

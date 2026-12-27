@@ -21,8 +21,8 @@ extension XCUIApplication {
   // whose old text in its new, narrower frame looks clipped. That row can be gone by the time the check
   // reports it, so that the issue names no element.
   //
-  // Each issue it reports goes to the test's log with its element, since the
-  // failure names only the check.
+  // Each issue it reports goes to the test's log and result with its element, since the failure names
+  // only the check, and the log of tests that run in parallel leaves out what they print.
   @MainActor
   func performHoneydoAudit(pushedOff: Set<String> = []) throws {
     let checks: [XCUIAccessibilityAuditType] = [.hitRegion, .contrast, .textClipped, .dynamicType]
@@ -34,12 +34,23 @@ extension XCUIApplication {
       }
       try performAccessibilityAudit(for: check) { issue in
         if self.passesOver(issue, pushedOff: pushedOff) { return true }
-        print(
-          "Audit issue: \(issue.compactDescription). \(issue.detailedDescription) Element: "
-            + (issue.element?.debugDescription ?? "none")
-        )
+        self.report(issue)
         return false
       }
+    }
+  }
+
+  @MainActor
+  private func report(_ issue: XCUIAccessibilityAuditIssue) {
+    let text =
+      "Audit issue: \(issue.compactDescription). \(issue.detailedDescription) Element: "
+      + (issue.element?.debugDescription ?? "none")
+    print(text)
+    XCTContext.runActivity(named: "Audit issue") { activity in
+      let attachment = XCTAttachment(string: text)
+      attachment.name = "Audit issue"
+      attachment.lifetime = .keepAlways
+      activity.add(attachment)
     }
   }
 

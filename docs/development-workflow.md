@@ -289,10 +289,12 @@ runs on.
   migrates its database when it starts, so the settings list no activation
   commands, and a rollback keeps the migrations, so keep each compatible with
   the release before it.
-- **Skipping:** a push of only Markdown runs no checks and deploys nothing. Any
-  other commit that changes nothing a release or the deploy kit holds, such as
-  one to the iPhone app, a test, or tooling, skips deployment when it ends with
-  the trailers `Honeydo-Deploy: skip` and `Honeydo-Deploy-Reason: <why>`, as
+- **Skipping:** a push of only Markdown runs no checks and deploys nothing. A
+  commit to only Markdown and the settings' `deploySkipPaths`, such as `ios/`,
+  [never deploys](vps-service/README.md#paths-that-never-deploy). Any other that
+  changes nothing a release or the deploy kit holds, such as tooling, skips
+  deployment with the trailers `Honeydo-Deploy: skip` and
+  `Honeydo-Deploy-Reason: <why>`, as
   [skipping a deployment](vps-service/README.md#skipping-a-deployment)
   describes. Project Starter's syncs take them from `syncCommitTrailers` in
   `.project-starter.json`.

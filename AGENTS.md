@@ -49,9 +49,9 @@ and the [architecture](docs/architecture.md) before technical work.
 - **Commands:** find and record this project's commands in the
   [development workflow](docs/development-workflow.md), not here.
 - **Deployment:** a push to `main` deploys the server. End a commit that changes
-  nothing the release or deploy kit holds, such as one to only the app or tests,
-  with the [skip trailers](docs/development-workflow.md#deployment); one of only
-  Markdown needs none.
+  nothing the release or deploy kit holds, such as one to only tooling, with the
+  [skip trailers](docs/development-workflow.md#deployment); one of only Markdown
+  and `deploySkipPaths` needs none.
 - **Mac checks:** run `bin/check --full` on a Mac before every push that
   changes `ios/` or a Swift package, Markdown aside. The push gate requires its
   recorded [Swift check](docs/development-workflow.md#swift-checks), since hosted

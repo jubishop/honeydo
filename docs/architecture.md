@@ -6,12 +6,12 @@ status: current
 
 Honeydo is a Swift iPhone app and a Swift sync server on the VPS `knight`,
 modeled on [Groceries](https://github.com/jubishop/groceries) and sharing its
-sync code. So far the [app](ios-app.md), the
-[shared package](development-workflow.md#shared-package), the
-[server](development-workflow.md#server), and the
-[harness](development-workflow.md#harness) exist, the server
-[deploys](development-workflow.md#deployment) to `knight`, and the app
-[ships](development-workflow.md#releasing-the-app) through TestFlight. The
+sync code. Its parts are the [app](ios-app.md), which
+[ships](development-workflow.md#releasing-the-app) through TestFlight, the
+[server](development-workflow.md#server), which
+[deploys](development-workflow.md#deployment) to `knight`, the
+[shared package](development-workflow.md#shared-package) both use, and the
+[harness](development-workflow.md#harness), which tests them together. The
 [product brief](product-brief.md) defines what it does, and the
 [sync design](sync-design.md) its data model, what each phone receives, and how
 notifications are scheduled and sent.

@@ -188,13 +188,8 @@ extension XCUIApplication {
   @MainActor
   func reveal(_ element: XCUIElement) {
     let (start, end) = (CGVector(dx: 0.02, dy: 0.5), CGVector(dx: 0.02, dy: 0.35))
-    var drags = 0
-    // XCTest retries for seconds before it calls a missing element out of reach.
-    while drags < 12,
-      !(element.exists || element.waitForExistence(timeout: 1))
-        || !(element.isHittable || element.wait(for: \.isHittable, toEqual: true, timeout: 1))
-    {
-      drags += 1
+    for _ in 0..<12 {
+      if isInReach(element) { return }
       coordinate(withNormalizedOffset: start)
         .press(
           forDuration: 0.05,
@@ -203,7 +198,25 @@ extension XCUIApplication {
           thenHoldForDuration: 0.1
         )
     }
-    XCTAssertTrue(element.isHittable, element.description)
+    XCTAssertTrue(isInReach(element), element.description)
+  }
+
+  // Whether something ends above the keyboard, or the bottom of the screen, and can be hit. It reads the
+  // frame first, since asking XCTest whether it can hit a covered row takes a second or more, and on a
+  // busy Mac can fail the test.
+  @MainActor
+  private func isInReach(_ element: XCUIElement) -> Bool {
+    guard element.exists || element.waitForExistence(timeout: 1) else { return false }
+    let shape = element.frame
+    guard !shape.isEmpty, shape.maxY <= uncoveredBottom else { return false }
+    return element.isHittable || element.wait(for: \.isHittable, toEqual: true, timeout: 1)
+  }
+
+  // The top of the keyboard, whose word suggestions sit above the frame of its keys, or without one,
+  // the bottom of the screen.
+  @MainActor
+  private var uncoveredBottom: CGFloat {
+    keyboards.firstMatch.exists ? otherElements["inputView"].frame.minY : frame.maxY
   }
 
   // One of the form's switches, in view.

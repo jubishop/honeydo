@@ -87,20 +87,8 @@ func withPhones(
   for phone in [ann, ben, other] { #expect(phone.reporter.reported.isEmpty) }
 }
 
-// Lets the tests, which all run at once with a few databases each, have more files open than the 256
-// that macOS allows a process by default, as on the Mac that a check may go to.
-private let allowsManyFiles: Bool = {
-  let files: rlim_t = 10_240
-  var limit = rlimit()
-  guard unsafe getrlimit(RLIMIT_NOFILE, &limit) == 0 else { return false }
-  guard limit.rlim_cur < files else { return true }
-  limit.rlim_cur = min(files, limit.rlim_max)
-  return unsafe setrlimit(RLIMIT_NOFILE, &limit) == 0
-}()
-
 // A server that sends notifications only through a stand-in for Apple.
 func testServer(notifying apns: (FakeAPNs, at: APNsHosts)? = nil) throws -> TestServer {
-  #expect(allowsManyFiles)
   let people = [
     "HONEYDO_OWNER_NAME": names[.owner], "HONEYDO_SECOND_PERSON_NAME": names[.second],
   ]

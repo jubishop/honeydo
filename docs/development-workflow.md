@@ -31,9 +31,10 @@ which on a Mac with Xcode runs `bin/check-ios --reuse`, the
 [Swift checks](#swift-checks). Elsewhere it runs only the
 [shared package](#shared-package)'s and the [server](#server)'s tests. Hosted
 CI's `repository` job does that on Linux, in the `swift:latest` container, so it
-checks neither the formatting nor the app. Its `release` job builds and smoke
-tests the server's [static binary](#static-binary), and its `check` job passes
-only when both others do, before a push to `main` [deploys](#deployment).
+doesn't check the formatting, the app, or the [harness](#harness). Its `release`
+job builds and smoke tests the server's [static binary](#static-binary), and its
+`check` job passes only when both others do, before a push to `main`
+[deploys](#deployment).
 
 ### Swift checks
 
@@ -348,7 +349,8 @@ each unresolved error issue and feedback item of `honeydo-ios` and
 14:00 UTC, or on `gh workflow run sentry-intake.yml`, with the token that
 [Running Honeydo](running-honeydo.md#sentry) records. `bin/snissue` and
 `bin/snfeedback` list the unresolved items and start an agent on the one
-picked; they need the [`sentry` CLI](https://cli.sentry.dev) signed in.
+picked; they need the [`sentry` CLI](https://cli.sentry.dev) signed in. The
+analysis skills read [Sentry triage](sentry-triage.md) for what is Honeydo's own.
 
 ## Project Starter
 

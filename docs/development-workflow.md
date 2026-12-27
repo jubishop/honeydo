@@ -262,9 +262,10 @@ env -u SDKROOT xcodebuild build -quiet -project ios/Honeydo.xcodeproj \
 A Simulator's push token works only in Apple's sandbox, which the first setting
 has the production server use for that phone. The household's real tasks are
 there, so add only private tasks, which the other person never sees, and delete
-them. Afterward, send `DELETE /v1/devices/<install ID>`, whose ID is `phoneID` in
-the app's `syncState` table, or the server goes on sending that person's
-notifications to the Simulator.
+them. They stay in that person's Recently Deleted for 30 days, so give them titles
+that say they are tests. Afterward, send `DELETE /v1/devices/<install ID>`, whose
+ID is `phoneID` in the app's `syncState` table, or the server goes on sending that
+person's notifications to the Simulator.
 
 ## Deployment
 

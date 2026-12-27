@@ -287,8 +287,10 @@ struct RepeatTests {
     }
   }
 
-  // The reminder comes the evening before, while the turn that nobody did is still the one to do.
-  @Test func aSnoozeIsOfTheTurnItsReminderWasAbout() async throws {
+  // The reminder comes the evening before, while the turn that nobody did is still the one to do. Deleting
+  // the task and putting it back leaves the snooze as it was.
+  @Test(arguments: [false, true])
+  func aSnoozeIsOfTheTurnItsReminderWasAbout(isDeletedMeanwhile: Bool) async throws {
     try await NotifiedHousehold.with { household in
       try await household.session { run in
         try await run.register()
@@ -311,8 +313,12 @@ struct RepeatTests {
           at: run.clock.time,
           [.snoozedUntil: .integer(run.clock.time + hour)]
         )
+        if isDeletedMeanwhile {
+          try await run.ann.delete(task, at: run.clock.time + 1)
+          try await run.ann.restore(task, at: run.clock.time + 2)
+        }
         run.advance(by: hour)
-        let snoozed = try await run.pushes()
+        let snoozed = try await run.pushes().filter { $0.title != nil }
         #expect(snoozed.map(\.body) == ["Reminder"] && snoozed.map(\.turn) == ["2027-01-01"])
       }
     }

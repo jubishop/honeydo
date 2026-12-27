@@ -112,14 +112,16 @@ extension XCUIApplication {
     XCTAssertTrue(task(title).waitForExistence(timeout: 10))
   }
 
-  // Picks a task up with a long press, drags it to another's place, and lets go.
+  // Picks a task up with a long press, drags it to another's place, and lets go. On a busy Mac, iOS can
+  // take most of a second to begin the drag, and drops a task where it was if the finger has stopped by
+  // then, so it moves far slower than `.slow`, which passes a row in a fifth of a second.
   @MainActor
   func drag(_ title: String, onto other: String) {
     task(title)
       .press(
         forDuration: 1,
         thenDragTo: task(other),
-        withVelocity: .slow,
+        withVelocity: XCUIGestureVelocity(30),
         thenHoldForDuration: 0.5
       )
   }

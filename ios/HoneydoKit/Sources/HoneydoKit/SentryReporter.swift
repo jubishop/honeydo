@@ -93,7 +93,7 @@ public struct SentryReporter: SyncReporter {
     case .rejected(let type, let reason): capture("SyncRejected", "\(type) \(reason)")
     case .refused(let status, let code): capture("SyncRefused", "\(status) \(code ?? "no code")")
     case .unreadable(let path): capture("SyncUnreadable", path)
-    case .failure(let type): capture("SyncFailure", type)
+    case .failure(let name): capture("SyncFailure", name)
     }
   }
 

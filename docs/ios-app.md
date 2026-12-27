@@ -272,9 +272,9 @@ move back.
   rejected request, an answer it couldn't read, or a failure on the phone, such as
   a push token that Apple refused. Being offline isn't one.
 - **What it leaves out:** anyone's name and anything in a task. The user is only
-  the ID of whoever uses the phone. An error goes by its domain and code, or by
-  its type alone from the bundle's sync engine, since its description could quote
-  the database. A crash keeps its type, signal, and stacks and loses its reason and
+  the ID of whoever uses the phone. An error goes by its domain and code, since its
+  description could quote the database. A crash keeps its type, signal, and
+  stacks and loses its reason and
   [other text](../Packages/AppTelemetry/README.md#decisions). A sync problem says
   only the request's path, status, and error code, or the record's type and why
   the server rejected it. Breadcrumbs of screens and taps lose their titles and

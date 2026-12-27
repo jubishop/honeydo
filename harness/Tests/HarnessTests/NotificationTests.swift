@@ -220,6 +220,90 @@ struct NotificationTests {
     }
   }
 
+  // How Ann takes the dishes off Ben's list, and puts them back on it.
+  enum Return: CaseIterable {
+    case deleted, completed, moved
+
+    func takeOff(_ ann: TestPhone) throws {
+      switch self {
+      case .deleted: try ann.delete("Dishes")
+      case .completed: try ann.complete("Dishes")
+      case .moved: try ann.edit("Dishes") { $0.list = .owner }
+      }
+    }
+
+    func putBack(_ ann: TestPhone) throws {
+      switch self {
+      case .deleted: try ann.restore("Dishes")
+      case .completed: try ann.household.setCompleted(ann.task("Dishes").id, false)
+      case .moved:
+        try ann.edit("Dishes") {
+          $0.list = .second
+          $0.notifyAt = milliseconds(minute(60))
+        }
+      }
+    }
+  }
+
+  // Ben's phone knows that the dishes left his list, but not that they are back, when their reminder
+  // comes. Its button does what it says all the same.
+  @MainActor
+  @Test(arguments: Return.allCases)
+  func aButtonWorksBeforeThePhoneHearsThatItsTaskIsBack(after way: Return) async throws {
+    try await withNotifiedPhones { @MainActor run throws in
+      let (ann, ben) = (run.ann, run.ben)
+      let app = ben.app(notifications: FakeNotificationSystem(.allowed), sleeper: run.clock)
+      defer { app.sync.stop() }
+      try ann.add("Dishes", to: .second) { $0.notifyAt = milliseconds(minute(60)) }
+      let dishes = try ann.task("Dishes").id
+      #expect(try await run.server.settle(ann, ben) == [])
+      ann.time.set(10)
+      try way.takeOff(ann)
+      #expect(try await run.server.settle(ann, ben) == [])
+      #expect(try ben.open(.second).isEmpty)
+      ann.time.set(20)
+      try way.putBack(ann)
+      #expect(await ann.sync() == .synced)
+      run.clock.advance(by: .seconds(3600))
+      #expect(try await run.heard() == ["Ben: Dishes, 60"])
+
+      ben.time.set(3700)
+      await app.notifications.perform(.done, on: dishes)
+      #expect(try await run.server.settle(ann, ben) == [])
+      for phone in [ann, ben] {
+        #expect(try phone.completed(.second) == ["Dishes"])
+        #expect(try phone.task("Dishes").completedBy == .second)
+      }
+    }
+  }
+
+  // Ann's phone knows that a task was deleted, but not that Ben has put it back since, taken it, and hidden
+  // it. The button leaves his task alone.
+  @MainActor
+  @Test func aButtonDoesNothingToATaskThatCameBackHidden() async throws {
+    try await withPhones { @MainActor server, ann, ben, other throws in
+      let app = ann.app(notifications: FakeNotificationSystem(.allowed))
+      defer { app.sync.stop() }
+      try ann.add("Gift", to: .owner)
+      let gift = try ann.task("Gift").id
+      try ann.delete("Gift")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(10)
+      try ben.restore("Gift")
+      try ben.edit("Gift") {
+        $0.list = .second
+        $0.isPrivate = true
+      }
+      #expect(await ben.sync() == .synced)
+
+      ann.time.set(20)
+      await app.notifications.perform(.done, on: gift)
+      #expect(try await server.settle(ann, ben, other) == [])
+      #expect(try ann.records().isEmpty)
+      #expect(try ben.open(.second) == ["Gift"])
+    }
+  }
+
   // Ben takes a task that Ann's phone still shows a reminder for, and hides it. Left there, its Done
   // would complete his task. One that her phone has yet to pull keeps its own.
   @MainActor

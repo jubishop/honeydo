@@ -29,7 +29,7 @@ extension Household {
         if action == .done, let rule = task.repeats,
           TaskItem(task, holding: [], at: now) != nil
         {
-          try checkOff(task, by: rule, at: edit.now, in: &edit)
+          try checkOff(task, by: rule, at: edit.now, from: turn, in: &edit)
           return
         }
       }

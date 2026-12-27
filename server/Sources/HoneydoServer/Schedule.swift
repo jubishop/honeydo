@@ -164,8 +164,10 @@ extension SyncRecord {
         break
       }
     }
-    if let time = integer(.snoozedUntil) {
-      remind(.snoozed, of: today, at: time, resting: [.snoozedUntil])
+    if let time = integer(.snoozedUntil), let snoozed = fields[.snoozedUntil]?.clock.time {
+      // It is of the last reminder that came before, which can be the next turn's.
+      let last = reminders.filter { $0.key <= snoozed }.max { $0.key < $1.key }
+      remind(.snoozed, of: last?.value.turn ?? today, at: time, resting: [.snoozedUntil])
     }
     return (reminders, next)
   }

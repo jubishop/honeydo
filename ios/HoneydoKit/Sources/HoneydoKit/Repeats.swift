@@ -7,14 +7,16 @@ import HoneydoSync
 // What becomes of a repeating task when a turn of it is done or deleted.
 extension Household {
   // Moves a repeating task to its next turn, and adds the time that this one was done to its history,
-  // with what putting it back takes.
+  // with what putting it back takes. `told` is the turn that a notification was about, when it was done
+  // from one.
   func checkOff(
     _ record: SyncRecord,
     by rule: RepeatRule,
     at time: Int,
+    from told: PushTurn? = nil,
     in edit: inout RecordEdit
   ) throws {
-    var values = try next(after: record, by: rule, at: time, in: edit)
+    var values = try next(after: record, by: rule, at: time, from: told, in: edit)
     var position: String?
     if values[.position] != nil, record.fields[.position] != nil {
       position = record.string(.position)
@@ -53,9 +55,14 @@ extension Household {
     after record: SyncRecord,
     by rule: RepeatRule,
     at time: Int,
+    from told: PushTurn? = nil,
     in edit: RecordEdit
   ) throws -> [FieldName: FieldValue] {
-    let turn = rule.next(after: record.writtenTurn, doneAt: Date(milliseconds: time))
+    let turn = rule.next(
+      after: record.writtenTurn,
+      doneAt: Date(milliseconds: time),
+      from: told?.day
+    )
     var values = turn.values.filter { $0.value != .null }
     values[.snoozedUntil] = .null
     // An older build may have completed this turn too.

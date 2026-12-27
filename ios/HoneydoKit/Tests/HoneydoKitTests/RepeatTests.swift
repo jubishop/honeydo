@@ -338,6 +338,28 @@ struct RepeatTests {
     }
   }
 
+  // The reminder of Tuesday's turn comes on Monday evening, while the missed one is still on the list.
+  @Test(
+    arguments: [(.keep, "2027-01-05"), (.move, "2027-01-05"), (.every, "2026-12-29")]
+      as [(RepeatRule.Missed, String)]
+  )
+  func aButtonOnTheNextTurnGoesPastAMissedOne(missed: RepeatRule.Missed, next: String) throws {
+    try withHousehold { household, time in
+      try household.addRepeating("Trash", weekly([3], missed))
+      let task = try household.task("Trash").id
+      let second = try household.turn("2026-12-29", of: "Trash")
+      time.advance(by: 80 * hour)
+      #expect(try household.isCurrent(second, of: "Trash"))
+      try household.perform(.done, on: task, turn: second)
+      #expect(try household.task("Trash").due == on(next))
+      #expect(try household.task("Trash").timesDone.count == 1)
+      // Pressed again, it leaves the one after alone.
+      if missed != .every { #expect(try !household.isCurrent(second, of: "Trash")) }
+      try household.check("Trash", false)
+      #expect(try household.task("Trash").due == on("2026-12-22"))
+    }
+  }
+
   // Sam moved the date from Tuesday to the Sunday before, which this phone hasn't heard of.
   @Test func aButtonOnAnEarlierDateThanThePhoneKnowsWorks() throws {
     try withHousehold { household, time in

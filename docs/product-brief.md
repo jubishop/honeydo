@@ -183,7 +183,8 @@ For missed turns:
   task moves once the day that one is due is over.
 - **Notifications** come once for each turn, and "At another time" keeps its
   distance from the date. With "Keep it overdue", the dates that pass meanwhile
-  notify nobody. With the other two, each one does.
+  notify nobody. With the other two, each one does. Done on one that comes before
+  its turn's day passes over a missed turn too, except with "Do every one".
 - **The badge** counts a repeating task once, however many are to do.
 
 For completing and deleting:

@@ -116,15 +116,19 @@ extension RepeatRule {
   // dates.
   public func day(of turn: Turn) -> Day? { turn.date?.day(in: calendar) }
 
-  // The turn to do once one is done, or deleted, at a time.
-  public func next(after turn: Turn, doneAt time: Date) -> Turn {
+  // The turn to do once one is done, or deleted, at a time. `told` is the day of the turn that a
+  // notification was about, when it was done from one.
+  public func next(after turn: Turn, doneAt time: Date, from told: Day? = nil) -> Turn {
     let turn = current(turn, at: time)
     let today = Day(time, in: calendar)
     let last = day(of: turn) ?? today
     switch basis {
     case .schedule(let days, let missed):
       var next = day(in: days, after: last)
-      if missed != .every { while next <= today { next = day(in: days, after: next) } }
+      // A turn's reminder can come before its day, while a missed one is still the one to do. Done from
+      // that, the task goes past both.
+      let passed = last < today ? max(today, told ?? today) : today
+      if missed != .every { while next <= passed { next = day(in: days, after: next) } }
       return moved(turn, to: next)
     case .done(let unit):
       let next =

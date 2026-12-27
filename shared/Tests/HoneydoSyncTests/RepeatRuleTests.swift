@@ -125,6 +125,21 @@ struct RepeatRuleTests {
     #expect(rule.next(after: Turn(due: on("2026-12-22")), doneAt: time(done)).due == on(next))
   }
 
+  // The same trash, done from the reminder of a turn whose day is still to come. One that was missed
+  // goes with that turn, unless each is to do, but one that wasn't is done alone.
+  @Test(
+    arguments: [
+      (.keep, "2026-12-28 20:00", "2027-01-05"), (.move, "2026-12-28 20:00", "2027-01-05"),
+      (.every, "2026-12-28 20:00", "2026-12-29"),
+      (.keep, "2026-12-22 20:00", "2026-12-29"), (.move, "2026-12-22 20:00", "2026-12-29"),
+    ] as [(RepeatRule.Missed, String, String)]
+  )
+  func aReminderIsOfItsOwnTurn(missed: RepeatRule.Missed, done: String, next: String) {
+    let turn = schedule(tuesdays, missed)
+      .next(after: Turn(due: on("2026-12-22")), doneAt: time(done), from: day("2026-12-29"))
+    #expect(turn.due == on(next))
+  }
+
   // Early or late, it counts from the day it was done, and keeps the due time.
   @Test(arguments: ["2026-12-20 23:30", "2027-01-08 00:30"])
   func afterItsDoneCountsFromThatDay(done: String) {

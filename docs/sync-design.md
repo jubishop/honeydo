@@ -425,6 +425,9 @@ the task has moved past that date, the phone clears the notification, and its
 buttons do nothing. A task that repeats after it's done can go to the same date or
 an earlier one, so there any later write does the same. While the phone's own write
 is older than `written`, it has yet to hear of a new date, and the buttons work.
+Done on a turn whose day is still to come passes over a missed one that hasn't made
+way yet, unless each is to do. A snoozed notification is about the turn of the last
+reminder before the snooze.
 
 | Notification | Title | Body | Category | Buttons |
 | --- | --- | --- | --- | --- |

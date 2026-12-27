@@ -460,5 +460,8 @@ Honeydo's own forms showed one more, in the iOS 27.3 Simulator on 2026-12-26
     doesn't pass over. Audit the form where such a row is out of sight.
   - Which rows are misread depends on where the form has stopped, and stays the same
     from run to run. A test that only scrolls something into view can stop anywhere,
-    so `RepeatTests.swift` drags the form to a set height before each audit, well
-    within a range that the checks read right (2026-12-27).
+    so `scroll(_:to:)` in `Journeys.swift` drags the form to a set height before an
+    audit, well within a range that the checks read right (2026-12-27).
+  - A new task's form fails at every height that shows its last switch, "When it's
+    done". With Delete Task below that switch, the form of a task already on the list
+    reads right, so `AssignTests.swift` audits the last switches there (2026-12-27).

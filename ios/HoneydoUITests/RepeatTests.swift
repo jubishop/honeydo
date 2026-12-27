@@ -252,28 +252,10 @@ extension XCUIApplication {
     XCTAssertTrue(staticTexts[text].waitForExistence(timeout: 10), line: line)
   }
 
-  // Drags the form until its choice of how to repeat is at this height, since the audit misreads some
-  // rows wherever they come last on screen. Each caller's height is well within a range that it reads
-  // right.
+  // Scrolls the form until its choice of how to repeat is at this height.
   @MainActor
   fileprivate func scrollRepeat(to height: CGFloat) {
-    let choice = segmentedControls.buttons["Never"]
-    var left = CGFloat.infinity
-    for _ in 0..<12 {
-      // One that is missing is below the screen.
-      left = height - (choice.exists ? choice.frame.midY : 2 * frame.maxY)
-      if abs(left) < 6 { return }
-      let start = coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
-      // The first 10 points of a drag scroll nothing.
-      let distance = max(-250, min(250, left)) + (left < 0 ? -10 : 10)
-      start.press(
-        forDuration: 0.05,
-        thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
-        withVelocity: .slow,
-        thenHoldForDuration: 0.3
-      )
-    }
-    XCTFail("The form stopped \(left) points short.")
+    scroll(segmentedControls.buttons["Never"], to: height)
   }
 
   @MainActor

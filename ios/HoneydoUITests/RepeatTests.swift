@@ -211,9 +211,9 @@ extension XCUIApplication {
   @MainActor
   fileprivate func auditRepeat() throws {
     let below = [
-      "If one is missed", "Remove", "Add Date", "Notify", "When it starts",
-      "Add a start time to use this.", "When it's due", "Add a due time to use this.",
-      "At another time", "Private", "Sam can't see a private task.",
+      "If one is missed", "Keep it overdue", "Move to the new date", "Do every one", "Remove",
+      "Add Date", "Notify", "When it starts", "Add a start time to use this.", "When it's due",
+      "Add a due time to use this.", "At another time", "Private", "Sam can't see a private task.",
     ]
     let words = staticTexts.allElementsBoundByIndex.map(\.label)
       .filter { $0.hasPrefix("Due ") || $0.hasPrefix("Dec ") }

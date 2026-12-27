@@ -49,7 +49,8 @@ task. The agent chose how on 2026-12-26, for
   button beside the New Task button, and dragging.
 - **A tap** opens the form for a task the person may edit, and a read-only sheet
   for one of the other person's own. A swipe deletes or withdraws a task, as does
-  a button in the form, which asks first.
+  a button in the form, which asks first. For a repeating one, both ask whether
+  only this turn goes, and say where that moves it.
 - **Assigning** is choosing the other person's list in the form, for a new task
   or one on the person's own list. A completed task has to be put back first.
 - **Completed tasks** show the latest completed first.
@@ -63,8 +64,20 @@ task. The agent chose how on 2026-12-26, for
   (agent, for [jubishop/honeydo#42](https://github.com/jubishop/honeydo/issues/42)).
 - **Tasks still to start** wait in a collapsed Upcoming group above Completed, and
   each says when it starts, to VoiceOver too. `ListModel` sleeps until the next
-  one starts and then shows the lists again, so it comes onto the list while the
-  app is open. It also does so when the day, the clock, or the time zone changes.
+  one starts, or a repeating task's next turn comes, and then shows the lists
+  again, so it comes onto the list while the app is open. It also does so when the
+  day, the clock, or the time zone changes.
+- **Repeat** sits below the dates, with what it comes to in words beneath it, such
+  as "Due every Tuesday and Friday." A schedule begins at every week on the
+  task's own weekday, and another unit at the task's own date. The last day left
+  can't be taken back. The row for how often opens two wheels, and Add Date a
+  calendar, beneath it (agent, 2026-12-26, as are the next two, for
+  [jubishop/honeydo#43](https://github.com/jubishop/honeydo/issues/43)).
+- **A repeating task's row** ends with the repeat symbol, and VoiceOver says
+  "Repeats". In Completed it says the day it was last done, its circle puts that
+  back, and it has no swipe, since the task itself is in another group.
+- **History,** a row in the task's form or reading sheet, opens each time it was
+  done, the latest first.
 - **A photo** shows whole in the form or reading sheet, where a tap opens it full
   screen to zoom, and as a small square, filled, beside the task's title. The
   form's photo menu takes, picks, replaces, or removes it, for whoever may edit
@@ -216,6 +229,19 @@ or for a UI test the in-process `FakeServer`.
 Dev syncs with the [local server](development-workflow.md#server), which has to be
 running; without it the first launch stays at "Can't Reach the Server".
 
+## Repeating tasks
+
+The [sync design](sync-design.md#repeating-tasks--2026-12-26) says what a repeating
+task holds and what each action writes. The shared package's `RepeatRule` works
+out every date.
+
+- **`TaskItem`** gives the turn the task is on as of the time its list is read,
+  which can be later than the dates last written.
+- **`AppModel`** checks off each of the person's repeating tasks that something else
+  completed as an ordinary one, whenever the database gets one.
+- **`RepeatForm.swift`** holds what the form's Repeat section does, and
+  `RepeatText.swift` its words.
+
 ## Photos
 
 A task's `photo` field names a JPEG that the bundle's `HeldPhotos` keeps in the
@@ -243,7 +269,8 @@ app in the background for a button or the background task.
 
 A button pressed while the [database can't be read](#local-database) waits in
 `HeldActions.json` beside it, so its edit is made even if iOS ends the app first.
-That file has no protection of its own and names the task only by its ID. The edit
+That file has no protection of its own and names the task only by its ID, and a
+repeating one's turn by its date. The edit
 is made as of when the button was pressed, so a snooze counts from then.
 
 `HONEYDO_APS_ENVIRONMENT` in each variant's `.xcconfig` file sets both the

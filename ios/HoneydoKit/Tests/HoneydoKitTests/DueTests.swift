@@ -1,5 +1,6 @@
 import AppSync
 import Foundation
+import HoneydoSync
 import Testing
 
 @testable import HoneydoKit

@@ -1,10 +1,13 @@
 import Foundation
+import HoneydoSync
 
 // A notification's button that the person pressed before the app could open its database.
 struct HeldAction: Codable, Equatable {
   let action: NotificationAction
   // The task's ID.
   let task: UUID
+  // A repeating task's turn.
+  var turn: Day?
   let time: Date
 }
 

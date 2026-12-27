@@ -18,7 +18,9 @@ public struct HoneydoServer: ServerApp {
   ]
 
   public let definition = honeydo
-  public let migrations: [Migration] = [.syncTables, .notificationTables]
+  public let migrations: [Migration] = [
+    .syncTables, .notificationTables, .turnTable,
+  ]
   private let people: PeopleResponse
   private let credentials: Result<APNsCredentials?, any Error>
   private let hosts: APNsHosts
@@ -42,7 +44,7 @@ public struct HoneydoServer: ServerApp {
   public func recordChanged(_ change: RecordChange, in transaction: Transaction) async throws {
     guard change.after.type == .task else { return }
     try await transaction.schedule(change)
-    try await transaction.countDue(change.after)
+    try await transaction.countDue(change.after, at: change.arrival.time)
     // Clocks name the phones that made the edits.
     let changed = change.after.fields.filter { change.before?.fields[$0.key] != $0.value }
     try await transaction.recordBadges(

@@ -9,6 +9,20 @@ struct ValidationTests {
   private static let stranger = JSONValue.string("5E000000-0000-4000-8000-000000000000")
   private static let photo = PhotoAddress.of("jpeg".utf8)
 
+  // A rule for Tuesdays and Fridays, with some of what it holds replaced.
+  private static func rule(_ others: [String: JSONValue] = [:]) -> JSONValue {
+    let members: [String: JSONValue] = [
+      "from": .string("schedule"), "every": .integer(1), "unit": .string("week"),
+      "days": .array([.integer(3), .integer(6)]), "missed": .string("keep"),
+      "zone": .string("America/Los_Angeles"),
+    ]
+    return .object(members.merging(others) { $1 })
+  }
+
+  private static func history(_ done: [JSONValue], _ undo: [JSONValue]) -> JSONValue {
+    .object(["done": .array(done), "undo": .array(undo)])
+  }
+
   // Why the server refuses a write of one field, or nil when it takes it. Every write here is of
   // some of a task's fields, to one the server lacks, which a phone may push too.
   private static func reason(_ field: String, _ value: JSONValue) -> RejectionReason? {
@@ -37,6 +51,25 @@ struct ValidationTests {
       ("position", .string(String(repeating: "9", count: 100))),
       ("start", .string("2026-12-25")), ("start", .integer(1_798_156_800_000)), ("start", .null),
       ("due", .string("2026-12-25")), ("due", .integer(1_798_156_800_000)), ("due", .null),
+      ("repeats", .null), ("repeats", rule()), ("repeats", rule(["missed": .string("every")])),
+      ("repeats", rule(["unit": .string("day"), "days": .null, "every": .integer(999)])),
+      ("repeats", rule(["unit": .string("month"), "days": .array([.integer(32)])])),
+      ("repeats", rule(["unit": .string("year"), "days": .array([.string("02-29")])])),
+      ("repeats", rule(["from": .string("done"), "days": .null, "missed": .null])),
+      ("history", history([], [])), ("history", history([.integer(5)], [])),
+      ("history", history([.integer(5)], [.object([:])])),
+      (
+        "history",
+        history(
+          [.integer(5), .integer(9)],
+          [
+            .object([
+              "start": .integer(3), "due": .string("2026-12-25"), "notifyAt": .integer(4),
+              "position": .string("5"),
+            ])
+          ]
+        )
+      ),
       ("photo", .string(photo)), ("photo", .null),
       ("completedAt", .integer(1_798_156_800_000)), ("completedAt", .null),
       ("notifyWhenStarts", .bool(true)), ("notifyWhenDue", .bool(true)),
@@ -69,6 +102,17 @@ struct ValidationTests {
       ("position", .string("")), ("position", .string("12a")), ("position", .integer(5)),
       ("start", .string("tomorrow")), ("due", .string("tomorrow")),
       ("due", .string("2026-02-29")), ("due", .number(1.5)),
+      ("repeats", .string("weekly")), ("repeats", .object([:])),
+      ("repeats", rule(["from": .string("start")])), ("repeats", rule(["every": .integer(0)])),
+      ("repeats", rule(["every": .integer(1_000)])), ("repeats", rule(["unit": .string("hour")])),
+      ("repeats", rule(["days": .array([])])), ("repeats", rule(["days": .null])),
+      ("repeats", rule(["days": .array([.integer(8)])])),
+      ("repeats", rule(["unit": .string("month"), "days": .array([.integer(33)])])),
+      ("repeats", rule(["unit": .string("year"), "days": .array([.string("02-30")])])),
+      ("repeats", rule(["missed": .string("skip")])), ("repeats", rule(["zone": .string("")])),
+      ("history", .null), ("history", .object([:])),
+      ("history", history([.string("2026-12-25")], [])), ("history", history([], [.object([:])])),
+      ("history", history([.integer(5)], [.object(["due": .string("2026-02-29")])])),
       ("photo", .string("photo.jpg")), ("completedAt", .bool(true)),
       ("notifyAt", .string("2026-12-25")), ("snoozedUntil", .string("2026-12-25")),
       ("deleted", .null),

@@ -92,8 +92,9 @@ one with no sorting.
 
 **Decision:** A task has a title, and optionally a note, a
 [start date](#start-dates-and-upcoming--2026-12-26) and a due date, each with or
-without a time, [notifications](#notifications-chosen-task-by-task--2026-12-25),
-and a photo. It shows who assigned it when the other person did.
+without a time, a [repeat](#repeating-tasks--2026-12-26),
+[notifications](#notifications-chosen-task-by-task--2026-12-25), and a photo. It
+shows who assigned it when the other person did.
 A task holds one photo, uncropped (agent). Completed tasks leave the list for a
 collapsed Completed group, where they can be put back (agent). A due time is one
 moment for both people, and each phone goes by
@@ -101,8 +102,9 @@ moment for both people, and each phone goes by
 today (agent).
 
 **Why:** The owner chose photos and [private tasks](#private-tasks--2026-12-25)
-from the extras the agent offered, and left out repeating tasks, which the agent
-had recommended, and groups or tags.
+from the extras the agent offered, and left out groups or tags. Repeating tasks,
+which the agent had recommended, waited until the owner asked for them on
+2026-12-26.
 
 ### Start dates and Upcoming — 2026-12-26
 
@@ -126,6 +128,83 @@ The rest is the agent's:
 - **The badge** still counts by due date alone.
 
 **Why:** A task nobody can act on yet shouldn't sit among today's.
+
+### Repeating tasks — 2026-12-26
+
+**Decision:** A task can repeat in one of two ways, every 1 or more days, weeks,
+months, or years. More than a year apart works, such as every 3 years.
+
+| Repeat | The next one is due | Example |
+| --- | --- | --- |
+| On a schedule | On the schedule's next date, whenever the last one was done | Trash every Tuesday |
+| After it's done | That long after the last one was checked off | Trim the trees 3 years after the last time |
+
+- **A schedule picks its days,** one or more of them: weekdays for weeks, days of
+  the month for months, the last day included, and dates of the year for years.
+- **The repeat sets the due date,** and a start date keeps its distance ahead of
+  it. So trees due in 3 years come out of Upcoming two weeks before. With no
+  start date, the task stays on the list, however far off its next due date is.
+- **Checking it off** moves the task to its next dates and adds to its history.
+  Completed shows only the last time it was done, and the task's details say how
+  many times it was, and when.
+- **Deleting just this one** passes over a turn that wasn't done. There is no
+  separate Skip.
+- **If one is missed** is an option on each scheduled task. On Tuesday, December
+  29, for trash that wasn't done on December 22:
+
+| Choice | The list shows | Checking it off |
+| --- | --- | --- |
+| Keep it overdue (the default) | One task, overdue since Dec 22 | Goes to Jan 5, past every missed date |
+| Move to the new date | One task, due today | Goes to Jan 5 |
+| Do every one | One task, overdue since Dec 22, with "2 to do" | Takes off the oldest, so Dec 29's is left |
+
+The rest is the agent's. For the dates:
+
+- **A repeating task needs a date.** Turning on Repeat with neither date set turns
+  on the due date. With only a start date, the repeat sets that instead.
+- **The next scheduled date** comes after both the current one and the day the
+  task is checked off, so doing it early or late never brings it back the same
+  day. "Do every one" goes to the very next date, even one that has passed.
+- **After it's done** counts from the day it is checked off, and keeps the due
+  time.
+- **A day a month lacks** falls on its last day, once, and February 29 on the 28th
+  in other years.
+- **Every 2 or more** weeks, months, or years counts from the current turn's, and
+  does all of the picked days in one before moving on. Weeks begin on Sunday.
+- **Picking days** in the form moves the date to the first picked day on or after
+  it. Changing the date later moves only that turn, as for a holiday.
+- **Clock times hold:** the rule keeps the time zone it was set in, and its dates
+  are worked out there, so 5:00 PM stays 5:00 PM when the clocks change.
+
+For missed turns:
+
+- **Move to the new date** happens when the next turn starts, or on the day it is
+  due if it has no start date, but never before the missed one's date has passed.
+- **Notifications** come once for each turn, and "At another time" keeps its
+  distance from the date. With "Keep it overdue", the dates that pass meanwhile
+  notify nobody. With the other two, each one does.
+- **The badge** counts a repeating task once, however many are to do.
+
+For completing and deleting:
+
+- **"When it's done"** tells the assigner each time.
+- **On the list,** a task with no start date keeps its place when checked off. One
+  whose start is still ahead goes to Upcoming, and returns on top.
+- **Putting it back** from Completed undoes the last completion: it takes the time
+  out of the history and restores the dates the task had. The app remembers those
+  of the last ten times.
+- **Deleting or withdrawing** asks "This One" or "All". This One moves the task on
+  as checking it off would, with nothing in the history or to the assigner. All
+  deletes the task with its history.
+- **Turning Repeat off** leaves an ordinary task with its history. Assigning a
+  task, or assigning it back, takes the repeat and the history along.
+- **The history** shows to whoever can see the task.
+
+**Why:** v1 left repeating tasks out, and the owner then asked for them.
+
+**Rejected:** a new task for each turn, which would leave an assigner's edit on
+the finished one, and bring back a task they withdrew while it was being checked
+off (agent).
 
 ### Private tasks — 2026-12-25
 
@@ -187,8 +266,9 @@ at once and sync when connected.
 
 ### Core only in v1 — 2026-12-25
 
-**Decision:** v1 has no repeating tasks, groups or tags, Siri, or widgets, nor
-other extensions (agent). Each can become its own issue later.
+**Decision:** v1 has no groups or tags, Siri, or widgets, nor other extensions
+(agent). Each can become its own issue later, as
+[repeating tasks](#repeating-tasks--2026-12-26) did.
 
 **Why:** The core lists ship first, and use shows what is missing.
 

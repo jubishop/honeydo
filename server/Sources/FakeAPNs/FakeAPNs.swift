@@ -39,6 +39,7 @@ public final class FakeAPNs: Sendable {
 
       let aps: APS
       let taskID: String?
+      let turn: String?
     }
 
     private var decoded: Payload? {
@@ -55,6 +56,8 @@ public final class FakeAPNs: Sendable {
     public var badge: Int? { decoded?.aps.badge }
     public var category: String? { decoded?.aps.category }
     public var taskID: String? { decoded?.taskID }
+    // The date of a repeating task's turn.
+    public var turn: String? { decoded?.turn }
   }
 
   public enum Answer: Sendable {

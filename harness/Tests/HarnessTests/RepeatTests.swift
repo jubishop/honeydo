@@ -1,0 +1,264 @@
+import AppSync
+import AppSyncHarness
+import AppSyncPhone
+import AppSyncServer
+import FakeAPNs
+import Foundation
+import HoneydoSync
+import Testing
+
+@testable import HoneydoKit
+
+// What becomes of a repeating task as phones act on it apart, and an older build among them.
+@Suite(.timeLimit(.minutes(1)))
+struct RepeatTests {
+  // Every week from the hour after the phones' start, a Tuesday evening in Los Angeles.
+  private static let first = minute(60)
+  private static let second = minute(60 + 7 * 24 * 60)
+  private static let third = minute(60 + 14 * 24 * 60)
+  private static let weekly = RepeatRule(
+    every: 1,
+    .schedule(.week([3]), missed: .keep),
+    zone: "America/Los_Angeles"
+  )
+
+  struct Race: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    let actions: [RaceTests.Action]
+    // What the task comes to, or nil for one that is gone.
+    let title: String?
+    var due: Date?
+    var done: [Int] = []
+  }
+
+  // Seconds after the phones' start, as the history has them.
+  private static func time(_ seconds: Int) -> Int { milliseconds(PhoneTime.start) + seconds * 1000 }
+
+  private static let races: [Race] = [
+    Race(
+      testDescription: "Checked off while its assigner renames it",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.title = "Dishes and pans" } },
+      ],
+      title: "Dishes and pans",
+      due: second,
+      done: [time(10)]
+    ),
+    // Hers is the later say on the date, and his on what was done.
+    Race(
+      testDescription: "Checked off before its assigner moves the date",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.due = Due(at: minute(120)) } },
+      ],
+      title: "Dishes",
+      due: minute(120),
+      done: [time(10)]
+    ),
+    Race(
+      testDescription: "Checked off after its assigner moves the date",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.edit("Dishes") { $0.due = Due(at: minute(120)) } },
+        .ben(at: 20) { ben, _ in try ben.complete("Dishes") },
+      ],
+      title: "Dishes",
+      due: second,
+      done: [time(20)]
+    ),
+    Race(
+      testDescription: "Checked off while its assigner stops it from repeating",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.repeats = nil } },
+      ],
+      title: "Dishes",
+      due: second,
+      done: [time(10)]
+    ),
+    Race(
+      testDescription: "Checked off before its assigner withdraws it",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.delete("Dishes") },
+      ],
+      title: nil
+    ),
+    Race(
+      testDescription: "Checked off after its assigner withdraws it",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
+        .ben(at: 20) { ben, _ in try ben.complete("Dishes") },
+      ],
+      title: nil
+    ),
+    // One turn, done once, at the later time.
+    Race(
+      testDescription: "Checked off on two phones",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .bensOther(at: 20) { other, _ in try other.complete("Dishes") },
+      ],
+      title: "Dishes",
+      due: second,
+      done: [time(20)]
+    ),
+    Race(
+      testDescription: "Checked off while its assigner withdraws this turn",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, dishes in try ann.household.deleteTurn(dishes) },
+      ],
+      title: "Dishes",
+      due: second,
+      done: [time(10)]
+    ),
+  ]
+
+  @Test(arguments: races, [false, true])
+  func allPhonesAgreeOnTheTurn(race: Race, isBenFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      ann.time.set(-20)
+      try ann.add("Dishes", to: .second, due: Due(at: Self.first)) { $0.repeats = Self.weekly }
+      let dishes = try ann.task("Dishes").id
+      #expect(try await server.settle(ann, ben, other) == [])
+      for action in race.actions {
+        let phone =
+          switch action.phone {
+          case .ann: ann
+          case .ben: ben
+          case .bensOther: other
+          }
+        phone.time.set(action.time)
+        try action.act(phone, dishes)
+      }
+      let order = isBenFirst ? [other, ben, ann] : [ann, ben, other]
+      #expect(try await server.settle(order[0], order[1], order[2]) == [])
+      for phone in order {
+        #expect(try phone.open(.second) == [race.title].compactMap(\.self))
+        guard let title = race.title else { continue }
+        let task = try phone.task(title)
+        #expect(task.due == race.due.map(Due.init(at:)))
+        #expect(task.timesDone == race.done)
+      }
+    }
+  }
+
+  // Ben's phone has the build before repeating tasks, which completes it as an ordinary one. His other
+  // phone checks it off as of then, and Ann hears of it once.
+  @MainActor
+  @Test func anOlderBuildsCheckOffCountsOnce() async throws {
+    try await withNotifiedPhones { @MainActor run throws in
+      let (ann, ben) = (run.ann, run.ben)
+      let updated = try TestPhone(of: .second, now: { run.clock.instant })
+      defer { updated.remove() }
+      updated.link.connect(ann.link.client)
+      ben.link.hide([.task: [.repeats, .history]])
+      ann.time.set(-20)
+      try ann.add("Dishes", to: .second, due: Due(at: Self.first)) { draft in
+        draft.repeats = Self.weekly
+        draft.notifyWhenDue = false
+        draft.notifyWhenDone = true
+      }
+      for phone in [ann, ben, updated] { #expect(await phone.sync() == .synced) }
+      ben.time.set(10)
+      try ben.complete("Dishes")
+      #expect(try ben.task("Dishes").isCompleted)
+      #expect(await ben.sync() == .synced)
+      #expect(try await run.heard() == ["Ann: Ben finished a task"])
+
+      updated.time.set(30)
+      let app = updated.app(sleeper: run.clock)
+      defer {
+        app.setActive(false)
+        app.sync.stop()
+      }
+      #expect(await updated.sync() == .synced)
+      await checksOff("Dishes", on: updated)
+      for phone in [updated, ann, ben] { #expect(await phone.sync() == .synced) }
+      #expect(try await run.heard() == [])
+      for phone in [ann, ben, updated] {
+        #expect(try phone.open(.second) == ["Dishes"])
+        #expect(try phone.task("Dishes").due == Due(at: Self.second))
+      }
+      #expect(try ann.task("Dishes").timesDone == [Self.time(10)])
+    }
+  }
+
+  // Ben presses Done on the notification before his phone has the task, which the app checks off once
+  // it does.
+  @MainActor
+  @Test func doneOnAPhoneWithoutTheTaskChecksItOff() async throws {
+    try await withNotifiedPhones { @MainActor run throws in
+      let (ann, ben) = (run.ann, run.ben)
+      let app = ben.app(sleeper: run.clock)
+      defer {
+        app.setActive(false)
+        app.sync.stop()
+      }
+      ann.time.set(-20)
+      try ann.add("Dishes", to: .second, due: Due(at: Self.first)) { draft in
+        draft.repeats = Self.weekly
+        draft.notifyWhenDone = true
+      }
+      #expect(await ann.sync() == .synced)
+      run.clock.advance(by: .seconds(3600))
+      #expect(try await run.heard() == ["Ben: Dishes, 60"])
+      let push = try #require(run.apns.received.first { $0.title == "Dishes" })
+      let dishes = try #require(push.taskID.flatMap(UUID.init(uuidString:)))
+      let turn = try #require(push.turn.flatMap(Day.init))
+
+      ben.time.set(3700)
+      try ben.household.perform(.done, on: dishes, turn: turn)
+      #expect(await ben.sync() == .synced)
+      await checksOff("Dishes", on: ben)
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == ["Ann: Ben finished a task"])
+      for phone in [ann, ben] {
+        #expect(try phone.task("Dishes").due == Due(at: Self.second))
+        #expect(try phone.task("Dishes").timesDone == [Self.time(3700)])
+      }
+      // Pressed again on the notification of the turn that is done.
+      try ben.household.perform(.done, on: dishes, turn: turn)
+      #expect(try ben.task("Dishes").due == Due(at: Self.second))
+    }
+  }
+
+  // Waits until the app on this phone of Ben's has checked off a task that was completed.
+  @MainActor
+  private func checksOff(_ title: String, on phone: TestPhone) async {
+    let model = ListModel(
+      household: phone.household,
+      viewer: Viewer(person: .second, names: names)
+    )
+    model.start()
+    await until { model.list?.open.contains { $0.title == title } == true }
+  }
+
+  // The turn that nobody did passes on every phone with no edit, and checking it off goes on from
+  // there.
+  @Test func aMissedTurnMovesOnEveryPhone() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Dishes", to: .second, due: Due(at: Self.first)) { draft in
+        draft.repeats = RepeatRule(
+          every: 1,
+          .schedule(.week([3]), missed: .move),
+          zone: Self.weekly.zone
+        )
+      }
+      #expect(try await server.settle(ann, ben, other) == [])
+      let later = 8 * 24 * 3600
+      for phone in [ann, ben, other] {
+        phone.time.set(later)
+        #expect(try phone.task("Dishes").due == Due(at: Self.second))
+      }
+      #expect(try await server.settle(ann, ben, other) == [])
+      try ben.complete("Dishes")
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.task("Dishes").due == Due(at: Self.third))
+        #expect(try phone.completed(.second) == ["Dishes"])
+      }
+    }
+  }
+}

@@ -6,12 +6,23 @@ struct TaskFormView: View {
   @Bindable var model: TaskFormModel
   @State private var confirmsDeletion = false
   // The picker that shows beneath its row, if any.
-  @State private var openPicker: TimePicker?
+  @State private var openPicker: FormPicker?
+  // The history, while it covers the form.
+  @State private var path = NavigationPath()
   @FocusState private var editsTitle: Bool
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    NavigationStack {
+    // Editing ends before the history opens, so nothing brings the keyboard back as it closes.
+    NavigationStack(
+      path: Binding(
+        get: { path },
+        set: { path in
+          endEditing()
+          self.path = path
+        }
+      )
+    ) {
       Form {
         Section {
           // A field that wraps loses its name once it holds text, unless it has a label too.
@@ -37,6 +48,7 @@ struct TaskFormView: View {
             detail("List", model.listLabel)
           }
           if let assigner = model.assigner { detail("From", assigner) }
+          if let task = model.task { HistoryRow(task: task) }
         }
         TaskPhotoSection(model: model)
         Section {
@@ -55,6 +67,7 @@ struct TaskFormView: View {
             if model.hasDueTime { timePicker(.dueTime, $model.dueDate, in: model.dueDates) }
           }
         }
+        RepeatSection(model: model, openPicker: $openPicker)
         reminders
         if model.assigns {
           Section {
@@ -79,15 +92,18 @@ struct TaskFormView: View {
             } label: {
               Text(deletion).foregroundStyle(.danger)
             }
-            .confirmationDialog(deletion, isPresented: $confirmsDeletion) {
-              Button(deletion, role: .destructive) { model.delete() }
-            } message: {
-              Text("This can't be undone.")
-            }
+            .deletionDialog(
+              $confirmsDeletion,
+              withdraws: model.isWithdrawable,
+              nextDay: model.nextDay,
+              deleteTurn: model.deleteTurn,
+              delete: model.delete
+            )
           }
         }
       }
       .tint(Color.accentColor)
+      .historyDestination()
       .navigationTitle(model.isNew ? "New Task" : "Edit Task")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -131,11 +147,14 @@ struct TaskFormView: View {
       .disabled(!model.hasDueTime)
       Toggle("At another time", isOn: $model.hasNotifyTime)
       if model.hasNotifyTime {
-        row(
-          .notifyTime,
-          "Time",
-          model.notifyTime,
-          .dateTime.weekday().month().day().hour().minute()
+        PickerRow(
+          picker: .notifyTime,
+          label: "Time",
+          value: Text(
+            model.notifyTime,
+            format: .dateTime.weekday().month().day().hour().minute()
+          ),
+          openPicker: $openPicker
         )
         if openPicker == .notifyTime {
           DatePicker("Time", selection: $model.notifyTime, in: model.earliestNotifyTime...)
@@ -153,23 +172,20 @@ struct TaskFormView: View {
 
   private func header(_ text: String) -> some View { Text(text).foregroundStyle(.muted) }
 
-  private enum TimePicker {
-    case startDate
-    case startTime
-    case dueDate
-    case dueTime
-    case notifyTime
-  }
-
   // The rows for the day of a start or due date, and for its time, each with its picker while that is
   // open.
   @ViewBuilder
   private func datePicker(
-    _ picker: TimePicker,
+    _ picker: FormPicker,
     _ date: Binding<Date>,
     in dates: ClosedRange<Date>
   ) -> some View {
-    row(picker, "Date", date.wrappedValue, .dateTime.month().day().year())
+    PickerRow(
+      picker: picker,
+      label: "Date",
+      value: Text(date.wrappedValue, format: .dateTime.month().day().year()),
+      openPicker: $openPicker
+    )
     if openPicker == picker {
       DatePicker("Date", selection: date, in: dates, displayedComponents: .date)
         .datePickerStyle(.graphical)
@@ -178,35 +194,20 @@ struct TaskFormView: View {
 
   @ViewBuilder
   private func timePicker(
-    _ picker: TimePicker,
+    _ picker: FormPicker,
     _ date: Binding<Date>,
     in dates: ClosedRange<Date>
   ) -> some View {
-    row(picker, "Time", date.wrappedValue, .dateTime.hour().minute())
+    PickerRow(
+      picker: picker,
+      label: "Time",
+      value: Text(date.wrappedValue, format: .dateTime.hour().minute()),
+      openPicker: $openPicker
+    )
     if openPicker == picker {
       DatePicker("Time", selection: date, in: dates, displayedComponents: .hourAndMinute)
         .datePickerStyle(.wheel)
         .labelsHidden()
-    }
-  }
-
-  // A row that opens and closes its picker in the form. A compact picker's popover would bring back
-  // the keyboard as it closes, which can deadlock the app.
-  private func row(
-    _ picker: TimePicker,
-    _ label: String,
-    _ date: Date,
-    _ format: Date.FormatStyle
-  ) -> some View {
-    Button {
-      endEditing()
-      openPicker = openPicker == picker ? nil : picker
-    } label: {
-      LabeledContent {
-        Text(date, format: format).foregroundStyle(Color.accentColor)
-      } label: {
-        Text(label).foregroundStyle(Color.primary)
-      }
     }
   }
 
@@ -219,5 +220,72 @@ struct TaskFormView: View {
 
   private func detail(_ label: String, _ value: String) -> some View {
     LabeledContent(label) { Text(value).foregroundStyle(.muted) }
+  }
+}
+
+// The pickers that open beneath their rows, one at a time.
+enum FormPicker {
+  case startDate
+  case startTime
+  case dueDate
+  case dueTime
+  case repeatInterval
+  case yearDate
+  case notifyTime
+}
+
+// A row that opens and closes its picker in the form. A compact picker's popover would bring back the
+// keyboard as it closes, which can deadlock the app.
+struct PickerRow: View {
+  let picker: FormPicker
+  let label: String
+  let value: Text
+  @Binding var openPicker: FormPicker?
+
+  var body: some View {
+    Button {
+      endEditing()
+      openPicker = openPicker == picker ? nil : picker
+    } label: {
+      LabeledContent {
+        value.foregroundStyle(Color.accentColor)
+      } label: {
+        Text(label).foregroundStyle(Color.primary)
+      }
+    }
+  }
+}
+
+extension View {
+  // Asks before deleting a task, or withdrawing it, and for a repeating one, which has a `nextDay`,
+  // whether only this turn goes.
+  func deletionDialog(
+    _ isPresented: Binding<Bool>,
+    withdraws: Bool,
+    nextDay: String?,
+    deleteTurn: @escaping () -> Void,
+    delete: @escaping () -> Void
+  ) -> some View {
+    let (verb, going) = withdraws ? ("Withdraw", "Withdrawing") : ("Delete", "Deleting")
+    return confirmationDialog(
+      "\(verb) Task",
+      isPresented: isPresented,
+      titleVisibility: nextDay == nil ? .automatic : .visible
+    ) {
+      if nextDay == nil {
+        Button("\(verb) Task", role: .destructive, action: delete)
+      } else {
+        Button("\(verb) This One", role: .destructive, action: deleteTurn)
+        Button("\(verb) All", role: .destructive, action: delete)
+      }
+    } message: {
+      if let nextDay {
+        Text(
+          "\(going) this one moves it to \(nextDay). \(going) all of them can't be undone."
+        )
+      } else {
+        Text("This can't be undone.")
+      }
+    }
   }
 }

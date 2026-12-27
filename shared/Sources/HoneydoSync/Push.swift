@@ -43,3 +43,7 @@ public enum PushCategory: String, Hashable, Sendable, Codable, CaseIterable {
 
 // The payload's key for the ID of the task that a notification is about.
 public let pushTaskKey = "taskID"
+
+// Its key for the date of a repeating task's turn, such as "2026-12-25", by which a phone tells whether
+// the task has moved on.
+public let pushTurnKey = "turn"

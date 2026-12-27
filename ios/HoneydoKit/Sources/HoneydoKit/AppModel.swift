@@ -70,9 +70,10 @@ public final class AppModel {
   @ObservationIgnored private var knowsNames = false
   // The try at the names under way, which tests wait on.
   @ObservationIgnored private(set) var asking: Task<Void, Never>?
-  // Problems with the names already reported, which this launch doesn't report again.
+  // Problems already reported, which this launch doesn't report again.
   @ObservationIgnored private var reported: Set<SyncProblem> = []
   @ObservationIgnored private var observation: AnyDatabaseCancellable?
+  @ObservationIgnored private var completedRepeats: AnyDatabaseCancellable?
 
   // Tests set what sync and the tries at the names wait by. `samplePicture` takes the place of the
   // photo library. `onPerson` gets whoever uses the phone, at launch and whenever that changes.
@@ -143,6 +144,27 @@ public final class AppModel {
       onError: { [weak self] error in self?.opening = .failed(error.localizedDescription) },
       onChange: { [weak self] people in self?.peopleChanged(to: people) }
     )
+    completedRepeats = household.store.observe(
+      Household.completedRepeats,
+      onError: { [weak self] error in self?.report(error) },
+      onChange: { [weak self] tasks in self?.checkOff(tasks) }
+    )
+  }
+
+  // Moves the person's repeating tasks to their next turns that something else completed as an ordinary
+  // task, as an older build does.
+  private func checkOff(_ completedRepeats: [UUID]) {
+    guard !completedRepeats.isEmpty else { return }
+    do {
+      try household.checkOffCompletedRepeats()
+    } catch {
+      report(error)
+    }
+  }
+
+  private func report(_ error: any Error) {
+    let problem = SyncProblem.failure(error.reportedName)
+    if reported.insert(problem).inserted { reporter.report(problem) }
   }
 
   private func peopleChanged(to people: People) {

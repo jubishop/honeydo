@@ -26,10 +26,13 @@ public struct NotificationContent: Equatable, Sendable {
   let category: PushCategory
   // The task's ID.
   public let task: UUID
+  // For a repeating task, the date of the turn it is about.
+  public let turn: Day?
 
-  init(category: PushCategory, task: UUID) {
+  init(category: PushCategory, task: UUID, turn: Day? = nil) {
     self.category = category
     self.task = task
+    self.turn = turn
   }
 
   // Nil for a push of only the badge.
@@ -37,7 +40,8 @@ public struct NotificationContent: Equatable, Sendable {
     guard let category = PushCategory(rawValue: content.categoryIdentifier),
       let text = content.userInfo[pushTaskKey] as? String, let task = UUID(uuidString: text)
     else { return nil }
-    self.init(category: category, task: task)
+    let turn = (content.userInfo[pushTurnKey] as? String).flatMap(Day.init)
+    self.init(category: category, task: task, turn: turn)
   }
 }
 

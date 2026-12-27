@@ -90,7 +90,9 @@ struct ListView: View {
         if !list.completed.isEmpty {
           Section {
             DisclosureGroup("Completed (\(list.completed.count))", isExpanded: $completedExpanded) {
-              ForEach(list.completed) { TaskRow(task: $0, model: model) }
+              ForEach(list.completed) { task in
+                TaskRow(task: task, model: model, showsLastTime: !task.isCompleted)
+              }
             }
           }
         }
@@ -119,11 +121,14 @@ struct ListView: View {
 }
 
 // A task: on one's own list, a circle that completes it or puts it back, then its title, when it is
-// due, or until it starts, when it does, who assigned it, whether it is private, and its photo, which
-// opens it.
+// due, or until it starts, when it does, whether it repeats, who assigned it, whether it is private,
+// and its photo, which opens it.
 private struct TaskRow: View {
   let task: TaskItem
   let model: ListModel
+  // Whether it stands for the last time that a repeating task was done, and not for the task to do.
+  var showsLastTime = false
+  @State private var confirmsDeletion = false
 
   var body: some View {
     // An unchanged list doesn't render again, so the row reads the time each minute, for a task that
@@ -138,17 +143,21 @@ private struct TaskRow: View {
             VStack(alignment: .leading, spacing: 2) {
               HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(task.title)
-                  .foregroundStyle(task.isCompleted ? .muted : .primary)
+                  .foregroundStyle(isDone ? .muted : .primary)
                 if task.isPrivate {
                   Image(systemName: "lock.fill")
                     .font(.footnote)
                     .foregroundStyle(.muted)
                 }
               }
-              if let summary {
-                summary
-                  .font(.footnote)
-                  .foregroundStyle(.muted)
+              if summary != nil || task.repeats != nil {
+                // The symbol inside the text would have the audit find that clipped.
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                  if let summary { summary }
+                  if task.repeats != nil { Image(systemName: "repeat") }
+                }
+                .font(.footnote)
+                .foregroundStyle(.muted)
               }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -169,32 +178,60 @@ private struct TaskRow: View {
       }
     }
     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-      switch access {
-      case .manage: Button("Delete", systemImage: "trash", role: .destructive, action: delete)
-      case .correct:
-        Button("Withdraw", systemImage: "arrow.uturn.backward", role: .destructive, action: delete)
-      case .read: EmptyView()
+      // What is done stays in the history, and the task itself is in another group.
+      if !showsLastTime {
+        switch access {
+        case .manage: deletion("Delete", systemImage: "trash")
+        case .correct: deletion("Withdraw", systemImage: "arrow.uturn.backward")
+        case .read: EmptyView()
+        }
       }
+    }
+    .deletionDialog(
+      $confirmsDeletion,
+      withdraws: access == .correct,
+      nextDay: model.nextDay(of: task),
+      deleteTurn: { model.deleteTurn(task) },
+      delete: { model.delete(task) }
+    )
+  }
+
+  // Deletes an ordinary task at once, and asks what goes of a repeating one, whose row a destructive
+  // button would take away before then.
+  @ViewBuilder
+  private func deletion(_ title: String, systemImage: String) -> some View {
+    if model.nextDay(of: task) == nil {
+      Button(title, systemImage: systemImage, role: .destructive) { model.delete(task) }
+    } else {
+      Button(title, systemImage: systemImage) { confirmsDeletion = true }
+        .tint(.red)
     }
   }
 
   private var access: TaskItem.Access { model.access(to: task) }
 
+  private var isDone: Bool { task.isCompleted || showsLastTime }
+
   private var circle: some View {
     Button {
-      model.setCompleted(task, !task.isCompleted)
+      model.setCompleted(task, !isDone)
     } label: {
-      Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
-        .foregroundStyle(task.isCompleted ? Color.accentColor : .muted)
+      Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+        .foregroundStyle(isDone ? Color.accentColor : .muted)
         .imageScale(.large)
         .frame(minWidth: 44, minHeight: 44)
         .contentShape(.rect)
     }
     .buttonStyle(.borderless)
-    .accessibilityLabel(task.isCompleted ? "Put Back \(task.title)" : "Complete \(task.title)")
+    .accessibilityLabel(isDone ? "Put Back \(task.title)" : "Complete \(task.title)")
   }
 
   private var isOverdue: Bool { model.isOverdue(task) }
+
+  // "Done" and the day, for the last time that a repeating task was.
+  private var lastDone: String? {
+    showsLastTime ? model.lastDone(task).map { "Done \($0)" } : nil
+  }
 
   // "Starts" and when, until it does.
   private var starts: String? {
@@ -202,23 +239,27 @@ private struct TaskRow: View {
     return model.start(task).map { "Starts \($0)" }
   }
 
-  // When it starts or is due, and who assigned it, or nil for neither.
+  // When it was done, starts, or is due, and who assigned it, or nil for none.
   private var summary: Text? {
-    let due = model.due(task).map { isOverdue ? overdue($0) : Text($0) }
-    let when = starts.map { Text($0) } ?? due
+    let when = (lastDone ?? starts).map { Text($0) } ?? due
     let assigner = model.assigner(of: task).map { Text("From \($0)") }
     guard let when, let assigner else { return when ?? assigner }
     return Text("\(when) \u{00B7} \(assigner)")
   }
 
-  private func overdue(_ due: String) -> Text {
-    Text("Overdue: \(due)").foregroundStyle(.danger)
+  // When it is due, and how many turns there are to do when missed ones add up.
+  private var due: Text? {
+    guard let due = model.due(task) else { return nil }
+    let text = [due, task.countLabel].compactMap(\.self).joined(separator: " \u{00B7} ")
+    return isOverdue ? Text("Overdue: \(text)").foregroundStyle(.danger) : Text(text)
   }
 
   // The same as VoiceOver reads it, with whether it is private and has a photo.
   private var spokenSummary: String {
     [
-      starts ?? model.due(task).map { "\(isOverdue ? "Overdue:" : "Due") \($0)" },
+      lastDone ?? starts ?? model.due(task).map { "\(isOverdue ? "Overdue:" : "Due") \($0)" },
+      showsLastTime ? nil : task.countLabel,
+      task.repeats == nil ? nil : "Repeats",
       model.assigner(of: task).map { "From \($0)" },
       task.isPrivate ? "Private" : nil,
       task.photo == nil ? nil : "Has a photo",
@@ -235,8 +276,6 @@ private struct TaskRow: View {
     case .toBottom: "Move to Bottom"
     }
   }
-
-  private func delete() { model.delete(task) }
 }
 
 // A task of the other person's own, which only they can change.
@@ -254,6 +293,7 @@ private struct TaskReadingView: View {
           Text(task.title)
           if !task.note.isEmpty { Text(task.note) }
           if let photo = task.photo { TaskPhotoView(photo: photo) }
+          HistoryRow(task: task)
         }
         if task.start != nil || task.due != nil {
           Section {
@@ -264,12 +304,16 @@ private struct TaskReadingView: View {
             }
             if let due = model.due(task) {
               LabeledContent(model.isOverdue(task) ? "Overdue" : "Due") {
-                Text(due).foregroundStyle(model.isOverdue(task) ? .danger : .muted)
+                Text([due, task.countLabel].compactMap(\.self).joined(separator: " \u{00B7} "))
+                  .foregroundStyle(model.isOverdue(task) ? .danger : .muted)
               }
             }
+          } footer: {
+            if let repeats = model.repeats(task) { Text(repeats).foregroundStyle(.muted) }
           }
         }
       }
+      .historyDestination()
       .navigationTitle("\(model.otherLabel) Task")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {

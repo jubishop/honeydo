@@ -40,8 +40,13 @@ extension RecordType {
       // Until then, it waits apart from its list.
       .start: .mutable(.optional(.dateOrTime)),
       .due: .mutable(.optional(.dateOrTime)),
+      // How the task repeats, in one field, so two edits can't merge into half of each.
+      .repeats: .mutable(.optional(.object)),
+      // When a repeating task was done, and what putting it back takes.
+      .history: .mutable(.object),
       .photo: .mutable(.optional(.photo)),
-      // When it was completed, or null while it is open.
+      // When it was completed, or null while it is open. Checking off a repeating task leaves it null,
+      // but an older build does not.
       .completedAt: .mutable(.optional(.integer)),
       // Whether to notify its person at `start`, when that is a time.
       .notifyWhenStarts: .mutable(.bool),
@@ -60,6 +65,10 @@ extension RecordType {
   ) { record throws(RejectionReason) in
     // No place would be left between a position and the same one with a 0 after it.
     if record.pushed.string(.position).hasSuffix("0") { throw .outsideLimits }
+    if record.pushed.value(.repeats) != .null, record.pushed.repeats == nil { throw .invalidValue }
+    if let history = record.pushed.fields[.history], History(history.value) == nil {
+      throw .invalidValue
+    }
   }
 }
 
@@ -73,6 +82,8 @@ extension FieldName {
   public static let position: FieldName = "position"
   public static let start: FieldName = "start"
   public static let due: FieldName = "due"
+  public static let repeats: FieldName = "repeats"
+  public static let history: FieldName = "history"
   public static let photo: FieldName = "photo"
   public static let completedAt: FieldName = "completedAt"
   public static let notifyWhenStarts: FieldName = "notifyWhenStarts"

@@ -128,15 +128,14 @@ extension XCUIApplication {
     choice.tap()
   }
 
-  // One of the form's switches, scrolled up into view a little at a time, since the keyboard can cover
-  // much of the form, and a swipe would pass the row.
+  // Scrolls something in the form up into view a little at a time, since the keyboard can cover much of
+  // the form, and a swipe would pass the row. It drags beside the rows, where nothing else can be hit.
   @MainActor
-  func formSwitch(_ name: String) -> XCUIElement {
-    let setting = switches[name]
-    let (start, end) = (CGVector(dx: 0.1, dy: 0.5), CGVector(dx: 0.1, dy: 0.35))
+  func reveal(_ element: XCUIElement) {
+    let (start, end) = (CGVector(dx: 0.02, dy: 0.5), CGVector(dx: 0.02, dy: 0.35))
     var drags = 0
-    while drags < 8, !setting.isHittable,
-      !setting.wait(for: \.isHittable, toEqual: true, timeout: 1)
+    while drags < 12, !element.isHittable,
+      !element.wait(for: \.isHittable, toEqual: true, timeout: 1)
     {
       drags += 1
       coordinate(withNormalizedOffset: start)
@@ -147,8 +146,14 @@ extension XCUIApplication {
           thenHoldForDuration: 0.1
         )
     }
-    XCTAssertTrue(setting.isHittable, name)
-    return setting
+    XCTAssertTrue(element.isHittable, element.description)
+  }
+
+  // One of the form's switches, in view.
+  @MainActor
+  func formSwitch(_ name: String) -> XCUIElement {
+    reveal(switches[name])
+    return switches[name]
   }
 
   // Flips one of the form's switches.

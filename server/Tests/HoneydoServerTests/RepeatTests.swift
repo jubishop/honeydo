@@ -1,0 +1,284 @@
+import AppSync
+import FakeAPNs
+import Foundation
+import HoneydoServer
+import HoneydoSync
+import Testing
+
+private let week = 7 * day
+
+// What the server makes of repeating tasks, whose turns pass with no phone open.
+@Suite(.timeLimit(.minutes(1)))
+struct RepeatTests {
+  // Due on Fridays at 1:00 PM, from the one an hour after each test begins.
+  private static func fridays(_ missed: RepeatRule.Missed) -> RepeatRule {
+    RepeatRule(
+      every: 1,
+      .schedule(.week([6]), missed: missed),
+      zone: "America/Los_Angeles"
+    )
+  }
+
+  private static func due(_ missed: RepeatRule.Missed) -> [FieldName: FieldValue] {
+    [
+      .due: .integer(noon + hour), .notifyWhenDue: .bool(true),
+      .repeats: fridays(missed).value,
+    ]
+  }
+
+  // Checks off a task as its person's phone does, and returns the history it then has.
+  @discardableResult
+  private static func checkOff(
+    _ task: UUID,
+    by phone: Phone,
+    _ missed: RepeatRule.Missed = .keep,
+    due: Int = noon + hour,
+    after history: History = History(),
+    at time: Int
+  ) async throws -> History {
+    let turn = Turn(due: .time(due))
+    var history = history
+    history.add(time, undo: History.Undo(turn: turn))
+    let next = fridays(missed).next(after: turn, doneAt: Date(milliseconds: time))
+    var values = next.values
+    values[.history] = history.value
+    values[.completedAt] = .null
+    values[.snoozedUntil] = .null
+    try await phone.edit(task, at: time, values)
+    return history
+  }
+
+  // Kept overdue, a task is told of once, and again only for the turn that checking it off brings.
+  @Test func aTaskKeptOverdueNotifiesOnce() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.add(task, "Trash", at: noon, Self.due(.keep))
+        run.advance(by: hour)
+        try await run.expectSent(["Ann: Trash / Due now (1)"])
+        for _ in 1...2 {
+          run.advance(by: week)
+          try await run.expectSent([])
+        }
+        try await Self.checkOff(task, by: run.ann, at: run.clock.time)
+        try await run.expectSent([])
+        run.advance(by: week)
+        try await run.expectSent(["Ann: Trash / Due now (1)"])
+      }
+    }
+  }
+
+  // Each turn is told of as it comes, once, and the badge counts the task once.
+  @Test(arguments: [RepeatRule.Missed.move, .every])
+  func eachMissedTurnNotifiesWithNoPhoneOpen(missed: RepeatRule.Missed) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.add(task, "Trash", at: noon, Self.due(missed))
+        run.advance(by: hour)
+        var turns: [String?] = []
+        for _ in 1...4 {
+          let pushes = try await run.pushes()
+          #expect(pushes.map(\.body) == ["Due now"] && pushes.map(\.badge) == [1])
+          turns += pushes.map(\.turn)
+          run.advance(by: week - 1)
+          try await run.expectSent([])
+          run.advance(by: 1)
+        }
+        #expect(turns == ["2026-12-25", "2027-01-01", "2027-01-08", "2027-01-15"])
+      }
+    }
+  }
+
+  // Three days to do it, from its start, and another time to notify in between. The task that moves is
+  // due again only on the new date.
+  @Test(arguments: [(RepeatRule.Missed.move, 0), (.every, 1)])
+  func eachTurnKeepsEveryTime(missed: RepeatRule.Missed, overdue: Int) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let times: [FieldName: FieldValue] = [
+          .start: .integer(noon + hour), .notifyWhenStarts: .bool(true),
+          .notifyAt: .integer(noon + day), .due: .integer(noon + 3 * day),
+          .notifyWhenDue: .bool(true),
+          .repeats: RepeatRule(
+            every: 1,
+            .schedule(.week([2]), missed: missed),
+            zone: "America/Los_Angeles"
+          )
+          .value,
+        ]
+        try await run.ann.add(UUID(), "Vacuum", at: noon, times)
+        for count in [0, overdue] {
+          run.clock.advance(to: run.clock.time + hour)
+          try await run.expectSent(["Ann: Vacuum / Starts now (\(count))"])
+          run.advance(by: day - hour)
+          try await run.expectSent(["Ann: Vacuum / Reminder (\(count))"])
+          run.advance(by: 2 * day)
+          try await run.expectSent(["Ann: Vacuum / Due now (1)"])
+          run.advance(by: 4 * day)
+          try await run.expectSent([])
+        }
+      }
+    }
+  }
+
+  // A time to notify long before the date comes for a turn before the one ahead of it is due.
+  @Test func aTimeFarAheadOfTheDateNotifiesForEachTurn() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        try await run.ann.add(
+          UUID(),
+          "Pay rent",
+          at: noon,
+          [
+            .due: .string("2027-01-15"), .notifyAt: .integer(noon + hour),
+            .repeats: Self.fridays(.every).value,
+          ]
+        )
+        run.advance(by: hour)
+        var turns: [String?] = []
+        for _ in 1...3 {
+          turns += try await run.pushes().filter { $0.title != nil }.map(\.turn)
+          run.advance(by: week)
+        }
+        #expect(turns == ["2027-01-15", "2027-01-22", "2027-01-29"])
+      }
+    }
+  }
+
+  // A task with dates alone stops being overdue when it moves on, which no edit says.
+  @Test func theBadgeFollowsATaskThatMoves() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        try await run.ann.add(
+          UUID(),
+          "Trash",
+          at: noon - day,
+          [
+            .start: .string("2026-12-24"), .due: .string("2026-12-25"),
+            .repeats: Self.fridays(.move).value,
+          ]
+        )
+        try await run.expectSent([])
+        run.clock.advance(to: noon + 6 * day - 12 * hour - 1)
+        try await run.expectSent([])
+        run.advance(by: 1)
+        try await run.expectSent(["Ann: (0)"])
+        run.advance(by: day)
+        try await run.expectSent(["Ann: (1)"])
+      }
+    }
+  }
+
+  // Turns that came while the server was down, of which the last day's still say something.
+  @Test func aServerThatWasDownGoesOnWithTheTurns() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        try await run.ann.add(UUID(), "Trash", at: noon, Self.due(.move))
+        try await run.expectSent([])
+      }
+      household.clock.advance(to: noon + 2 * week + 2 * hour)
+      try await household.session { run in
+        try await run.expectSent(["Ann: Trash / Overdue (1)"])
+        run.advance(by: week - hour)
+        try await run.expectSent(["Ann: Trash / Due now (1)"])
+      }
+    }
+  }
+
+  // Doing the oldest of several leaves one whose time has passed, which is no news.
+  @Test func aTurnThatIsStillLateAfterACheckOffNotifiesNobody() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.add(task, "Trash", at: noon, Self.due(.every))
+        run.advance(by: 2 * week + 2 * hour)
+        #expect(try await run.sent().count == 1)
+        try await Self.checkOff(task, by: run.ann, .every, at: run.clock.time)
+        try await run.expectSent([])
+        run.advance(by: week - hour)
+        try await run.expectSent(["Ann: Trash / Due now (1)"])
+      }
+    }
+  }
+
+  @Test func eachTimeItIsDoneTellsTheAssigner() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        let switches: [FieldName: FieldValue] = [.notifyWhenDone: .bool(true)]
+        try await run.ann.assign(
+          task,
+          "Trash",
+          to: .second,
+          at: noon,
+          switches.merging([.due: .integer(noon + 7 * day), .repeats: Self.fridays(.keep).value]) {
+            $1
+          }
+        )
+        let done = ["Ann: Ben finished a task / Trash (0)"]
+        var history = try await Self.checkOff(task, by: run.ben, at: noon + 1)
+        try await run.expectSent(done)
+        // Another of Ben's phones, which hadn't heard, does the same turn.
+        history = try await Self.checkOff(task, by: run.ben, at: noon + 2)
+        try await run.expectSent([])
+        let next = noon + hour + week
+        try await Self.checkOff(task, by: run.ben, due: next, after: history, at: noon + 3)
+        try await run.expectSent(done)
+        // Put back, then done again.
+        try await run.ben.edit(task, at: noon + 4, [.history: history.value])
+        try await run.expectSent([])
+        history = try await Self.checkOff(
+          task,
+          by: run.ben,
+          due: next,
+          after: history,
+          at: noon + 5
+        )
+        try await run.expectSent(done)
+
+        // An older build completes it, which the next phone to see it makes a check-off.
+        try await run.ben.complete(task, at: noon + 6)
+        try await run.expectSent(done)
+        try await Self.checkOff(task, by: run.ben, due: next, after: history, at: noon + 7)
+        try await run.expectSent([])
+      }
+    }
+  }
+
+  // What the assigner did before then is no news to them, though the server hears of it all at once.
+  @Test func timesFromBeforeItWasAssignedTellNobody() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        var history = History()
+        history.add(noon - day, undo: History.Undo(turn: Turn(due: .time(noon - day))))
+        var record = run.ann.write(
+          task,
+          at: noon - day,
+          Self.due(.keep).merging([.title: .string("Trash"), .history: history.value]) { $1 }
+        )
+        let assigned = run.ann.write(
+          task,
+          at: noon,
+          [
+            .list: .id(Person.second.id), .assignedBy: .id(Person.owner.id),
+            .notifyWhenDone: .bool(true),
+          ]
+        )
+        record.fields.merge(assigned.fields) { $1 }
+        #expect(try await run.ann.push(record).isEmpty)
+        try await run.expectSent(["Ben: (1)"])
+      }
+    }
+  }
+}

@@ -60,6 +60,11 @@ public struct AppDatabase: Sendable {
       // Builds before this one skipped both in the tasks they pulled.
       try SyncTables.reconcile(in: db)
     }
+    migrator.registerMigration("repeats") { db in
+      try SyncTables.addFields(["repeats": .text, "history": .text], to: "task", in: db)
+      // Builds before this one skipped both in the tasks they pulled.
+      try SyncTables.reconcile(in: db)
+    }
     return migrator
   }
 }

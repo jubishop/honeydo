@@ -78,6 +78,24 @@ extension Migration {
     )
     """
   )
+
+  // When a repeating task's dates pass to a turn that nothing has written yet, so what it calls for is
+  // worked out again.
+  static let turnTable = Migration(
+    """
+    CREATE TABLE turns (
+      task TEXT PRIMARY KEY NOT NULL,
+      time INTEGER NOT NULL
+    ) WITHOUT ROWID
+    """
+  )
+}
+
+// A time that a task calls for a reminder at.
+struct Reminder {
+  let kind: NotificationKind
+  // For a repeating task, the date of the turn it is for.
+  let turn: Day?
 }
 
 extension SyncRecord {
@@ -97,21 +115,63 @@ extension SyncRecord {
   // The times that the task calls for a reminder at, by the switches of its own. Each needs the
   // latest write it rests on to come before it, so a time set in the past, or a task put back after
   // its time, reminds nobody.
-  fileprivate func reminders(since restore: Int) -> [Int: NotificationKind] {
-    guard isOpen else { return [:] }
-    var reminders: [Int: NotificationKind] = [:]
-    func remind(_ kind: NotificationKind, at field: FieldName, resting fields: FieldName...) {
-      guard let time = integer(field), time >= restore, reminders[time] == nil else { return }
-      let latest = ([field, .list, .completedAt] + fields)
-        .compactMap { self.fields[$0]?.clock.time }
+  //
+  // A repeating task whose missed turns make way for the next, or add up, calls for those of each
+  // turn, up to the next one with none that has come. `next` is when to work them out again.
+  func reminders(since restore: Int, at now: Int) -> (all: [Int: Reminder], next: Int?) {
+    guard isOpen else { return ([:], nil) }
+    let (written, rule) = (writtenTurn, repeats)
+    var reminders: [Int: Reminder] = [:]
+    func remind(_ kind: NotificationKind, of turn: Day?, at time: Int, resting fields: [FieldName])
+    {
+      guard time >= restore, reminders[time] == nil else { return }
+      let latest = ([.list, .completedAt] + fields).compactMap { self.fields[$0]?.clock.time }
       guard latest.allSatisfy({ $0 < time }) else { return }
-      reminders[time] = kind
+      reminders[time] = Reminder(kind: kind, turn: turn)
     }
-    if bool(.notifyWhenDue) { remind(.due, at: .due, resting: .notifyWhenDue) }
-    if bool(.notifyWhenStarts) { remind(.start, at: .start, resting: .notifyWhenStarts) }
-    remind(.chosen, at: .notifyAt)
-    remind(.snoozed, at: .snoozedUntil)
-    return reminders
+    // Adds a turn's, and returns the first of the times it has.
+    func remind(of turn: Turn, on day: Day?, until end: Date?) -> Int? {
+      var times: [(kind: NotificationKind, time: Int, resting: [FieldName])] = []
+      if bool(.notifyWhenDue), case .time(let time) = turn.due {
+        times.append((.due, time, [.due, .notifyWhenDue]))
+      }
+      if bool(.notifyWhenStarts), case .time(let time) = turn.start {
+        times.append((.start, time, [.start, .notifyWhenStarts]))
+      }
+      if let time = turn.notifyAt { times.append((.chosen, time, [.notifyAt])) }
+      for (kind, time, resting) in times where end.map({ time < $0.milliseconds }) ?? true {
+        // The dates of a later turn rest on all of the first one's.
+        let others: [FieldName] = turn == written ? [] : [.start, .due, .notifyAt, .repeats]
+        remind(kind, of: day, at: time, resting: resting + others)
+      }
+      return times.map(\.time).min()
+    }
+    let today = rule?.day(of: turn(at: Date(milliseconds: now)))
+    guard let rule, today != nil else {
+      _ = remind(of: written, on: nil, until: nil)
+      if let time = integer(.snoozedUntil) {
+        remind(.snoozed, of: nil, at: time, resting: [.snoozedUntil])
+      }
+      return (reminders, nil)
+    }
+    var next = rule.nextChange(from: written, after: Date(milliseconds: now))?.milliseconds
+    for stay in rule.stays(from: written) {
+      guard let first = remind(of: stay.turn, on: stay.day, until: stay.ends) else { break }
+      guard first <= now else {
+        next = min(first, next ?? first)
+        break
+      }
+    }
+    if let time = integer(.snoozedUntil) {
+      remind(.snoozed, of: today, at: time, resting: [.snoozedUntil])
+    }
+    return (reminders, next)
+  }
+
+  // The turn that a notification of a repeating task is about, or nil for an ordinary task's.
+  func turn(of time: Int, at now: Int) -> Day? {
+    reminders(since: 0, at: now).all[time]?.turn
+      ?? repeats?.day(of: turn(at: Date(milliseconds: now)))
   }
 }
 
@@ -128,14 +188,29 @@ extension Transaction {
       guard let last = before?.fields[field] else { return true }
       return write.clock > last.clock
     }
+    // Whether whoever the task is assigned to had something to do with a write, rather than its person
+    // from before.
+    func isSinceAssigned(_ field: FieldName) -> Bool {
+      guard let write = task.fields[field] else { return false }
+      return task.fields[.assignedBy].map { write.clock > $0.clock } ?? true
+    }
     let isAssignment = task.fields[.assignedBy]?.clock != before?.fields[.assignedBy]?.clock
-    try await update(task, at: now, restore: restore, isAssignment: isAssignment)
+    let (timesDone, timesBefore) = (task.timesDone, before?.timesDone ?? 0)
+    try await update(
+      task,
+      at: now,
+      restore: restore,
+      isAssignment: isAssignment,
+      isPutBack: timesDone < timesBefore
+    )
     guard let person = task.id(.list), let assigner = task.assigner else { return }
     if task.isOpen, task.bool(.notifyNow), isNew(.assignedBy) {
       try await notify(person, .assigned, of: task, at: now)
     }
-    if task.isLive, task.isCompleted, before?.isCompleted != true, task.bool(.notifyWhenDone),
-      isNew(.completedAt)
+    // Checking off a repeating task writes its history, and an older build only `completedAt`, which
+    // the next phone to see it moves into the history without a second notification.
+    if task.isLive, timesDone > timesBefore, task.bool(.notifyWhenDone),
+      [.completedAt, .history].contains(where: { isNew($0) && isSinceAssigned($0) })
     {
       try await notify(assigner, .done, of: task, at: now)
     }
@@ -146,9 +221,26 @@ extension Transaction {
   func scheduleAll(at now: Int) async throws {
     let restore = try await lastRestore()
     for task in try await records(.task) {
-      try await update(task, at: now, restore: restore, isAssignment: false)
-      try await countDue(task)
+      try await update(task, at: now, restore: restore)
+      try await countDue(task, at: now)
     }
+  }
+
+  // Brings up to date the repeating tasks that the time alone has moved to another turn.
+  func passTurns(at now: Int) async throws {
+    let restore = try await lastRestore()
+    for row in try await execute("SELECT task FROM turns WHERE time <= ?", [.integer(now)]) {
+      guard let id = row.column("task")?.string.flatMap(UUID.init(uuidString:)),
+        let task = try await record(.task, id)
+      else { throw NotificationError.unreadableRow }
+      try await update(task, at: now, restore: restore)
+      try await countDue(task, at: now)
+    }
+  }
+
+  // When a repeating task next passes to another turn, or nil when none does on its own.
+  func nextTurn() async throws -> Int? {
+    try await execute("SELECT min(time) AS time FROM turns").first?.column("time")?.integer
   }
 
   // Drops what a task no longer calls for, and adds the reminders it now does.
@@ -156,10 +248,16 @@ extension Transaction {
     _ task: SyncRecord,
     at now: Int,
     restore: Int,
-    isAssignment: Bool
+    isAssignment: Bool = false,
+    isPutBack: Bool = false
   ) async throws {
     let id = SQLiteData.text(task.id.uuidString)
-    let reminders = task.reminders(since: restore)
+    let (reminders, next) = task.reminders(since: restore, at: now)
+    if let next {
+      try await execute("REPLACE INTO turns (task, time) VALUES (?, ?)", [id, .integer(next)])
+    } else {
+      try await execute("DELETE FROM turns WHERE task = ?", [id])
+    }
     var known: Set<Int> = []
     for row in try await execute(
       "SELECT time, kind, person, sent FROM notifications WHERE task = ?",
@@ -172,13 +270,13 @@ extension Transaction {
       let isWanted =
         switch kind {
         case .due, .start, .chosen, .snoozed:
-          reminders[time] == kind && person == task.id(.list)
+          reminders[time]?.kind == kind && person == task.id(.list)
         case .assigned:
           !isAssignment && task.isOpen && task.assigner != nil && task.bool(.notifyNow)
             && person == task.id(.list)
         case .done:
-          !isAssignment && task.isLive && task.isCompleted && task.bool(.notifyWhenDone)
-            && person == task.assigner
+          !isAssignment && !isPutBack && task.isLive && task.timesDone > 0
+            && task.bool(.notifyWhenDone) && person == task.assigner
         }
       // One sent to someone else, as before the task was assigned, told its person nothing.
       if isWanted || (sent && person == task.id(.list)) { known.insert(time) }
@@ -191,8 +289,9 @@ extension Transaction {
       )
     }
     guard let person = task.id(.list) else { return }
-    for (time, kind) in reminders where !known.contains(time) && time + notificationLife > now {
-      try await add(kind, of: task, at: time, to: person)
+    for (time, reminder) in reminders
+    where !known.contains(time) && time + notificationLife > now {
+      try await add(reminder.kind, of: task, at: time, to: person)
     }
   }
 
@@ -270,13 +369,14 @@ extension Transaction {
       .integer
   }
 
-  // Keeps what the badges count of a task: an open one with a due date.
-  func countDue(_ task: SyncRecord) async throws {
+  // Keeps what the badges count of a task: an open one with a due date, once however many of its turns
+  // were missed.
+  func countDue(_ task: SyncRecord, at now: Int) async throws {
     let due: SQLiteData? =
-      switch task.value(.due) {
-      case .integer(let time): .integer(time)
-      case .string(let day): .text(day)
-      default: nil
+      switch task.turn(at: Date(milliseconds: now)).due {
+      case .time(let time): .integer(time)
+      case .day(let day): .text(day.text)
+      case nil: nil
       }
     guard task.isOpen, let due, let person = task.id(.list) else {
       try await execute("DELETE FROM due_tasks WHERE task = ?", [.text(task.id.uuidString)])

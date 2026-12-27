@@ -42,9 +42,10 @@ struct Sender: Sendable {
   private func sendReady() async throws -> Duration? {
     let now = server.clock.milliseconds
     let (ready, next) = try await server.write { transaction in
+      try await transaction.passTurns(at: now)
       try await transaction.queueNotifications(at: now)
       try await transaction.queueBadges(at: now)
-      var next = [try await transaction.nextNotification()]
+      var next = [try await transaction.nextNotification(), try await transaction.nextTurn()]
       next += try await transaction.devices().map { $0.zone.midnight(after: now) }
       guard apns != nil else { return ([Delivery](), next.compactMap(\.self).min()) }
       next.append(try await transaction.nextTry(after: now))
@@ -104,6 +105,7 @@ struct Sender: Sendable {
           let record = try await transaction.record(.task, UUID(uuidString: task) ?? UUID())
         else { throw NotificationError.unreadableRow }
         payload.tell(kind, of: record, names: names, late: now - time)
+        payload.turn = record.turn(of: time, at: now)?.text
         (priority, collapseID) = (10, "\(task):\(time)")
       }
       deliveries.append(
@@ -213,6 +215,7 @@ private struct Payload: Encodable {
   private enum CodingKeys: String, CodingKey {
     case aps
     case taskID
+    case turn
   }
 
   // The most that Apple takes.
@@ -222,6 +225,8 @@ private struct Payload: Encodable {
 
   private var aps: APS
   private var taskID: String?
+  // For a repeating task, the date of the turn it is about.
+  var turn: String?
   // Which text holds the task's title.
   private var titleField: WritableKeyPath<APS.Alert, String> = \.title
 
@@ -267,6 +272,7 @@ private struct Payload: Encodable {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(aps, forKey: .aps)
     try container.encodeIfPresent(taskID, forKey: .taskID)
+    try container.encodeIfPresent(turn, forKey: .turn)
   }
 
   // Its JSON, with the task's title cut short when that is what makes it too long. 200 characters

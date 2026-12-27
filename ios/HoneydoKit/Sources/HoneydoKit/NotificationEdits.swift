@@ -8,16 +8,31 @@ import HoneydoSync
 extension Household {
   // Completes a task or snoozes its reminder, as a notification's button says. The notification can
   // come before the phone has the task, which the write then waits for on the server. One that is
-  // done, gone, or on the other person's list by now stays as it is. `time` is when the button was
-  // pressed, if not now: its edit is as old as that among others, and a snooze counts from then.
-  func perform(_ action: NotificationAction, on id: UUID, at time: Date? = nil) throws {
+  // done, gone, or on the other person's list by now stays as it is, and so does a repeating one that
+  // has moved on from the notification's `turn`. `time` is when the button was pressed, if not now: its
+  // edit is as old as that among others, and a snooze counts from then.
+  func perform(
+    _ action: NotificationAction,
+    on id: UUID,
+    turn: PushTurn? = nil,
+    at time: Date? = nil
+  ) throws {
     var store = store
     if let time {
       // Without a device, the phone keeps its ID.
       store = try PhoneStore(honeydo, writer: store.writer, device: nil, time: .fixed(time))
     }
     try store.edit { edit in
-      if let task = try edit.fetch(.task, id), !task.awaits(edit.member) { return }
+      if let task = try edit.fetch(.task, id) {
+        guard task.awaits(edit.member, on: turn, at: Date(milliseconds: edit.now)) else { return }
+        // Without the whole task, as when it has yet to arrive, a phone can't tell what comes next.
+        if action == .done, let rule = task.repeats,
+          TaskItem(task, holding: [], at: now) != nil
+        {
+          try checkOff(task, by: rule, at: edit.now, from: turn, in: &edit)
+          return
+        }
+      }
       let value: (FieldName, Int) =
         switch action {
         case .done: (.completedAt, edit.now)
@@ -30,11 +45,11 @@ extension Household {
 
   // 8:00 AM of the day after this one where the phone is, in milliseconds since the Unix epoch.
   private func tomorrowMorning(after time: Int) -> Int {
-    let now = Date(timeIntervalSince1970: Double(time) / 1000)
+    let now = Date(milliseconds: time)
     guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
       let morning = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow)
     else { preconditionFailure("The calendar has no tomorrow") }
-    return Int(morning.timeIntervalSince1970 * 1000)
+    return morning.milliseconds
   }
 
   // Whether a notification still calls for anything, or says what the person would want to know. A
@@ -43,7 +58,7 @@ extension Household {
     guard notification.category != .done, let person = try Self.person(db),
       let task = try RecordColumns.fetch(.task, id: notification.task, in: db)
     else { return true }
-    return task.awaits(person.id)
+    return task.awaits(person.id, on: notification.turn, at: now)
   }
 
   // How many open tasks of the person's own are due today or overdue, for the app's icon, whether or
@@ -55,14 +70,27 @@ extension Household {
     return (list.open + list.upcoming)
       .count { task in
         guard let due = task.due else { return false }
-        return Day(due.date(in: calendar), in: calendar) <= today
+        return due.day(in: calendar) <= today
       }
   }
 }
 
 extension SyncRecord {
-  // Whether the task is open and on this person's list, as far as the phone knows.
-  fileprivate func awaits(_ person: UUID) -> Bool {
-    !deleted && integer(.completedAt) == nil && (id(.list) ?? person) == person
+  // Whether the task is open and on this person's list, as far as the phone knows, with a repeating
+  // one's `turn` still to do.
+  fileprivate func awaits(_ person: UUID, on turn: PushTurn?, at now: Date) -> Bool {
+    guard !deleted, integer(.completedAt) == nil, (id(.list) ?? person) == person else {
+      return false
+    }
+    guard let turn, let rule = repeats, let day = rule.day(of: self.turn(at: now)) else {
+      return true
+    }
+    // The phone has yet to hear of the date that the server went by, which can be an earlier one.
+    if turn.written > dateWritten { return true }
+    switch rule.basis {
+    case .schedule: return turn.day >= day
+    // Done early, its next turn can come on the same day or sooner.
+    case .done: return turn == PushTurn(day: day, written: dateWritten)
+    }
   }
 }

@@ -51,6 +51,8 @@ public struct TaskDraft: Equatable, Sendable {
       otherReminders?.whenDue = isTime
     }
   }
+  // How it repeats, which needs a date.
+  public var repeats: RepeatRule?
   // Whether to notify whoever's list it is on when it starts, and when it is due.
   public var notifyWhenStarts = false
   public var notifyWhenDue = false
@@ -77,10 +79,16 @@ public struct TaskDraft: Equatable, Sendable {
     isPrivate = task.isPrivate
     start = task.start
     due = task.due
+    repeats = task.repeats
     notifyWhenStarts = task.notifyWhenStarts && hasStartTime
     notifyWhenDue = task.notifyWhenDue && hasDueTime
     notifyAt = task.notifyAt
     if task.assignedBy != nil { otherReminders = Reminders() }
+  }
+
+  var turn: Turn {
+    get { Turn(start: start, due: due, notifyAt: notifyAt) }
+    set { (start, due, notifyAt) = (newValue.start, newValue.due, newValue.notifyAt) }
   }
 
   var hasStartTime: Bool { start?.isTime == true }
@@ -114,6 +122,7 @@ extension Household {
       if !draft.note.isEmpty { values[.note] = .string(draft.note) }
       if let start = draft.start { values[.start] = start.value }
       if let due = draft.due { values[.due] = due.value }
+      if let rule = draft.repeats { values[.repeats] = rule.value }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
       if draft.notifyWhenStarts { values[.notifyWhenStarts] = .bool(true) }
       if draft.notifyWhenDue { values[.notifyWhenDue] = .bool(true) }
@@ -132,8 +141,21 @@ extension Household {
   func save(_ draft: TaskDraft, over original: TaskDraft, to id: UUID) throws {
     let draft = try draft.checked()
     try store.edit { edit in
-      let saved = try task(id, in: edit, for: draft.list == original.list ? .correct : .manage)
+      let (record, saved) = try held(
+        id,
+        in: edit,
+        for: draft.list == original.list ? .correct : .manage
+      )
       var values: [FieldName: FieldValue] = [:]
+      // The dates of a missed turn that made way for the next are written nowhere, so an edit that
+      // bears on any of them writes them all.
+      if saved.turn != record.writtenTurn,
+        draft.turn != original.turn || draft.repeats != original.repeats
+          || draft.list != original.list
+      {
+        values = saved.turn.values
+      }
+      if draft.repeats != original.repeats { values[.repeats] = draft.repeats?.value ?? .null }
       if draft.title != original.title { values[.title] = .string(draft.title) }
       if draft.note != original.note { values[.note] = .string(draft.note) }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
@@ -180,10 +202,20 @@ extension Household {
     }
   }
 
-  // Completes a task, or puts it back where it was on its list.
+  // Completes a task, or puts it back where it was on its list. A repeating one moves to its next
+  // turn, and is put back on the last one that was done.
   func setCompleted(_ id: UUID, _ completed: Bool) throws {
     try store.edit { edit in
-      guard try task(id, in: edit, for: .manage).isCompleted != completed else { return }
+      let (record, task) = try held(id, in: edit, for: .manage)
+      if let rule = task.repeats, !task.isCompleted {
+        if completed {
+          try checkOff(record, by: rule, at: edit.now, in: &edit)
+        } else {
+          putBack(record, in: &edit)
+        }
+        return
+      }
+      guard task.isCompleted != completed else { return }
       edit.write(.task, id, [.completedAt: completed ? .integer(edit.now) : .null])
     }
   }
@@ -246,12 +278,22 @@ extension Household {
     in edit: RecordEdit,
     for access: TaskItem.Access
   ) throws -> TaskItem {
+    try held(id, in: edit, for: access).task
+  }
+
+  // The same, with its record.
+  func held(
+    _ id: UUID,
+    in edit: RecordEdit,
+    for access: TaskItem.Access
+  ) throws -> (record: SyncRecord, task: TaskItem) {
     let photos = try HeldPhotos.addresses(edit.db)
-    guard let record = try edit.fetch(.task, id), let task = TaskItem(record, holding: photos)
+    guard let record = try edit.fetch(.task, id),
+      let task = TaskItem(record, holding: photos, at: now)
     else { throw Failure.missing }
     let own = Person(id: edit.member).map(task.access(for:))
     guard own == .manage || own == access else { throw Failure.notAllowed }
-    return task
+    return (record, task)
   }
 
   // What assigning a task writes beside its list and place, with every switch as the form shows it.
@@ -288,7 +330,7 @@ extension Household {
 
   // A place on top of a person's list, which a task that is still to start takes as if it were made
   // then, so it comes onto the list above what is there by that time.
-  private func positionOnTop(
+  func positionOnTop(
     of person: Person,
     startingAt start: Due?,
     in edit: RecordEdit
@@ -297,10 +339,10 @@ extension Household {
     let top = try list(of: person, in: edit.db).open.first?.position ?? ""
     var time = edit.clock.time
     if let start, isAhead(start) {
-      time = Int(start.date(in: calendar).timeIntervalSince1970 * 1000)
+      time = start.date(in: calendar).milliseconds
     }
     return Position.onTop(of: top, at: time, using: &random)[0]
   }
 
-  private func isAhead(_ start: Due?) -> Bool { start?.isAhead(of: now, in: calendar) == true }
+  func isAhead(_ start: Due?) -> Bool { start?.isAhead(of: now, in: calendar) == true }
 }

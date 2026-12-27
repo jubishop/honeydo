@@ -562,6 +562,8 @@ struct ScheduleTests {
           )
       }
       try await household.session { run in
+        // Before the server has gone over them, a phone that registers would get a badge apart.
+        await run.clock.sleeps(for: .seconds(3600))
         try await run.register()
         run.advance(by: hour)
         try await run.expectSent(["Ann: Call the plumber / Due now (1)"])

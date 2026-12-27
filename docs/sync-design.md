@@ -25,9 +25,11 @@ corrected some on 2026-12-26, for
 [jubishop/honeydo#19](https://github.com/jubishop/honeydo/issues/19),
 [jubishop/honeydo#7](https://github.com/jubishop/honeydo/issues/7), and
 [jubishop/honeydo#26](https://github.com/jubishop/honeydo/issues/26), and added
-[start dates](product-brief.md#start-dates-and-upcoming--2026-12-26) the same day,
-for [jubishop/honeydo#42](https://github.com/jubishop/honeydo/issues/42). They
-rest on the owner's in the [product brief](product-brief.md) and the
+[start dates](product-brief.md#start-dates-and-upcoming--2026-12-26) and
+[repeating tasks](#repeating-tasks--2026-12-26) the same day, for
+[jubishop/honeydo#42](https://github.com/jubishop/honeydo/issues/42) and
+[jubishop/honeydo#43](https://github.com/jubishop/honeydo/issues/43). They rest
+on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
 ## People and phones — 2026-12-25
@@ -81,6 +83,8 @@ leave one person's private edits to be sent as the other.
 | `position` | Its [place in the list](#order-of-a-list--2026-12-25) | Below every task that has one |
 | `start` | A date or a time, as [Dates and times](#dates-and-times--2026-12-25) says, or `null` | No start date |
 | `due` | The same, or `null` | No due date |
+| `repeats` | Its [rule](#repeating-tasks--2026-12-26), or `null` | It doesn't repeat |
+| `history` | When it was done, and what putting it back takes | Never done as a repeating task |
 | `photo` | A photo address or `null` | No photo |
 | `completedAt` | When it was completed, or `null` | Open |
 | `notifyWhenStarts` | Boolean | Off |
@@ -110,6 +114,9 @@ clock, so fields that change together stay together through a merge.
 | Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be |
 | Make private, or visible again | `private` |
 | Complete, or put back | `completedAt`: now, or `null`. A task put back returns to its old place |
+| Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those it has; `history` with the time added; `completedAt: null`; `snoozedUntil: null`; a `position` on top if the next start is ahead |
+| Put a repeating task back | `history` without its last time; the `start`, `due`, and `notifyAt` from before that, and the `position` if checking it off moved it; `snoozedUntil: null` |
+| Delete, or withdraw, one turn of it | What checking it off writes, but `history` |
 | Delete, or withdraw | `deleted: true`, for good |
 | Drag | `position` |
 | Sort | `position`, for each open task with a due date that isn't still to start |
@@ -148,6 +155,62 @@ phone syncs first.
 **Rejected:** one record holding the list's order, where the later of two edits
 would undo the other, and keys without a time, which would drop a task assigned
 during an offline sort among the sorted ones.
+
+## Repeating tasks — 2026-12-26
+
+**Decision (agent):** One record holds every turn of a repeating task. The
+[brief](product-brief.md#repeating-tasks--2026-12-26) says which date comes next,
+and `RepeatRule` in the shared package works it out, for the app and the server.
+
+**The rule** is one field, so two edits can't merge into half of each:
+
+```json
+{
+  "from": "schedule",
+  "every": 1,
+  "unit": "week",
+  "days": [3, 6],
+  "missed": "keep",
+  "zone": "America/Los_Angeles"
+}
+```
+
+- **`from`** is `schedule`, or `done` for "After it's done", which has no `days`
+  or `missed`.
+- **`unit`** is `day`, `week`, `month`, or `year`.
+- **`days`** are weekdays from 1 for Sunday, days of the month with 32 for the
+  last day, or dates of the year such as `"04-15"`. A schedule of days has none.
+- **`missed`** is `keep`, `move`, or `every`.
+- **`zone`** is the time zone of the phone that set the rule. A phone or server
+  that doesn't know it uses UTC.
+
+The server rejects a malformed rule. A phone shows a task whose rule it can't read
+as an ordinary one.
+
+**The history** holds the times the task was done, and what the task had before
+each of the last ten:
+
+```json
+{
+  "done": [1798000000000, 1798604800000],
+  "undo": [{"due": "2026-12-22"}, {"due": "2026-12-29"}]
+}
+```
+
+Ten years of daily times take about 50 KB, well within the 1 MiB push limit. It is
+on the task's own record, since a [feed](#what-each-phone-receives--2026-12-25)
+decides who may see a record from that record alone.
+
+- **Turns that nobody did** write nothing. Each phone and the server works out from
+  the dates last written, the rule, and the time which turn a task that moves is
+  on, and how many are to do. An edit to such a task's dates, rule, or list
+  writes all three dates of the turn it shows.
+- **A `completedAt` on a repeating task** comes from an older build, or from Done
+  on a phone that hasn't pulled the task yet. The next updated phone of its person
+  that holds the whole task checks it off as of that time.
+
+**Rejected:** writing each missed turn as it passes, since two phones and the
+server would each write it, and a private task's phone may be off for weeks.
 
 ## What each phone receives — 2026-12-25
 
@@ -210,6 +273,12 @@ person's list.
 | Marked done from a notification while its assigner moves the due time | Done, with the moved notification canceled once the server knows |
 | Marked done or snoozed from a notification after it was withdrawn | Gone, with no notification |
 | Marked done or snoozed from a notification before the phone has pulled the task | The phone writes that field alone and shows the task once a pull brings the rest |
+| A repeating task checked off while its assigner edits it | On its next turn, with the edit. A date they changed later stands for that turn |
+| A repeating task checked off while its assigner withdraws it | Gone |
+| One turn checked off on two phones of the same person's | Done once, at the later time, and the assigner is told once |
+| A repeating task completed by an older build | Checked off as of then, once an updated phone of its person has it, and the assigner is told once |
+| Marked done from a notification for a turn that is done by then, or that made way for the next | Nothing changes |
+| Marked done from a notification before the phone hears that its assigner moved the turn | Checked off |
 | Made private on one phone and assigned on another of the same person's | Assigned, and so visible |
 | A list dragged on one phone while the other person assigns to it | Both, with the new task above whatever was placed before it was assigned |
 | A list sorted while the other person assigns to it | The new task goes above the sorted ones if it was assigned later, and otherwise right below them |
@@ -232,6 +301,8 @@ person's list.
 - **A task starts** at its time, or at midnight of its date in the zone of the
   phone that shows it. Each phone works that out for itself, so a start writes
   nothing.
+- **A repeating task's next dates** are worked out in its rule's zone, where each
+  time keeps its clock time.
 - **Tomorrow at 8:00 AM** is that time on the next calendar day in the zone of
   the phone where someone snoozes.
 
@@ -259,12 +330,12 @@ took the push.
 | Chosen | At `notifyAt` | The same person |
 | Snoozed | At `snoozedUntil` | The same person |
 | Assigned | At once, when a push brings a new assignment with `notifyNow` on | The same person |
-| Done | At once, when a push completes an assigned task with `notifyWhenDone` on | `assignedBy` |
+| Done | At once, when a push completes an assigned task, or adds to its history, with `notifyWhenDone` on | `assignedBy` |
 
 - **Moving and canceling:** a changed time replaces the waiting notification.
   Completing, deleting, or withdrawing the task drops what waits, and assigning
-  it leaves only what its new switches ask for. "Done" waits only while the task
-  stays completed.
+  it leaves only what its new switches ask for. "Done" waits only until the task
+  is put back.
 - **Only times still ahead:** due, start, chosen, and snoozed ones come only if the
   latest write they rest on, by its clock, came before their time. They rest on
   their own fields, `list`, and `completedAt`. So a time set in the past, or a
@@ -278,7 +349,17 @@ took the push.
   task was on before doesn't count, so a task assigned offline before its time
   still reminds its new person. Completing a task again after putting it back is a
   new completion, so it tells its assigner again.
-- **Waking:** the sender sleeps until the next time in the table, the next
+- **Each turn of a repeating task** that moves, or whose missed turns add up,
+  calls for its own due, start, and chosen notifications, though nothing writes its
+  dates. Those of a turn after the written one rest on every date and the rule
+  too, and one that moves stops calling for any once the next takes its place. The
+  server schedules the turns up to the next one that is all still to come, and the
+  `turns` table says when to do so again. A task that stays overdue calls for only
+  its written turn's.
+- **"Done" comes once for each time done.** A push tells of it when the task has
+  been done more times than before, by a write since it was assigned. So moving an
+  older build's `completedAt` into the history tells nobody again.
+- **Waking:** the sender sleeps until the next time in either table, the next
   midnight on any registered phone, or a commit.
 
 **Why:** Working out what should wait from the task itself, rather than from
@@ -332,9 +413,21 @@ retrying until the server has it.
     "sound": "default",
     "category": "REMINDER"
   },
-  "taskID": "3F2A6B1C-0D4E-4F5A-9B6C-7D8E9F0A1B2C"
+  "taskID": "3F2A6B1C-0D4E-4F5A-9B6C-7D8E9F0A1B2C",
+  "turn": "2026-12-25",
+  "written": 1798000000000
 }
 ```
+
+Only a repeating task's has `turn`, the date of the turn it is about, and
+`written`, the time on the clock of the latest write to its `due` or `start`. Once
+the task has moved past that date, the phone clears the notification, and its
+buttons do nothing. A task that repeats after it's done can go to the same date or
+an earlier one, so there any later write does the same. While the phone's own write
+is older than `written`, it has yet to hear of a new date, and the buttons work.
+Done on a turn whose day is still to come passes over a missed one that hasn't made
+way yet, unless each is to do. A snoozed notification is about the turn of the last
+reminder before the snooze.
 
 | Notification | Title | Body | Category | Buttons |
 | --- | --- | --- | --- | --- |
@@ -360,7 +453,8 @@ it can, stamped with the time it was pressed.
 ### The badge — 2026-12-25
 
 **Decision (agent):** The badge counts the open tasks on the person's list that
-are [due today or overdue](#dates-and-times--2026-12-25), private ones included.
+are [due today or overdue](#dates-and-times--2026-12-25), private ones included, and a
+repeating one once, by the turn it is on.
 
 - **The phone** sets it from its own copy after each edit and sync, and at
   midnight while the app is open.
@@ -417,6 +511,7 @@ empty.
 | Title | 1 to 200 characters after trimming |
 | Note | 5,000 characters |
 | Position | 1 to 100 digits, not ending in 0 |
+| Between a repeating task's turns | 1 to 999 days, weeks, months, or years |
 | Late notification | 24 hours |
 
 Photos keep Groceries' limits but aren't cropped: the phone shrinks the whole
@@ -514,7 +609,8 @@ server holds, and a photo stays until the one that replaces it uploads.
 value when absent, and whether it is immutable. It may add a check of a whole
 record against the server's copy. Honeydo needs text, booleans, member IDs,
 photo addresses or `null`, whole numbers or `null`, digits, and for `due` one
-field that is a date string, a whole number, or `null`.
+field that is a date string, a whole number, or `null`. A rule and a history are
+JSON objects, which Honeydo's own check reads.
 
 **The shared code guarantees** that both sides read, store, and check records
 from that one definition, and that a phone can write some fields of a record it

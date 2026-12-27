@@ -23,9 +23,12 @@ public final class ListModel {
       other = try household.list(of: person.other, in: db)
     }
 
-    // When the next task on either list starts, or nil when none waits to.
-    fileprivate func nextStart(in calendar: Calendar) -> Date? {
-      [own, other].compactMap { $0.upcoming.first?.start?.date(in: calendar) }.min()
+    // When the time alone next changes either list: a task starts, or the next turn of one that nobody
+    // did comes. Nil when neither waits to.
+    fileprivate func nextChange(in calendar: Calendar) -> Date? {
+      let starts = [own, other].compactMap { $0.upcoming.first?.start?.date(in: calendar) }
+      let turns = [own, other].flatMap { $0.open + $0.upcoming }.compactMap(\.nextTurn)
+      return (starts + turns).min()
     }
 
     fileprivate func task(_ id: UUID) -> TaskItem? { own.task(id) ?? other.task(id) }
@@ -51,8 +54,8 @@ public final class ListModel {
   private let household: Household
   private let sleeper: any SyncSleeper
   @ObservationIgnored private var observation: AnyDatabaseCancellable?
-  // The wait for the next task to start.
-  @ObservationIgnored private var starting: Task<Void, Never>?
+  // The wait for the time to change the lists.
+  @ObservationIgnored private var waitingForChange: Task<Void, Never>?
   @ObservationIgnored private var isDragging = false
   // What changed while the person was dragging a task, which waits until they let go.
   @ObservationIgnored private var waiting: Lists?
@@ -60,7 +63,7 @@ public final class ListModel {
   // open something else first.
   @ObservationIgnored private var tapped: UUID?
 
-  // Tests set what the wait for the next task to start waits by.
+  // Tests set what the wait for the time to change the lists waits by.
   public init(household: Household, viewer: Viewer, sleeper: any SyncSleeper = TaskSleeper()) {
     self.household = household
     self.viewer = viewer
@@ -68,7 +71,7 @@ public final class ListModel {
     person = viewer.person
   }
 
-  deinit { starting?.cancel() }
+  deinit { waitingForChange?.cancel() }
 
   // Starts showing the lists, once.
   public func start() {
@@ -80,8 +83,8 @@ public final class ListModel {
     )
   }
 
-  // The time, or the phone's time zone, may have moved past a task's start, which changes nothing in
-  // the database.
+  // The time, or the phone's time zone, may have moved past a task's start or on to its next turn, which
+  // changes nothing in the database.
   public func timeChanged() {
     do {
       update(try readLists())
@@ -110,14 +113,14 @@ public final class ListModel {
     if readTask == nil { reading = nil }
     form?.followPhoto(lists.task)
     openTapped()
-    awaitStart(lists.nextStart(in: household.calendar))
+    awaitChange(lists.nextChange(in: household.calendar))
   }
 
-  // Shows the lists again at this time, when a task starts.
-  private func awaitStart(_ start: Date?) {
-    starting?.cancel()
-    starting = start.map { start in
-      let wait = Duration.seconds(start.timeIntervalSince(household.now))
+  // Shows the lists again at this time.
+  private func awaitChange(_ time: Date?) {
+    waitingForChange?.cancel()
+    waitingForChange = time.map { time in
+      let wait = Duration.seconds(time.timeIntervalSince(household.now))
       return Task { [weak self, sleeper] in
         do {
           try await sleeper.sleep(for: wait)
@@ -202,10 +205,19 @@ public final class ListModel {
     perform { try household.setCompleted(task.id, completed) }
   }
 
-  // Deletes a task, or withdraws one the person assigned.
+  // Deletes a task, or withdraws one the person assigned. A repeating one goes with every turn.
   public func delete(_ task: TaskItem) {
     perform { try household.delete(task.id) }
   }
+
+  // Deletes or withdraws only the turn that a repeating task is on.
+  public func deleteTurn(_ task: TaskItem) {
+    perform { try household.deleteTurn(task.id) }
+  }
+
+  // The day that a repeating task moves to once this turn is done or deleted, or nil for an ordinary
+  // task.
+  public func nextDay(of task: TaskItem) -> String? { household.nextDay(of: task) }
 
   // Whether any task in the list's order has a due date to sort by.
   public var canSort: Bool { showsOwnList && list?.open.contains { $0.due != nil } == true }
@@ -276,6 +288,18 @@ public final class ListModel {
   // When a task is due, as of now, or nil when it has no due date.
   public func due(_ task: TaskItem) -> String? {
     task.due?.text(at: household.now, in: household.calendar)
+  }
+
+  // The day a repeating task was last done, as of now, or nil when it never was.
+  public func lastDone(_ task: TaskItem) -> String? {
+    task.timesDone.last.map { time in
+      Due.time(time).day(in: household.calendar).text(at: household.now, in: household.calendar)
+    }
+  }
+
+  // How a task repeats, or nil when it doesn't.
+  public func repeats(_ task: TaskItem) -> String? {
+    task.repeats?.summary(of: task.turn, in: household.calendar)
   }
 
   // Who assigned a task, or nil for one that its person added.

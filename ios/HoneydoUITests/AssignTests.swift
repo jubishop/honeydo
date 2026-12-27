@@ -43,6 +43,7 @@ final class AssignTests: XCTestCase {
     app.waitForTasks(["Buy milk"])
     XCTAssertEqual(app.task("Buy milk").text, "From you")
     app.edit("Buy milk")
+    app.reveal(app.buttons["Withdraw Task"])
     app.buttons["Withdraw Task"].tap()
     let confirm = app.buttons.matching(identifier: "Withdraw Task").element(boundBy: 1)
     XCTAssertTrue(confirm.waitForExistence(timeout: 10))

@@ -17,25 +17,12 @@ struct PhoneZone: Sendable {
   }
 
   // The date it is there, such as "2026-12-25".
-  func day(at time: Int) -> String {
-    let parts = calendar.dateComponents([.year, .month, .day], from: Self.date(time))
-    return [(parts.year ?? 0, 4), (parts.month ?? 0, 2), (parts.day ?? 0, 2)]
-      .map { number, length in
-        let digits = String(number)
-        return String(repeating: "0", count: max(0, length - digits.count)) + digits
-      }
-      .joined(separator: "-")
-  }
+  func day(at time: Int) -> String { Day(Date(milliseconds: time), in: calendar).text }
 
   // When the next day begins there.
   func midnight(after time: Int) -> Int {
-    let today = calendar.startOfDay(for: Self.date(time))
-    // From noon, since a day can start late where the clocks change at midnight.
-    let next = calendar.startOfDay(for: today.addingTimeInterval(36 * 3600))
-    return Int(next.timeIntervalSince1970 * 1000)
+    Day(Date(milliseconds: time), in: calendar).adding(days: 1).start(in: calendar).milliseconds
   }
-
-  private static func date(_ time: Int) -> Date { Date(timeIntervalSince1970: Double(time) / 1000) }
 }
 
 // A phone that gets its person's notifications.

@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
       launch.openTask(content.task)
     } else if let action = NotificationAction(rawValue: response.actionIdentifier) {
-      await launch.perform(action, on: content.task)
+      await launch.perform(action, on: content.task, turn: content.turn)
     }
   }
 

@@ -445,6 +445,14 @@ struct NotificationsModelTests {
     content.categoryIdentifier = "REMINDER"
     content.userInfo = ["taskID": task.uuidString]
     #expect(NotificationContent(content) == NotificationContent(category: .reminder, task: task))
+    content.userInfo = [
+      "taskID": task.uuidString, "turn": "2026-12-25", "written": 1_798_000_000_000,
+    ]
+    let turn = PushTurn(day: try #require(Day("2026-12-25")), written: 1_798_000_000_000)
+    #expect(
+      NotificationContent(content)
+        == NotificationContent(category: .reminder, task: task, turn: turn)
+    )
     #expect(NotificationContent(UNNotificationContent()) == nil)
 
     let buttons = Dictionary(

@@ -12,6 +12,9 @@ extension XCUIApplication {
   // what is above pushes it off the screen. It calls such a text's sizes
   // partially unsupported, and a fixed size unsupported, which fails even here.
   //
+  // It passes over the contrast of what has scrolled beneath the navigation bar, which blurs it, or
+  // partly off the screen.
+  //
   // Each issue it reports goes to the test's log with its element, since the
   // failure names only the check.
   @MainActor
@@ -24,6 +27,9 @@ extension XCUIApplication {
         {
           return true
         }
+        if issue.auditType == .contrast, let element = issue.element, !self.showsAll(of: element) {
+          return true
+        }
         print(
           "Audit issue: \(issue.compactDescription). \(issue.detailedDescription) Element: "
             + (issue.element?.debugDescription ?? "none")
@@ -31,5 +37,13 @@ extension XCUIApplication {
         return false
       }
     }
+  }
+
+  @MainActor
+  private func showsAll(of element: XCUIElement) -> Bool {
+    let bar = navigationBars.firstMatch
+    guard frame.contains(element.frame) else { return false }
+    return !bar.exists || !bar.frame.intersects(element.frame)
+      || bar.descendants(matching: .any)[element.label].exists
   }
 }

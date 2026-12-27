@@ -264,8 +264,11 @@ struct SenderTests {
         run.advance(by: 25 * minute)
         await run.clock.sleeps(for: .seconds(2))
         run.advance(by: 2_000)
-        let pushes = try await run.pushes()
-        #expect(pushes.map { $0.headers["authorization"] == first } == [true, false])
+        // It goes to both of Ann's phones, and the first refusal replaces the signature for both.
+        let latest = try await run.pushes().last
+        #expect(latest.map { $0.headers["authorization"] != first } == true)
+        let refused = run.apns.received.first { $0.title == "Call the plumber" }
+        #expect(refused?.headers["authorization"] == first)
       }
     }
   }

@@ -37,6 +37,41 @@ struct PrivacyTests {
     }
   }
 
+  // Nor do the turns of one that repeats, or when he did them.
+  @Test func aPrivateRepeatingTaskNeverReachesTheOtherPhone() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.add("Rake", to: .second)
+      #expect(try await server.settle(ben, ann, other) == [])
+      let tag = try await server.feedTag(of: ann)
+
+      let actions: [@Sendable () throws -> Void] = [
+        {
+          try ben.add("Gift", to: .second, due: Due(at: minute(60)), isPrivate: true) {
+            $0.repeats = RepeatRule(
+              every: 1,
+              .schedule(.any, missed: .every),
+              zone: "America/Los_Angeles"
+            )
+          }
+        },
+        { try ben.complete("Gift") },
+        { try ben.household.setCompleted(ben.task("Gift").id, false) },
+        { try ben.household.deleteTurn(ben.task("Gift").id) },
+        { try ben.edit("Gift") { $0.repeats?.every = 3 } },
+        { try ben.complete("Gift") },
+        { try ben.delete("Gift") },
+      ]
+      for (index, action) in actions.enumerated() {
+        ben.time.set(index + 1)
+        try action()
+        #expect(try await server.settle(ben, ann, other) == [])
+        #expect(try ann.records().map { $0.string(.title) } == ["Rake"])
+        #expect(try await server.feedTag(of: ann) == tag)
+      }
+      #expect(try await server.feed(of: ann).removed.isEmpty)
+    }
+  }
+
   // It disappears from her phone, and comes back in its place with what he changed meanwhile.
   @Test func aTaskTurnsPrivateAndThenVisible() async throws {
     try await withPhones { server, ann, ben, other in

@@ -20,11 +20,16 @@ public final class TaskFormModel: Identifiable {
   public private(set) var isOpeningPhoto = false
   // The task's photo on this phone, which shows until the person changes it.
   private var savedPhoto: TaskPhoto?
-  // The task being edited, or nil for a new one.
-  private let task: TaskItem?
+  // The task being edited as the form opened, or nil for a new one.
+  public let task: TaskItem?
   private let original: TaskDraft
   private let viewer: Viewer
-  private let household: Household
+  let household: Household
+  // The day that the person chose for a repeating task, from which its schedule picks the first, or nil
+  // for the one the draft has.
+  @ObservationIgnored var chosenDay: Day?
+  // The last rule of each way to repeat that the person left, for coming back to it.
+  @ObservationIgnored var leftRules: [Repeats: RepeatRule] = [:]
   // Closes the form, or nil once a change has. A second tap can come before the form leaves the
   // screen, and changes nothing.
   @ObservationIgnored private var onClose: (@MainActor () -> Void)?
@@ -85,6 +90,7 @@ public final class TaskFormModel: Identifiable {
       guard newValue != hasStartDate else { return }
       guard newValue else {
         draft.start = nil
+        dateRemoved()
         return
       }
       let now = household.now
@@ -116,6 +122,7 @@ public final class TaskFormModel: Identifiable {
       guard newValue != hasDueDate else { return }
       guard newValue else {
         draft.due = nil
+        dateRemoved()
         return
       }
       dueDate = household.now
@@ -143,10 +150,12 @@ public final class TaskFormModel: Identifiable {
   // earliest.
   private func setStart(to date: Date, isTime: Bool) {
     draft.start = due(at: min(date, latestStart), isTime: isTime)
+    chosenDay = nil
   }
 
   private func setDue(to date: Date, isTime: Bool) {
     draft.due = due(at: max(date, earliestDue), isTime: isTime)
+    chosenDay = nil
   }
 
   private func due(at date: Date, isTime: Bool) -> Due {
@@ -197,9 +206,9 @@ public final class TaskFormModel: Identifiable {
   // That other time, as its picker shows and sets it.
   public var notifyTime: Date {
     get {
-      draft.notifyAt.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? household.now
+      draft.notifyAt.map(Date.init(milliseconds:)) ?? household.now
     }
-    set { draft.notifyAt = Int(newValue.timeIntervalSince1970 * 1000) }
+    set { draft.notifyAt = newValue.milliseconds }
   }
 
   // The first time the picker offers. One that has passed would notify nobody, so only the task's
@@ -256,11 +265,20 @@ public final class TaskFormModel: Identifiable {
     }
   }
 
-  // Deletes the task being edited, or withdraws it.
+  // Deletes the task being edited, or withdraws it. A repeating one goes with every turn.
   public func delete() {
     guard let task else { return }
     finish { try household.delete(task.id) }
   }
+
+  // Deletes or withdraws only the turn that a repeating task is on.
+  public func deleteTurn() {
+    guard let task else { return }
+    finish { try household.deleteTurn(task.id) }
+  }
+
+  // The day that the task moves to when only this turn is deleted, or nil for one that doesn't repeat.
+  public var nextDay: String? { task.flatMap(household.nextDay) }
 
   // Closes the form once a change to the lists goes through.
   private func finish(_ change: () throws -> Void) {

@@ -27,10 +27,12 @@ struct AppDatabaseTests {
     }
   }
 
-  // The build before start dates kept its tasks without them, so the phone pulls them all again.
-  @Test func anUpdateBringsTheStartDatesOfTasksThePhoneHeld() throws {
+  // The builds before start dates and before repeating tasks, whose last migrations these are, kept
+  // their tasks without them, so the phone pulls them all again.
+  @Test(arguments: ["personNames", "starts"])
+  func anUpdateBringsTheNewFieldsOfTasksThePhoneHeld(migration: String) throws {
     let queue = try DatabaseQueue()
-    try AppDatabase.migrator.migrate(queue, upTo: "personNames")
+    try AppDatabase.migrator.migrate(queue, upTo: migration)
     let task = RecordType("task", [.title: .mutable(.name(1...200)), .list: .mutable(.id)])
     let store = try PhoneStore(
       SyncDefinition(name: honeydo.name, members: honeydo.members, types: [task]),

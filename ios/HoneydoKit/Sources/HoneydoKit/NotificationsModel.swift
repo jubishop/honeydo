@@ -259,9 +259,13 @@ public final class NotificationsModel {
 
   // Does what a notification's button says, and sends it in the time iOS gives. An edit that
   // doesn't get through goes when iOS next gives the app time with a network, or once it opens.
-  public func perform(_ action: NotificationAction, on task: UUID) async {
+  public func perform(
+    _ action: NotificationAction,
+    on task: UUID,
+    turn: PushTurn? = nil
+  ) async {
     do {
-      try household.perform(action, on: task)
+      try household.perform(action, on: task, turn: turn)
     } catch {
       report(error)
       return
@@ -275,7 +279,7 @@ public final class NotificationsModel {
     guard !held.isEmpty else { return }
     for press in held {
       do {
-        try household.perform(press.action, on: press.task, at: press.time)
+        try household.perform(press.action, on: press.task, turn: press.turn, at: press.time)
       } catch {
         report(error)
       }

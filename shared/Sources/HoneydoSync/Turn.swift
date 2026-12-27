@@ -1,0 +1,148 @@
+import AppSync
+import Foundation
+
+// The dates that a task has now: a repeating one's for one of its turns, or an ordinary one's.
+public struct Turn: Hashable, Sendable {
+  public var start: Due?
+  public var due: Due?
+  // Another time to notify its person, in milliseconds since the Unix epoch.
+  public var notifyAt: Int?
+
+  public init(start: Due? = nil, due: Due? = nil, notifyAt: Int? = nil) {
+    self.start = start
+    self.due = due
+    self.notifyAt = notifyAt
+  }
+
+  // The date that a repeat sets, from which the others keep their distance: when the task is due, or
+  // with no due date, when it starts.
+  public var date: Due? { due ?? start }
+
+  // What a task's fields hold for it.
+  public var values: [FieldName: FieldValue] {
+    [
+      .start: start?.value ?? .null, .due: due?.value ?? .null,
+      .notifyAt: notifyAt.map(FieldValue.integer) ?? .null,
+    ]
+  }
+}
+
+extension SyncRecord {
+  // The dates as they were last written, which for a repeating task that nobody checked off since can
+  // be of a turn that has passed.
+  public var writtenTurn: Turn {
+    Turn(start: Due(value(.start)), due: Due(value(.due)), notifyAt: integer(.notifyAt))
+  }
+
+  // When the date that a repeat sets was last written, in milliseconds since the Unix epoch.
+  public var dateWritten: Int { [.due, .start].compactMap { fields[$0]?.clock.time }.max() ?? 0 }
+
+  // The dates the task has at a time.
+  public func turn(at now: Date) -> Turn { repeats?.current(writtenTurn, at: now) ?? writtenTurn }
+
+  public var repeats: RepeatRule? { RepeatRule(value(.repeats)) }
+
+  public var history: History { History(value(.history)) ?? History() }
+
+  // How many times the task was done, as far as its record says. An older build completes a repeating
+  // task as an ordinary one, which counts too.
+  public var timesDone: Int { history.done.count + (integer(.completedAt) == nil ? 0 : 1) }
+}
+
+// The times that a repeating task was done, and what putting back the latest of them takes.
+public struct History: Hashable, Sendable {
+  // What a task had before a turn of it was done.
+  public struct Undo: Hashable, Sendable {
+    public var turn: Turn
+    // Its place in the list, when finishing the turn gave it another.
+    public var position: String?
+
+    public init(turn: Turn, position: String? = nil) {
+      self.turn = turn
+      self.position = position
+    }
+  }
+
+  // How many of the latest times can restore the dates the task had. Each takes much more room than
+  // a time alone, which a task done every day for years has thousands of.
+  private static let undoable = 10
+
+  // Milliseconds since the Unix epoch, the latest last.
+  public private(set) var done: [Int] = []
+  // For the last of those, as many as there are here.
+  private var undos: [Undo] = []
+
+  public init() {}
+
+  public mutating func add(_ time: Int, undo: Undo) {
+    done.append(time)
+    undos = Array((undos + [undo]).suffix(Self.undoable))
+  }
+
+  // Takes out the latest time, and returns what the task had before, unless that is no longer known.
+  public mutating func removeLast() -> Undo? {
+    _ = done.popLast()
+    return undos.popLast()
+  }
+
+  // Nil for what isn't a history.
+  public init?(_ value: FieldValue) {
+    guard case .object(let members) = value, case .array(let times)? = members["done"],
+      case .array(let undos)? = members["undo"], undos.count <= times.count
+    else { return nil }
+    for time in times {
+      guard case .integer(let time) = time else { return nil }
+      done.append(time)
+    }
+    for undo in undos {
+      guard let undo = Undo(undo) else { return nil }
+      self.undos.append(undo)
+    }
+  }
+
+  public var value: FieldValue {
+    .object(["done": .array(done.map(JSONValue.integer)), "undo": .array(undos.map(\.json))])
+  }
+}
+
+extension History.Undo {
+  fileprivate init?(_ json: JSONValue) {
+    guard case .object(let members) = json else { return nil }
+    func date(_ field: FieldName) throws(Malformed) -> Due? {
+      switch members[field.rawValue] {
+      case nil: return nil
+      case .integer(let time): return .time(time)
+      case .string(let text):
+        guard let day = Day(text) else { throw Malformed() }
+        return .day(day)
+      default: throw Malformed()
+      }
+    }
+    do throws(Malformed) {
+      turn = Turn(start: try date(.start), due: try date(.due))
+    } catch {
+      return nil
+    }
+    switch members[FieldName.notifyAt.rawValue] {
+    case nil: break
+    case .integer(let time): turn.notifyAt = time
+    default: return nil
+    }
+    switch members[FieldName.position.rawValue] {
+    case nil: position = nil
+    case .string(let place): position = place
+    default: return nil
+    }
+  }
+
+  private struct Malformed: Error {}
+
+  // Leaves out what the task had none of.
+  fileprivate var json: JSONValue {
+    var members = turn.values.filter { $0.value != .null }
+    if let position { members[.position] = .string(position) }
+    return .object(
+      Dictionary(uniqueKeysWithValues: members.map { ($0.key.rawValue, JSONValue($0.value)) })
+    )
+  }
+}

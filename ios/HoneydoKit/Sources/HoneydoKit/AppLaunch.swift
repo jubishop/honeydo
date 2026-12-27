@@ -1,6 +1,7 @@
 import AppSyncPhone
 import Foundation
 import GRDB
+import HoneydoSync
 import Observation
 
 // The app from the moment iOS launches it, which can be in the background before the phone's first
@@ -99,14 +100,18 @@ public final class AppLaunch {
 
   // Does what a notification's button says, or keeps it until the database opens. iOS clears the
   // notification either way.
-  public func perform(_ action: NotificationAction, on task: UUID) async {
+  public func perform(
+    _ action: NotificationAction,
+    on task: UUID,
+    turn: PushTurn? = nil
+  ) async {
     open()
     if let app {
-      await app.notifications.perform(action, on: task)
+      await app.notifications.perform(action, on: task, turn: turn)
       return
     }
     do {
-      try held.add(HeldAction(action: action, task: task, time: time.now()))
+      try held.add(HeldAction(action: action, task: task, turn: turn, time: time.now()))
     } catch {
       report(error)
     }

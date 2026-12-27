@@ -26,7 +26,8 @@ struct DefinitionTests {
     let expected: [String: FieldValue] = [
       "title": .string(""), "note": .string(""), "list": .null, "assignedBy": .null,
       "private": .bool(false), "position": .string(""), "start": .null, "due": .null,
-      "photo": .null, "completedAt": .null, "notifyWhenStarts": .bool(false),
+      "repeats": .null, "history": .object([:]), "photo": .null, "completedAt": .null,
+      "notifyWhenStarts": .bool(false),
       "notifyWhenDue": .bool(false), "notifyAt": .null,
       "notifyNow": .bool(false), "notifyWhenDone": .bool(false), "snoozedUntil": .null,
       "deleted": .bool(false),

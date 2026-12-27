@@ -42,6 +42,9 @@ extension RecordType {
       .due: .mutable(.optional(.dateOrTime)),
       // How the task repeats, in one field, so two edits can't merge into half of each.
       .repeats: .mutable(.optional(.object)),
+      // The day that a repeating task's schedule gave the turn it is on, when someone moved that to
+      // another. It counts only while it is as new as the date.
+      .movedFrom: .mutable(.optional(.dateOrTime)),
       // When a repeating task was done, and what putting it back takes.
       .history: .mutable(.object),
       .photo: .mutable(.optional(.photo)),
@@ -66,6 +69,7 @@ extension RecordType {
     // No place would be left between a position and the same one with a 0 after it.
     if record.pushed.string(.position).hasSuffix("0") { throw .outsideLimits }
     if record.pushed.value(.repeats) != .null, record.pushed.repeats == nil { throw .invalidValue }
+    if record.pushed.integer(.movedFrom) != nil { throw .invalidValue }
     if let history = record.pushed.fields[.history], History(history.value) == nil {
       throw .invalidValue
     }
@@ -83,6 +87,7 @@ extension FieldName {
   public static let start: FieldName = "start"
   public static let due: FieldName = "due"
   public static let repeats: FieldName = "repeats"
+  public static let movedFrom: FieldName = "movedFrom"
   public static let history: FieldName = "history"
   public static let photo: FieldName = "photo"
   public static let completedAt: FieldName = "completedAt"

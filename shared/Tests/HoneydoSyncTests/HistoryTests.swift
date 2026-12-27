@@ -7,7 +7,8 @@ struct HistoryTests {
   private static let turn = Turn(
     start: .time(time(-60)),
     due: Day("2026-12-22").map(Due.day),
-    notifyAt: time(30)
+    notifyAt: time(30),
+    movedFrom: Day("2026-12-21")
   )
 
   @Test func readsAsItWasWritten() {

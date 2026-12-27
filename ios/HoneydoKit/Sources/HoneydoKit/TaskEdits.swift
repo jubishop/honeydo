@@ -37,6 +37,7 @@ public struct TaskDraft: Equatable, Sendable {
   // `notifyWhenStarts` needs a start time, which leaves it off.
   public var start: Due? {
     didSet {
+      keepDay(of: Turn(start: oldValue, due: due, movedFrom: movedFrom))
       guard !hasStartTime else { return }
       notifyWhenStarts = false
       otherReminders?.whenStarts = false
@@ -45,6 +46,7 @@ public struct TaskDraft: Equatable, Sendable {
   // A due time turns `notifyWhenDue` on, which needs one.
   public var due: Due? {
     didSet {
+      keepDay(of: Turn(start: start, due: oldValue, movedFrom: movedFrom))
       let isTime = hasDueTime
       guard isTime != (oldValue?.isTime == true) else { return }
       notifyWhenDue = isTime
@@ -53,6 +55,8 @@ public struct TaskDraft: Equatable, Sendable {
   }
   // How it repeats, which needs a date.
   public var repeats: RepeatRule?
+  // The day that the schedule gave the turn, when the date is another.
+  private(set) var movedFrom: Day?
   // Whether to notify whoever's list it is on when it starts, and when it is due.
   public var notifyWhenStarts = false
   public var notifyWhenDue = false
@@ -83,12 +87,36 @@ public struct TaskDraft: Equatable, Sendable {
     notifyWhenStarts = task.notifyWhenStarts && hasStartTime
     notifyWhenDue = task.notifyWhenDue && hasDueTime
     notifyAt = task.notifyAt
+    movedFrom = task.movedFrom
     if task.assignedBy != nil { otherReminders = Reminders() }
   }
 
   var turn: Turn {
-    get { Turn(start: start, due: due, notifyAt: notifyAt) }
-    set { (start, due, notifyAt) = (newValue.start, newValue.due, newValue.notifyAt) }
+    get { Turn(start: start, due: due, notifyAt: notifyAt, movedFrom: movedFrom) }
+    set {
+      (start, due, notifyAt) = (newValue.start, newValue.due, newValue.notifyAt)
+      movedFrom = newValue.movedFrom
+    }
+  }
+
+  // Choosing another date moves only the turn that the task is on, which still stands for the day that
+  // the schedule gave it.
+  private mutating func keepDay(of last: Turn) {
+    guard let repeats, repeats.days != nil else {
+      movedFrom = nil
+      return
+    }
+    let day = last.movedFrom ?? repeats.day(of: last)
+    movedFrom = day == repeats.day(of: turn) ? nil : day
+  }
+
+  // The day to save as the one that the turn was moved from. A schedule that the person set or changed
+  // since `rule` begins at the date they chose, when that is one of its days.
+  fileprivate func movedFrom(since rule: RepeatRule?) -> Day? {
+    guard let repeats, let days = repeats.days else { return nil }
+    let isChanged = days != rule?.days || repeats.every != rule?.every
+    if isChanged, let day = repeats.day(of: turn), repeats.firstDay(from: day) == day { return nil }
+    return movedFrom
   }
 
   var hasStartTime: Bool { start?.isTime == true }
@@ -123,6 +151,7 @@ extension Household {
       if let start = draft.start { values[.start] = start.value }
       if let due = draft.due { values[.due] = due.value }
       if let rule = draft.repeats { values[.repeats] = rule.value }
+      if let day = draft.movedFrom(since: nil) { values[.movedFrom] = .string(day.text) }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
       if draft.notifyWhenStarts { values[.notifyWhenStarts] = .bool(true) }
       if draft.notifyWhenDue { values[.notifyWhenDue] = .bool(true) }
@@ -156,6 +185,13 @@ extension Household {
         values = saved.turn.values
       }
       if draft.repeats != original.repeats { values[.repeats] = draft.repeats?.value ?? .null }
+      // The day that a turn was moved from counts only while it is as new as the date, so each new date
+      // takes it along.
+      let movedFrom = draft.movedFrom(since: original.repeats)
+      let isDated = draft.due != original.due || draft.turn.date != original.turn.date
+      if movedFrom != original.movedFrom || (isDated && movedFrom != nil) {
+        values[.movedFrom] = movedFrom.map { .string($0.text) } ?? .null
+      }
       if draft.title != original.title { values[.title] = .string(draft.title) }
       if draft.note != original.note { values[.note] = .string(draft.note) }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }

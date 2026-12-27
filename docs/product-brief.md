@@ -173,6 +173,11 @@ The rest is the agent's. For the dates:
   does all of the picked days in one before moving on. Weeks begin on Sunday.
 - **Picking days** in the form moves the date to the first picked day on or after
   it. Changing the date later moves only that turn, as for a holiday.
+- **A moved turn** still counts as the one of the day it was moved from, and the
+  next comes after that day too. So trash moved from Tuesday to Monday isn't due
+  again that Tuesday, and a task due every 2 weeks on Friday, moved to the Monday
+  after, is next due 2 weeks from the Friday. But a schedule set or changed in the
+  same edit begins at the chosen date, if that is one of its days.
 - **Clock times hold:** the rule keeps the time zone it was set in, and its dates
   are worked out there, so 5:00 PM stays 5:00 PM when the clocks change.
 

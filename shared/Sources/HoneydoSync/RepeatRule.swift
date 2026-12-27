@@ -69,6 +69,12 @@ public struct RepeatRule: Hashable, Sendable {
     }
   }
 
+  // The days of a schedule, or nil for a repeat that counts from when it was done.
+  public var days: Days? {
+    guard case .schedule(let days, _) = basis else { return nil }
+    return days
+  }
+
   // One that this phone or server doesn't know, as from a newer list of them, goes by UTC.
   private var calendar: Calendar {
     var calendar = Calendar(identifier: .gregorian)
@@ -104,7 +110,7 @@ extension RepeatRule {
   // A turn for as long as it is to do.
   public struct Stay: Hashable, Sendable {
     public let turn: Turn
-    // The date that the schedule sets, by which a notification says which turn it is about.
+    // The day of its date, by which a notification says which turn it is about.
     public let day: Day
     // When the turn starts, or the day it is due on does if it has no start date.
     public let begins: Date
@@ -112,8 +118,7 @@ extension RepeatRule {
     public let ends: Date?
   }
 
-  // The date that the schedule set, by which turns are told apart, or nil for a task that lost its
-  // dates.
+  // The day of a turn's date, by which turns are told apart, or nil for a task that lost its dates.
   public func day(of turn: Turn) -> Day? { turn.date?.day(in: calendar) }
 
   // The turn to do once one is done, or deleted, at a time. `told` is the day of the turn that a
@@ -124,7 +129,7 @@ extension RepeatRule {
     let last = day(of: turn) ?? today
     switch basis {
     case .schedule(let days, let missed):
-      var next = day(in: days, after: last)
+      var next = day(in: days, after: turn, on: last)
       // A turn's reminder can come before its day, while a missed one is still the one to do. Done from
       // that, the task goes past both.
       let passed = last < today ? max(today, told ?? today) : today
@@ -172,7 +177,7 @@ extension RepeatRule {
       state = nil
       var ends: Date?
       if case .schedule(let days, let missed) = basis, missed != .keep {
-        let next = moved(turn, to: self.day(in: days, after: day))
+        let next = moved(turn, to: self.day(in: days, after: turn, on: day))
         if missed == .move {
           // One that is due only after the next starts is still the one to do until its day is over.
           let starts = begins(next)
@@ -196,6 +201,14 @@ extension RepeatRule {
     case .time(let time): Date(milliseconds: time)
     case nil: .distantPast
     }
+  }
+
+  // The first of a schedule's days after a turn on this day. One that was moved still counts from the
+  // day that the schedule gave it, and the next comes after both.
+  private func day(in days: Days, after turn: Turn, on day: Day) -> Day {
+    var next = self.day(in: days, after: turn.movedFrom ?? day)
+    while next <= day { next = self.day(in: days, after: next) }
+    return next
   }
 
   // The first of a schedule's days after another, in whose week, month, or year it counts from.
@@ -236,11 +249,12 @@ extension RepeatRule {
     return rule.day(in: days, after: day)
   }
 
-  // A turn on another day. Its other dates keep their distance from that, and times their clock time.
+  // A turn on another of the schedule's days. Its other dates keep their distance from that, and times
+  // their clock time.
   public func moved(_ turn: Turn, to day: Day) -> Turn {
     guard let last = self.day(of: turn) else { return Turn(due: .day(day)) }
     let days = day.days(after: last)
-    guard days != 0 else { return turn }
+    guard days != 0 else { return Turn(start: turn.start, due: turn.due, notifyAt: turn.notifyAt) }
     func moved(_ time: Int) -> Int {
       // Whole seconds, which a date holds exactly.
       let date = Date(milliseconds: time - time % 1000)

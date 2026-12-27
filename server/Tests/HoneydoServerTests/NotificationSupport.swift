@@ -232,6 +232,8 @@ struct NotifiedHousehold {
 
     func pushes() async throws -> [FakeAPNs.Received] {
       #expect(try await marker.register().status == .noContent)
+      // The marker goes to Ann's phone too, where it would carry a badge that is about to go alone.
+      await senderRests()
       let title = "Marker \(UUID().uuidString)"
       let task = UUID()
       try await ben.assign(task, title, to: .owner, at: clock.time, [.notifyNow: .bool(true)])

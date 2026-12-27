@@ -283,8 +283,18 @@ extension TestPhone {
     try household.setCompleted(task(title).id, true)
   }
 
-  // Deletes a task.
   func delete(_ title: String) throws { try household.delete(task(title).id) }
+
+  // The titles of the deleted tasks on a person's list, the latest deleted first.
+  func deleted(_ person: Person) throws -> [String] { try list(of: person).deleted.map(\.title) }
+
+  // Puts a deleted task back, from either list.
+  func restore(_ title: String) throws {
+    let tasks = try Person.allCases.flatMap { try list(of: $0).deleted }
+    try household.restore(
+      #require(tasks.first { $0.title == title }, "No deleted task \(title)").id
+    )
+  }
 
   // Drags a task to just before another, or to the end for nil.
   func drag(_ title: String, before next: String?) throws {

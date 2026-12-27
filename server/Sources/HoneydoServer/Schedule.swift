@@ -108,7 +108,7 @@ extension SyncRecord {
 
   // The times that the task calls for a reminder at, by the switches of its own. Each needs the
   // latest write it rests on to come before it, so a time set in the past, or a task put back after
-  // its time, reminds nobody.
+  // its time, whether it was completed or deleted, reminds nobody.
   //
   // A repeating task whose missed turns make way for the next, or add up, calls for those of each
   // turn that hasn't made way, up to the next one with none that has come, or the one after a moved
@@ -120,7 +120,8 @@ extension SyncRecord {
     func remind(_ kind: NotificationKind, of turn: Day?, at time: Int, resting fields: [FieldName])
     {
       guard time >= restore, reminders[time] == nil else { return }
-      let latest = ([.list, .completedAt] + fields).compactMap { self.fields[$0]?.clock.time }
+      let latest = ([.list, .completedAt, .deleted] + fields)
+        .compactMap { self.fields[$0]?.clock.time }
       guard latest.allSatisfy({ $0 < time }) else { return }
       reminders[time] = Reminder(kind: kind, turn: turn)
     }

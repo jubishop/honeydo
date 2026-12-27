@@ -77,6 +77,15 @@ struct NotificationTests {
       benFirst: []
     ),
     Outcome(
+      testDescription: "Deleted and put back before its due time",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.restore("Dishes") },
+      ],
+      annFirst: ["Ben: Dishes, 60"],
+      benFirst: ["Ben: Dishes, 60"]
+    ),
+    Outcome(
       testDescription: "Done by its assigner",
       actions: [.ann(at: 10) { ann, _ in try ann.complete("Dishes") }],
       annFirst: [],

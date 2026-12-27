@@ -5,7 +5,8 @@ import HoneydoSync
 import Observation
 
 // Both people's lists, of which one shows at a time. Whoever uses the phone may do anything to a task
-// on either. One that is still to start comes onto its list once it does.
+// on either. One that is still to start comes onto its list once it does, and one that was deleted
+// leaves for good once nobody can put it back.
 @MainActor
 @Observable
 public final class ListModel {
@@ -23,12 +24,13 @@ public final class ListModel {
       other = try household.list(of: person.other, in: db)
     }
 
-    // When the time alone next changes either list: a task starts, or the next turn of one that nobody
-    // did comes. Nil when neither waits to.
+    // When the time alone next changes either list: a task starts, the next turn of one that nobody did
+    // comes, or a deleted one goes for good. Nil when none waits to.
     fileprivate func nextChange(in calendar: Calendar) -> Date? {
       let starts = [own, other].compactMap { $0.upcoming.first?.start?.date(in: calendar) }
       let turns = [own, other].flatMap { $0.open + $0.upcoming }.compactMap(\.nextTurn)
-      return (starts + turns).min()
+      let ends = [own, other].compactMap { $0.deleted.last?.end }
+      return (starts + turns + ends).min()
     }
 
     fileprivate func task(_ id: UUID) -> TaskItem? { own.task(id) ?? other.task(id) }
@@ -81,8 +83,8 @@ public final class ListModel {
     )
   }
 
-  // The time, or the phone's time zone, may have moved past a task's start or on to its next turn, which
-  // changes nothing in the database.
+  // The time, or the phone's time zone, may have moved past a task's start, on to its next turn, or past
+  // the days it can be put back, which changes nothing in the database.
   public func timeChanged() {
     do {
       update(try readLists())
@@ -193,9 +195,21 @@ public final class ListModel {
     perform { try household.deleteTurn(task.id) }
   }
 
-  // The day that a repeating task moves to once this turn is done or deleted, or nil for an ordinary
-  // task.
-  public func nextDay(of task: TaskItem) -> String? { household.nextDay(of: task) }
+  // What to ask before deleting a task.
+  public func deletion(of task: TaskItem) -> DeletionQuestion { household.deletion(of: task) }
+
+  // Puts a deleted task back where it was. A tap on its notification, made while it was gone, no longer
+  // opens it.
+  public func restore(_ task: DeletedTask) {
+    tapped = nil
+    perform { try household.restore(task.id) }
+  }
+
+  // How long a deleted task can still be put back, as of now.
+  public func daysLeft(_ task: DeletedTask) -> String {
+    let days = task.daysLeft(at: household.now)
+    return days == 1 ? "1 day left" : "\(days) days left"
+  }
 
   // Whether any task in the order of the list that shows has a due date to sort by.
   public var canSort: Bool { list?.open.contains { $0.due != nil } == true }
@@ -274,9 +288,16 @@ public final class ListModel {
   public func assigner(of task: TaskItem) -> String? { task.assignedBy.map(name) }
 
   // Who did a task the last time, or nil when that was the person whose list it is on, or is unknown.
-  public func completer(of task: TaskItem) -> String? {
-    guard let completer = task.completedBy, completer != task.list else { return nil }
-    return name(completer)
+  public func completer(of task: TaskItem) -> String? { name(task.completedBy, besides: task.list) }
+
+  // Who deleted a task, or nil in the same cases.
+  public func deleter(of task: DeletedTask) -> String? {
+    name(task.deletedBy, besides: task.task.list)
+  }
+
+  private func name(_ person: Person?, besides list: Person) -> String? {
+    guard let person, person != list else { return nil }
+    return name(person)
   }
 
   // What a row calls someone.

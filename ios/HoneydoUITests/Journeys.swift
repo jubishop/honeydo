@@ -126,14 +126,39 @@ extension XCUIApplication {
       )
   }
 
-  // Deletes the task in the form, which asks first.
+  // Swipes a task's row to delete it, or taps the button in the form that shows it, which asks first.
   @MainActor
-  func deleteFromForm() {
-    reveal(buttons["Delete Task"])
-    buttons["Delete Task"].tap()
-    let confirm = buttons.matching(identifier: "Delete Task").element(boundBy: 1)
-    XCTAssertTrue(confirm.waitForExistence(timeout: 10))
-    confirm.tap()
+  func askToDelete(_ title: String, inForm: Bool = false) {
+    if inForm {
+      reveal(buttons["Delete Task"])
+      buttons["Delete Task"].tap()
+    } else {
+      task(title).swipeLeft()
+      buttons["Delete"].tap()
+    }
+    XCTAssertTrue(deletionQuestion(title).waitForExistence(timeout: 10))
+  }
+
+  @MainActor
+  func deletionQuestion(_ title: String) -> XCUIElement {
+    alerts["Delete \u{201C}\(title)\u{201D}?"]
+  }
+
+  // Deletes a task, and says so when asked.
+  @MainActor
+  func delete(_ title: String, inForm: Bool = false) {
+    askToDelete(title, inForm: inForm)
+    alerts.buttons["Delete Task"].tap()
+    XCTAssertTrue(deletionQuestion(title).waitForNonExistence(timeout: 10))
+  }
+
+  // A deleted task in the Recently Deleted group, whose value reads who deleted it and how long it can be
+  // put back.
+  @MainActor
+  func deletedTask(_ title: String) -> XCUIElement {
+    descendants(matching: .any).matching(identifier: "deleted task")
+      .matching(NSPredicate(format: "label == %@", title))
+      .firstMatch
   }
 
   // Opens a task's form from its row.

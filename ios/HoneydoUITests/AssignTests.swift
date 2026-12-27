@@ -22,8 +22,7 @@ final class AssignTests: XCTestCase {
     app.textFields["Title"].replaceText("Buy oat milk")
     app.finishForm("Save")
     app.waitForTasks(["Buy oat milk", "Book the dentist"])
-    app.task("Buy oat milk").swipeLeft()
-    app.buttons["Delete"].tap()
+    app.delete("Buy oat milk")
     app.waitForTasks(["Book the dentist"])
   }
 
@@ -41,8 +40,8 @@ final class AssignTests: XCTestCase {
     app.waitForTasks(["Buy milk"])
     XCTAssertEqual(app.task("Buy milk").text, "From you")
     app.edit("Buy milk")
-    app.deleteFromForm()
-    XCTAssertTrue(app.staticTexts["No Tasks"].waitForExistence(timeout: 10))
+    app.delete("Buy milk", inForm: true)
+    XCTAssertTrue(app.buttons["Recently Deleted (1)"].waitForExistence(timeout: 10))
   }
 
   // A task that someone assigned to the person can't be private, and changing its list sends it back.

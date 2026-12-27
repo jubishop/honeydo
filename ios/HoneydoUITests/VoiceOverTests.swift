@@ -5,8 +5,7 @@ final class VoiceOverTests: XCTestCase {
     continueAfterFailure = false
   }
 
-  // Swiping up says each action of the row that VoiceOver is on. XCTest can't then choose one, so
-  // HoneydoKit's tests cover what they do.
+  // XCTest can't choose one of a row's actions, so HoneydoKit's tests cover what they do.
   @MainActor
   func testOffersARowsActionsOnTheOtherList() throws {
     let app = XCUIApplication.honeydo(server: "sample-tasks")
@@ -16,20 +15,73 @@ final class VoiceOverTests: XCTestCase {
     app.buttons["Put Back Return the drill"].tap()
     app.waitForTasks(["Return the drill", "Book the dentist"])
 
+    let voiceOver = try startVoiceOver()
+    let heard = try voiceOver.moveForward(to: "Book the dentist")
+    XCTAssertTrue(heard.contains { $0.hasPrefix("Complete Book the dentist") }, "\(heard)")
+    let actions = try voiceOver.actions(until: "Move to Top", in: app)
+    XCTAssertEqual(actions, ["Delete", "Move Up", "Move to Top"])
+  }
+
+  // A deleted task's row offers only to put it back, as its arrow does.
+  @MainActor
+  func testOffersToPutADeletedTaskBack() throws {
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
+    app.choose("Alex")
+    app.show("Sam's")
+    app.delete("Book the dentist")
+    app.buttons["Recently Deleted (1)"].tap()
+    XCTAssertTrue(app.deletedTask("Book the dentist").waitForExistence(timeout: 10))
+
+    let voiceOver = try startVoiceOver()
+    let heard = try voiceOver.moveForward(to: "Book the dentist")
+    XCTAssertTrue(heard.contains { $0.hasPrefix("Put Back Book the dentist") }, "\(heard)")
+    XCTAssertEqual(heard.last?.contains("Deleted by you, 30 days left"), true, "\(heard)")
+    XCTAssertEqual(try voiceOver.actions(until: "Put Back", in: app), ["Put Back"])
+  }
+
+  @MainActor
+  private func startVoiceOver() throws -> XCUIVoiceOverService {
     let voiceOver = XCUIDevice.shared.voiceOverService
     addTeardownBlock { @MainActor in try voiceOver.disable() }
     try voiceOver.enable()
-    var heard: [String] = []
-    while heard.last?.hasPrefix("Book the dentist") != true, heard.count < 15 {
-      heard.append(try voiceOver.moveForward().utterance)
+    return voiceOver
+  }
+}
+
+extension XCUIVoiceOverService {
+  // The first move once VoiceOver is on. In a Simulator that booted lately, it isn't ready for up to a
+  // minute or so, which nothing tells of, and each move fails after some seconds without moving.
+  @MainActor
+  private func firstMove() throws -> String {
+    let deadline = Date.now + 180
+    while true {
+      do {
+        return try moveForward().utterance
+      } catch {
+        guard Date.now < deadline else { throw error }
+      }
     }
-    XCTAssertTrue(heard.contains { $0.hasPrefix("Complete Book the dentist") }, "\(heard)")
-    XCTAssertEqual(heard.last?.hasPrefix("Book the dentist"), true, "\(heard)")
+  }
+
+  // Moves to the element whose speech begins with a title, and returns what was heard on the way.
+  @MainActor
+  fileprivate func moveForward(to title: String) throws -> [String] {
+    var heard = [try firstMove()]
+    while heard.last?.hasPrefix(title) != true, heard.count < 15 {
+      heard.append(try moveForward().utterance)
+    }
+    XCTAssertEqual(heard.last?.hasPrefix(title), true, "\(heard)")
+    return heard
+  }
+
+  // The actions of the row that VoiceOver is on, each of which swiping up says, up to this one.
+  @MainActor
+  fileprivate func actions(until last: String, in app: XCUIApplication) throws -> Set<String> {
     var actions: [String] = []
-    while actions.last != "Move to Top", actions.count < 10 {
+    while actions.last != last, actions.count < 10 {
       app.swipeUp(velocity: .fast)
-      actions.append(try voiceOver.currentSpeech().utterance)
+      actions.append(try currentSpeech().utterance)
     }
-    XCTAssertEqual(Set(actions), ["Delete", "Move Up", "Move to Top"])
+    return Set(actions)
   }
 }

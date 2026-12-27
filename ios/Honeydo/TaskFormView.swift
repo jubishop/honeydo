@@ -4,7 +4,7 @@ import SwiftUI
 // The form for a new task, or for one being edited, which also deletes it.
 struct TaskFormView: View {
   @Bindable var model: TaskFormModel
-  @State private var confirmsDeletion = false
+  @State private var question: DeletionQuestion?
   // The picker that shows beneath its row, if any.
   @State private var openPicker: FormPicker?
   // The history, while it covers the form.
@@ -87,17 +87,11 @@ struct TaskFormView: View {
         if !model.isNew {
           Section {
             Button(role: .destructive) {
-              endEditing()
-              confirmsDeletion = true
+              question = model.deletion
             } label: {
               Text("Delete Task").foregroundStyle(.danger)
             }
-            .deletionDialog(
-              $confirmsDeletion,
-              nextDay: model.nextDay,
-              deleteTurn: model.deleteTurn,
-              delete: model.delete
-            )
+            .deletionAlert($question, deleteTurn: model.deleteTurn, delete: model.delete)
           }
         }
       }
@@ -254,33 +248,24 @@ struct PickerRow: View {
 }
 
 extension View {
-  // Asks before deleting a task, and for a repeating one, which has a `nextDay`, whether only this turn
-  // goes.
-  func deletionDialog(
-    _ isPresented: Binding<Bool>,
-    nextDay: String?,
+  // Asks before deleting a task, and for a repeating one, whether only this turn goes.
+  func deletionAlert(
+    _ question: Binding<DeletionQuestion?>,
     deleteTurn: @escaping () -> Void,
     delete: @escaping () -> Void
   ) -> some View {
-    confirmationDialog(
-      "Delete Task",
-      isPresented: isPresented,
-      titleVisibility: nextDay == nil ? .automatic : .visible
-    ) {
-      if nextDay == nil {
-        Button("Delete Task", role: .destructive, action: delete)
-      } else {
+    keyboardSafeAlert(item: question) { question in
+      question.title
+    } actions: { question in
+      if question.offersTurn {
         Button("Delete This One", role: .destructive, action: deleteTurn)
         Button("Delete All", role: .destructive, action: delete)
-      }
-    } message: {
-      if let nextDay {
-        Text(
-          "Deleting this one moves it to \(nextDay). Deleting all of them can't be undone."
-        )
       } else {
-        Text("This can't be undone.")
+        Button("Delete Task", role: .destructive, action: delete)
       }
+      Button("Cancel", role: .cancel) {}
+    } message: { question in
+      Text(question.message)
     }
   }
 }

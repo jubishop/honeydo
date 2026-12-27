@@ -39,11 +39,10 @@ final class OtherListTests: XCTestCase {
     app.buttons["Sort by Due Date"].tap()
     app.waitForTasks(["Return the saw", "Book the dentist"])
 
-    app.task("Return the saw").swipeLeft()
-    app.buttons["Delete"].tap()
+    app.delete("Return the saw")
     app.waitForTasks(["Book the dentist"])
     app.edit("Book the dentist")
-    app.deleteFromForm()
+    app.delete("Book the dentist", inForm: true)
     app.buttons["Upcoming (1)"].tap()
     app.waitForTasks(["Plan the garden"])
   }

@@ -53,6 +53,29 @@ struct PhotoTests {
     }
   }
 
+  // The photo stays on the phone that has it. The other person's, which heard of the task before its photo
+  // came, fetches none while it is deleted, and does once it is back, whoever puts it back.
+  @Test(arguments: [false, true])
+  func aDeletedTaskPutBackHasItsPhotoOnBothPhones(isBackByBen: Bool) async throws {
+    let (photo, _) = try await samplePhotos()
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Shelf", to: .second, photo: photo)
+      #expect(await ann.sync() == .synced)
+      #expect(await ben.engine.sync() == .synced)
+      ann.time.set(10)
+      try ann.delete("Shelf")
+      #expect(try await server.settle(ann, ben, other) == [])
+      #expect(try ann.photos() == [photo.address])
+      #expect(try ben.photos().isEmpty)
+
+      let phone = isBackByBen ? ben : ann
+      phone.time.set(20)
+      try phone.restore("Shelf")
+      #expect(try await server.settle(phone, ann, ben, other) == [])
+      for phone in [ann, ben, other] { try phone.expect(photo, on: "Shelf") }
+    }
+  }
+
   // Ben takes the photo off Ann's phone with the task, she can't fetch it again, and she gets it back
   // once he shows the task.
   @Test func aTaskMadePrivateTakesItsPhotoOffTheOtherPhone() async throws {

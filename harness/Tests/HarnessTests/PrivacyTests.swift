@@ -25,6 +25,8 @@ struct PrivacyTests {
         { try ben.household.sortByDue(.second) },
         { try ben.complete("Gift") },
         { try ben.delete("Gift") },
+        { try ben.restore("Gift") },
+        { try ben.delete("Gift") },
       ]
       for (index, action) in actions.enumerated() {
         ben.time.set(index + 1)
@@ -147,6 +149,7 @@ struct PrivacyTests {
       try ann.complete("Gift")
       try ann.edit("Rake") { $0.note = "By the shed" }
       try ann.delete("Gutters")
+      let gutters = try #require(try ann.list(of: .second).deleted.first).id
       let order = isBenFirst ? [ben, ann, other] : [ann, ben, other]
       #expect(try await server.settle(order[0], order[1], order[2]) == [])
       #expect(try ann.records().isEmpty)
@@ -155,7 +158,11 @@ struct PrivacyTests {
         #expect(try phone.task("Secret Gift").completedBy == .owner)
         #expect(try phone.open(.second) == ["Secret Rake"])
         #expect(try phone.task("Secret Rake").note == "By the shed")
+        #expect(try phone.deleted(.second) == ["Secret Gutters"])
+        #expect(try phone.list(of: .second).deleted.map(\.deletedBy) == [.owner])
       }
+      // Hers to put back no longer.
+      #expect(throws: Household.Failure.missing) { try ann.household.restore(gutters) }
     }
   }
 

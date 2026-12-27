@@ -290,11 +290,22 @@ extension Household {
     [.completedAt: .integer(edit.now), .completedBy: .id(edit.member)]
   }
 
-  // Deletes a task for good.
+  // Deletes a task, which either person can then put back for a while.
   func delete(_ id: UUID) throws {
     try store.edit { edit in
       _ = try held(id, in: edit)
-      edit.write(.task, id, [.deleted: .bool(true)])
+      edit.write(.task, id, [.deleted: .bool(true), .deletedBy: .id(edit.member)])
+    }
+  }
+
+  // Puts a deleted task back where it was, with everything it held. One that the other person has put
+  // back by now stays as it is.
+  func restore(_ id: UUID) throws {
+    try store.edit { edit in
+      guard let record = try edit.fetch(.task, id) else { throw Failure.missing }
+      guard record.deleted else { return }
+      guard DeletedTask(record, holding: [], at: now) != nil else { throw Failure.missing }
+      edit.write(.task, id, [.deleted: .bool(false)])
     }
   }
 

@@ -2,12 +2,13 @@ import HoneydoKit
 import SwiftUI
 
 // One person's list, which a control at the top switches between the two people's: its open tasks,
-// which a long press picks up to drag, and collapsed groups of those that are still to start and those
-// that are completed.
+// which a long press picks up to drag, and collapsed groups of those that are still to start, those that
+// are completed, and those deleted lately.
 struct ListView: View {
   @State private var model: ListModel
   @State private var upcomingExpanded = false
   @State private var completedExpanded = false
+  @State private var deletedExpanded = false
   // The task whose notification the person tapped, until the list opens it.
   @Binding private var tapped: UUID?
   private let openSettings: () -> Void
@@ -53,6 +54,7 @@ struct ListView: View {
     .onChange(of: model.person) {
       upcomingExpanded = false
       completedExpanded = false
+      deletedExpanded = false
     }
     .onChange(of: tapped, initial: true) { _, task in
       guard let task else { return }
@@ -84,6 +86,16 @@ struct ListView: View {
             }
           }
         }
+        if !list.deleted.isEmpty {
+          Section {
+            DisclosureGroup(
+              "Recently Deleted (\(list.deleted.count))",
+              isExpanded: $deletedExpanded
+            ) {
+              ForEach(list.deleted) { DeletedTaskRow(task: $0, model: model) }
+            }
+          }
+        }
       }
       .reorderContainer(for: TaskItem.self) { difference in
         guard let task = difference.sources.first else { return }
@@ -100,7 +112,7 @@ struct ListView: View {
         }
       }
       .overlay {
-        if list.open.isEmpty, list.upcoming.isEmpty, list.completed.isEmpty {
+        if list.open.isEmpty, list.upcoming.isEmpty, list.completed.isEmpty, list.deleted.isEmpty {
           ContentUnavailableView("No Tasks", systemImage: "checklist")
         }
       }
@@ -116,7 +128,7 @@ private struct TaskRow: View {
   let model: ListModel
   // Whether it stands for the last time that a repeating task was done, and not for the task to do.
   var showsLastTime = false
-  @State private var confirmsDeletion = false
+  @State private var question: DeletionQuestion?
 
   var body: some View {
     // An unchanged list doesn't render again, so the row reads the time each minute, for a task that
@@ -129,15 +141,7 @@ private struct TaskRow: View {
         } label: {
           HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-              HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(task.title)
-                  .foregroundStyle(isDone ? .muted : .primary)
-                if task.isPrivate {
-                  Image(systemName: "lock.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.muted)
-                }
-              }
+              TaskTitle(title: task.title, isPrivate: task.isPrivate, isMuted: isDone)
               if summary != nil || task.repeats != nil {
                 // The symbol inside the text would have the audit find that clipped.
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -169,23 +173,17 @@ private struct TaskRow: View {
       // What is done stays in the history, and the task itself is in another group.
       if !showsLastTime { deletion }
     }
-    .deletionDialog(
-      $confirmsDeletion,
-      nextDay: model.nextDay(of: task),
+    .deletionAlert(
+      $question,
       deleteTurn: { model.deleteTurn(task) },
       delete: { model.delete(task) }
     )
   }
 
-  // Deletes an ordinary task at once, and asks what goes of a repeating one, whose row a destructive
-  // button would take away before then.
-  @ViewBuilder private var deletion: some View {
-    if model.nextDay(of: task) == nil {
-      Button("Delete", systemImage: "trash", role: .destructive) { model.delete(task) }
-    } else {
-      Button("Delete", systemImage: "trash") { confirmsDeletion = true }
-        .tint(.red)
-    }
+  // Asks first. A destructive button would take the row away before the answer.
+  private var deletion: some View {
+    Button("Delete", systemImage: "trash") { question = model.deletion(of: task) }
+      .tint(.red)
   }
 
   private var isDone: Bool { task.isCompleted || showsLastTime }
@@ -261,6 +259,70 @@ private struct TaskRow: View {
     case .down: "Move Down"
     case .toTop: "Move to Top"
     case .toBottom: "Move to Bottom"
+    }
+  }
+}
+
+// A deleted task: an arrow that puts it back, then its title, whether it is private, who deleted it, and
+// how long it can be put back. Nothing opens it.
+private struct DeletedTaskRow: View {
+  let task: DeletedTask
+  let model: ListModel
+
+  var body: some View {
+    // As in the other rows, for a day that ends.
+    TimelineView(.everyMinute) { _ in
+      HStack(spacing: 4) {
+        Button(action: restore) {
+          Image(systemName: "arrow.uturn.backward")
+            .foregroundStyle(Color.accentColor)
+            .imageScale(.large)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Put Back \(task.title)")
+        VStack(alignment: .leading, spacing: 2) {
+          TaskTitle(title: task.title, isPrivate: task.isPrivate, isMuted: true)
+          Text(summary.joined(separator: " \u{00B7} "))
+            .font(.footnote)
+            .foregroundStyle(.muted)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("deleted task")
+        .accessibilityLabel(task.title)
+        .accessibilityValue(
+          (summary + (task.isPrivate ? ["Private"] : [])).joined(separator: ", ")
+        )
+        .accessibilityAction(named: "Put Back", restore)
+      }
+    }
+  }
+
+  // Who deleted it, when that wasn't the list's person, and how long is left.
+  private var summary: [String] {
+    [model.deleter(of: task).map { "Deleted by \($0)" }, model.daysLeft(task)].compactMap(\.self)
+  }
+
+  private func restore() { model.restore(task) }
+}
+
+// A task's title, with a lock on a private one.
+private struct TaskTitle: View {
+  let title: String
+  let isPrivate: Bool
+  let isMuted: Bool
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 6) {
+      Text(title)
+        .foregroundStyle(isMuted ? .muted : .primary)
+      if isPrivate {
+        Image(systemName: "lock.fill")
+          .font(.footnote)
+          .foregroundStyle(.muted)
+      }
     }
   }
 }

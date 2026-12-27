@@ -38,10 +38,11 @@ final class RepeatTests: XCTestCase {
     later.buttons["Complete Take out the trash"].tap()
     XCTAssertTrue(trash.wait(for: \.text, toEqual: "Due Today, Repeats", timeout: 10))
 
-    trash.swipeLeft()
-    later.buttons["Delete"].tap()
-    let message = "Deleting this one moves it to Tue, Jan 5. Deleting all of them can't be undone."
-    XCTAssertTrue(later.staticTexts[message].waitForExistence(timeout: 10))
+    later.askToDelete("Take out the trash")
+    let message =
+      "Deleting this one moves it to Tue, Jan 5. "
+      + "If you delete all of them, either of you can put them back for 30 days."
+    XCTAssertTrue(later.staticTexts[message].exists)
     later.buttons["Delete This One"].tap()
     XCTAssertTrue(trash.wait(for: \.text, toEqual: "Due Jan 5, 2027, Repeats", timeout: 10))
 
@@ -58,9 +59,11 @@ final class RepeatTests: XCTestCase {
       trash.wait(for: \.text, toEqual: "Overdue: Tue, Dec 22, 2 to do, Repeats", timeout: 10)
     )
     XCTAssertFalse(putBack.exists)
+    XCTAssertFalse(later.buttons["Recently Deleted (1)"].exists)
   }
 
-  // The task's form tells each time it was done, and asks what to delete.
+  // The task's form tells each time it was done, and asks what to delete. All of them come back with the
+  // history.
   @MainActor
   func testTheFormShowsTheHistoryAndDeletesEveryTurn() throws {
     let app = XCUIApplication.honeydo(now: try XCTUnwrap(tuesdayNoon.date))
@@ -84,12 +87,15 @@ final class RepeatTests: XCTestCase {
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 10))
 
-    app.reveal(app.buttons["Delete Task"])
-    app.buttons["Delete Task"].tap()
-    XCTAssertTrue(app.buttons["Delete This One"].waitForExistence(timeout: 10))
+    app.askToDelete("Water the plants", inForm: true)
+    XCTAssertTrue(app.buttons["Delete This One"].exists)
     app.buttons["Delete All"].tap()
     XCTAssertTrue(plants.waitForNonExistence(timeout: 10))
     XCTAssertFalse(app.buttons["Completed (1)"].exists)
+    app.buttons["Recently Deleted (1)"].tap()
+    app.buttons["Put Back Water the plants"].tap()
+    XCTAssertTrue(plants.wait(for: \.text, toEqual: "Due Tue, Dec 29, Repeats", timeout: 10))
+    XCTAssertTrue(app.buttons["Completed (1)"].exists)
   }
 }
 

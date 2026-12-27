@@ -82,7 +82,11 @@ extension RecordType {
       .notifyWhenDone: .mutable(.bool),
       // When a snoozed notification repeats.
       .snoozedUntil: .mutable(.optional(.integer)),
+      // One that was deleted can be put back, with everything it held.
       .deleted: .mutable(.bool),
+      // Who deleted it. It counts only while it is from the same write as `deleted`, since an older build
+      // writes that alone.
+      .deletedBy: .mutable(.member(Person.allCases.map(\.id))),
     ]
   ) { record throws(RejectionReason) in
     // No place would be left between a position and the same one with a 0 after it.
@@ -121,4 +125,5 @@ extension FieldName {
   public static let notifyNow: FieldName = "notifyNow"
   public static let notifyWhenDone: FieldName = "notifyWhenDone"
   public static let snoozedUntil: FieldName = "snoozedUntil"
+  public static let deletedBy: FieldName = "deletedBy"
 }

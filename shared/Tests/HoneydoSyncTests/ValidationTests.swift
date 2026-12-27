@@ -81,7 +81,7 @@ struct ValidationTests {
       ("notifyAt", .null),
       ("notifyNow", .bool(true)), ("notifyWhenDone", .bool(true)),
       ("snoozedUntil", .integer(1_798_156_800_000)), ("snoozedUntil", .null),
-      ("deleted", .bool(true)),
+      ("deleted", .bool(true)), ("deleted", .bool(false)), ("deletedBy", owner),
     ] as [(String, JSONValue)]
   )
   func takes(_ field: String, _ value: JSONValue) {
@@ -92,7 +92,7 @@ struct ValidationTests {
     arguments: [
       ("title", .string("")), ("title", .string(" \n")), ("title", .string(text(201))),
       ("note", .string(text(5_001))), ("list", stranger), ("assignedBy", stranger),
-      ("completedBy", stranger),
+      ("completedBy", stranger), ("deletedBy", stranger),
       ("position", .string("0")), ("position", .string("1798156800000500000")),
       ("position", .string(String(repeating: "9", count: 101))),
     ] as [(String, JSONValue)]
@@ -127,7 +127,7 @@ struct ValidationTests {
       ("completedBy", .null),
       ("photo", .string("photo.jpg")), ("completedAt", .bool(true)),
       ("notifyAt", .string("2026-12-25")), ("snoozedUntil", .string("2026-12-25")),
-      ("deleted", .null),
+      ("deleted", .null), ("deletedBy", .null),
     ] as [(String, JSONValue)]
   )
   func refusesAnotherKindOfValue(_ field: String, _ value: JSONValue) {

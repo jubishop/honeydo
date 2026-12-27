@@ -6,7 +6,7 @@ extension ShapeStyle where Self == Color {
   // De-emphasized text, such as why something failed.
   static var muted: Color { Color(uiColor: .label).opacity(0.7) }
 
-  // Overdue tasks, and actions that can't be undone, such as Delete Task.
+  // Overdue tasks, and Delete Task.
   static var danger: Color {
     Color(
       uiColor: UIColor { traits in

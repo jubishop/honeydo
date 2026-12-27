@@ -80,6 +80,11 @@ public struct AppDatabase: Sendable {
       // Builds before this one skipped it in the tasks they pulled.
       try SyncTables.reconcile(in: db)
     }
+    migrator.registerMigration("deleters") { db in
+      try SyncTables.addFields(["deletedBy": .text], to: "task", in: db)
+      // Builds before this one skipped it in the tasks they pulled.
+      try SyncTables.reconcile(in: db)
+    }
     return migrator
   }
 }

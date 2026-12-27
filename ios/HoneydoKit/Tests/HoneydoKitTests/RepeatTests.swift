@@ -830,7 +830,13 @@ struct RepeatModelTests {
       let task = try #require(model.list?.completed.first)
       #expect(task.timesDoneLabel == "Done 1 time" && task.countLabel == nil)
       #expect(model.lastDone(task) == "Today")
-      #expect(model.nextDay(of: task) == "Tue, Jan 5")
+      let question = model.deletion(of: task)
+      #expect(question.title == "Delete \u{201C}Trash\u{201D}?" && question.offersTurn)
+      #expect(
+        question.message
+          == "Deleting this one moves it to Tue, Jan 5. "
+          + "If you delete all of them, either of you can put them back for 30 days."
+      )
       model.deleteTurn(task)
       #expect(model.failure == nil)
       #expect(try household.task("Trash").due == on("2027-01-05"))
@@ -947,7 +953,10 @@ struct RepeatFormTests {
       try household.check("Trash")
 
       let again = form(household, try household.task("Trash"))
-      #expect(again.task?.datesDone == [noon] && again.nextDay == "Fri, Jan 8")
+      #expect(again.task?.datesDone == [noon])
+      #expect(
+        again.deletion?.message.hasPrefix("Deleting this one moves it to Fri, Jan 8. ") == true
+      )
       again.deleteTurn()
       #expect(again.failure == nil)
       #expect(try household.task("Trash").due == on("2027-01-08"))

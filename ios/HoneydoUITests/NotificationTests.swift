@@ -34,25 +34,28 @@ final class NotificationTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Notify"].exists)
     XCTAssertFalse(app.switches["Right now"].exists)
     XCTAssertFalse(app.switches["When it's done"].exists)
-    // Return ends typing, which leaves the whole form on screen.
+    // Return ends typing, whose keyboard would cover much of the form.
     app.typeText("\n")
     app.putOnList("Sam's")
     XCTAssertTrue(app.staticTexts["Notify Sam"].waitForExistence(timeout: 10))
-    let whenDue = app.switches["When it's due, Add a due time to use this."]
+    try app.performHoneydoAudit(pushedOff: [
+      "Repeat", "Notify Sam", "When it starts", "Add a start time to use this.", "When it's due",
+      "Add a due time to use this.",
+    ])
+    let whenDue = app.formSwitch("When it's due, Add a due time to use this.")
     XCTAssertFalse(whenDue.isEnabled)
     XCTAssertEqual(whenDue.text, "0")
-    try app.performHoneydoAudit(pushedOff: [
-      "When it's due", "Add a due time to use this.", "At another time", "Right now", "Notify Me",
-      "When it's done",
-    ])
     app.flip("Due Date")
     app.flip("Due Time")
     XCTAssertEqual(app.formSwitch("When it's due").text, "1")
     app.flip("At another time")
     let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Time, Mon'")).firstMatch
+    app.reveal(time)
     XCTAssertTrue(time.label.contains("1:00"), time.label)
     time.tap()
-    app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "3")
+    let hour = app.pickerWheels.element(boundBy: 1)
+    app.reveal(hour)
+    hour.adjust(toPickerWheelValue: "3")
     XCTAssertTrue(time.label.contains("3:00"), time.label)
     time.tap()
     app.flip("Right now")

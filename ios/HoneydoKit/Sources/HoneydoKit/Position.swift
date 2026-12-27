@@ -1,8 +1,10 @@
 import AppSync
+import Foundation
 import HoneydoSync
 
 // Where a task goes in its list: decimal digits that never end in 0, whose greatest comes first,
-// compared as text, which orders them as decimal fractions.
+// compared as text, which orders them as decimal fractions. An item of a checklist has one too, but
+// there the least comes first, so what goes last takes a key made to go on top.
 enum Position {
   // The digits of a time in milliseconds, which a key made to go on top begins with.
   private static let timeDigits = 13
@@ -58,6 +60,62 @@ enum Position {
       carry /= 10
     }
     return key.map(String.init).joined()
+  }
+
+  // The same for this many keys in one gap, the least of them first.
+  private static func between(
+    _ below: String,
+    _ above: String,
+    count: Int,
+    using random: inout some RandomNumberGenerator
+  ) -> [String]? {
+    guard count > 0 else { return [] }
+    // Halving the gap keeps the keys short.
+    guard let middle = between(below, above, using: &random),
+      let lower = between(below, middle, count: count / 2, using: &random),
+      let upper = between(middle, above, count: count - 1 - count / 2, using: &random)
+    else { return nil }
+    return lower + [middle] + upper
+  }
+
+  // Keys that give a checklist this order, whose items but the `placed` ones have the keys in `held` and
+  // are in their order. Only the placed ones get new keys, unless one would be too long, when all do.
+  // Those at the end begin with the action's time, so items that two phones add there settle as if they
+  // had been added in turn.
+  static func placing(
+    _ placed: Set<UUID>,
+    in order: [UUID],
+    among held: [UUID: String],
+    at time: Int,
+    using random: inout some RandomNumberGenerator
+  ) -> [UUID: String] {
+    var keys: [UUID: String] = [:]
+    var below = ""
+    var rest = order[...]
+    while let first = rest.first {
+      let run = rest.prefix(while: placed.contains)
+      guard !run.isEmpty else {
+        below = held[first, default: ""]
+        rest.removeFirst()
+        continue
+      }
+      rest.removeFirst(run.count)
+      let new: [String]
+      if let next = rest.first {
+        guard
+          let between = between(below, held[next, default: ""], count: run.count, using: &random)
+        else {
+          let top = held.values.max() ?? ""
+          let all = onTop(order.count, of: top, at: time, using: &random)
+          return Dictionary(uniqueKeysWithValues: zip(order, all.reversed()))
+        }
+        new = between
+      } else {
+        new = onTop(run.count, of: below, at: time, using: &random).reversed()
+      }
+      for (id, key) in zip(run, new) { keys[id] = key }
+    }
+    return keys
   }
 
   private static func digits(_ key: String) -> [Int] {

@@ -10,14 +10,19 @@ public struct Household: Sendable {
   public enum Failure: Error, Equatable, LocalizedError {
     case invalidTitle
     case invalidNote
+    case invalidItem
     // The task was deleted, as by another phone, or never existed.
     case missing
+    // The same of an item of its checklist.
+    case missingItem
 
     public var errorDescription: String? {
       switch self {
       case .invalidTitle: "That title is empty or too long."
       case .invalidNote: "That note is too long."
+      case .invalidItem: "An item of that checklist is too long."
       case .missing: "That task is no longer there."
+      case .missingItem: "That item is no longer there."
       }
     }
   }

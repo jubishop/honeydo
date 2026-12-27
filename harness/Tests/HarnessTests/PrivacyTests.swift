@@ -20,6 +20,11 @@ struct PrivacyTests {
       let actions: [@Sendable () throws -> Void] = [
         { try ben.add("Gift", to: .second, isPrivate: true) },
         { try ben.edit("Gift") { $0.note = "The blue one" } },
+        { try ben.edit("Gift") { $0.checklist = [TaskDraft.Item(text: "Wrap it")] } },
+        {
+          let gift = try ben.task("Gift")
+          try ben.household.setChecked(#require(gift.checklist.first).id, of: gift.id, true)
+        },
         { try ben.drag("Gift", before: nil) },
         { try ben.edit("Gift") { $0.due = Due(at: minute(60)) } },
         { try ben.household.sortByDue(.second) },

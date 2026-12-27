@@ -20,6 +20,8 @@ public final class TaskFormModel: Identifiable {
   public private(set) var isOpeningPhoto = false
   // The task's photo on this phone, which shows until the person changes it.
   private var savedPhoto: TaskPhoto?
+  // Whether each of the task's saved items is checked off on this phone.
+  var checks: [UUID: Bool] = [:]
   // The task being edited as the form opened, or nil for a new one.
   public let task: TaskItem?
   let original: TaskDraft
@@ -48,8 +50,8 @@ public final class TaskFormModel: Identifiable {
     self.task = task
     original = task.map { TaskDraft($0, for: viewer.person) } ?? TaskDraft(list: list)
     draft = original
-    savedPhoto = task?.photo
     self.onClose = onClose
+    if let task { follow(task) }
   }
 
   public var isNew: Bool { task == nil }
@@ -240,17 +242,24 @@ public final class TaskFormModel: Identifiable {
     draft.photo = savedPhoto == nil ? nil : .remove
   }
 
-  // Follows the photo of the task being edited as `find` has it now, since one can arrive from the
-  // server, or change on another phone, while the form is open.
-  func followPhoto(_ find: (UUID) -> TaskItem?) {
+  // Follows the photo and the checks of the task being edited as `find` has them now, since a photo can
+  // arrive from the server, or either change on another phone, while the form is open.
+  func follow(_ find: (UUID) -> TaskItem?) {
     guard let task, let now = find(task.id) else { return }
+    follow(now)
+  }
+
+  private func follow(_ now: TaskItem) {
     savedPhoto = now.photo
+    for item in now.checklist { checks[item.id] = item.isChecked }
   }
 
   // Whether closing the form would lose something, as a picture that is still being read.
   public var hasChanges: Bool { draft.settled(over: original) != original || isOpeningPhoto }
 
-  public var canSave: Bool { draft.hasValidTitle && draft.hasValidNote && !isOpeningPhoto }
+  public var canSave: Bool {
+    draft.hasValidTitle && draft.hasValidNote && draft.hasValidItems && !isOpeningPhoto
+  }
 
   public func save() {
     guard canSave else { return }

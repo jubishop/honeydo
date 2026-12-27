@@ -262,7 +262,7 @@ struct ListModelTests {
       #expect(try model.moves(of: household.task("Two")) == [.up, .down, .toTop, .toBottom])
       #expect(try model.moves(of: household.task("Three")) == [.up, .toTop])
       for (move, order) in [
-        (ListModel.Move.down, ["Two", "One", "Three"]), (.toBottom, ["Two", "Three", "One"]),
+        (Move.down, ["Two", "One", "Three"]), (.toBottom, ["Two", "Three", "One"]),
         (.up, ["Two", "One", "Three"]), (.toTop, ["One", "Two", "Three"]),
       ] {
         try model.move(household.task("One"), move)
@@ -275,6 +275,23 @@ struct ListModelTests {
       let below = try household.open(.second)[1]
       try model.move(household.task(below), .up)
       #expect(try household.open(.second).first == below)
+    }
+  }
+
+  // A drag reports where the task was and which place it goes before, of those on the list as it was.
+  @Test func aDragMovesATaskToAnyPlace() throws {
+    try withHousehold { household, _ in
+      for title in ["Three", "Two", "One"] { try household.add(title) }
+      let model = opened(household)
+      for (from, to, order) in [
+        (0, 3, ["Two", "Three", "One"]), (2, 0, ["One", "Two", "Three"]),
+        (1, 1, ["One", "Two", "Three"]), (1, 2, ["One", "Two", "Three"]),
+        (0, 2, ["Two", "One", "Three"]),
+      ] {
+        model.moveTask(at: [from], to: to)
+        #expect(try household.open(.owner) == order, "\(from) to \(to)")
+        model.timeChanged()
+      }
     }
   }
 

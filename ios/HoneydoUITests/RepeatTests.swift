@@ -22,6 +22,7 @@ final class RepeatTests: XCTestCase {
     app.choose("Alex")
     app.startTask("Take out the trash")
     app.repeatTask("On a schedule")
+    app.reveal(app.buttons["Tuesday"])
     XCTAssertTrue(app.buttons["Tuesday"].isSelected)
     app.expectSummary("Due every Tuesday.")
     app.pick("Do every one", for: "If one is missed")
@@ -111,14 +112,18 @@ final class RepeatFormTests: XCTestCase {
     app.choose("Alex")
     app.startTask("Change the filters")
     app.repeatTask("On a schedule")
+    app.reveal(app.buttons["Friday"])
     app.buttons["Friday"].tap()
     app.expectSummary("Due every Tuesday and Friday.")
+    app.scrollRepeat(to: 420)
     try app.auditRepeat()
 
     app.setInterval(1, "month")
+    app.reveal(app.buttons["Last day"])
     app.buttons["Last day"].tap()
     app.buttons["22"].tap()
     app.expectSummary("Due on the last day of every month.")
+    app.scrollRepeat(to: 440)
     XCTAssertTrue(app.buttons["Date, Dec 31, 2026"].exists)
     try app.auditRepeat()
     app.finishForm("Add")
@@ -169,6 +174,7 @@ final class RepeatYearlyTests: XCTestCase {
     // Opened again, since the audit finds the text of a calendar that has closed clipped.
     app.edit("Change the filters")
     app.expectSummary("Due every 2 years on December 22 and December 24.")
+    app.scrollRepeat(to: 460)
     try app.auditRepeat()
     app.buttons["Remove Dec 22"].tap()
     app.expectSummary("Due every 2 years on December 24.")
@@ -178,6 +184,7 @@ final class RepeatYearlyTests: XCTestCase {
     app.setInterval(3, "years")
     app.expectSummary("Due 3 years after it's checked off.")
     XCTAssertFalse(app.buttons["Add Date"].exists)
+    app.scrollRepeat(to: 500)
     try app.auditRepeat()
     app.finishForm("Save")
     XCTAssertTrue(
@@ -245,15 +252,23 @@ extension XCUIApplication {
     XCTAssertTrue(staticTexts[text].waitForExistence(timeout: 10), line: line)
   }
 
+  // Scrolls the form until its choice of how to repeat is at this height.
+  @MainActor
+  fileprivate func scrollRepeat(to height: CGFloat) {
+    scroll(segmentedControls.buttons["Never"], to: height)
+  }
+
   @MainActor
   fileprivate func auditRepeat() throws {
     let below = [
-      "If one is missed", "Keep it overdue", "Move to the new date", "Do every one", "Remove",
+      "After", "If one is missed", "Keep it overdue", "Move to the new date", "Do every one",
+      "Remove",
       "Add Date", "Notify", "When it starts", "Add a start time to use this.", "When it's due",
       "Add a due time to use this.", "At another time", "Private", "Sam can't see a private task.",
     ]
+    // The summary, the dates, and the interval, such as "3 years".
     let words = staticTexts.allElementsBoundByIndex.map(\.label)
-      .filter { $0.hasPrefix("Due ") || $0.hasPrefix("Dec ") }
+      .filter { $0.hasPrefix("Due ") || $0.hasPrefix("Dec ") || $0.first?.isNumber == true }
     try performHoneydoAudit(pushedOff: Set(below + words))
   }
 }

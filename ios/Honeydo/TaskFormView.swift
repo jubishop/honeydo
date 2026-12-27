@@ -13,6 +13,10 @@ struct TaskFormView: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
+    ScrollViewReader { form($0) }
+  }
+
+  private func form(_ scroll: ScrollViewProxy) -> some View {
     // Editing ends before the history opens, so nothing brings the keyboard back as it closes.
     NavigationStack(
       path: Binding(
@@ -50,6 +54,7 @@ struct TaskFormView: View {
           if let assigner = model.assigner { detail("From", assigner) }
           if let task = model.task { HistoryRow(task: task) }
         }
+        ChecklistSection(model: model) { scroll.scrollTo($0) }
         TaskPhotoSection(model: model)
         Section {
           Toggle("Start Date", isOn: $model.hasStartDate)

@@ -23,10 +23,20 @@ struct ValidationTests {
     .object(["done": .array(done), "undo": .array(undo)])
   }
 
+  // A checklist of one item with these fields.
+  private static func checklist(_ fields: [String: JSONValue]) -> JSONValue {
+    .object([
+      "8B000000-0000-4000-8000-000000000000": .object(
+        fields.mapValues { .object(["value": $0, "clock": .string(clock)]) }
+      )
+    ])
+  }
+
+  private static let clock = "5:0:1A000000-0000-4000-8000-000000000000"
+
   // Why the server refuses a write of one field, or nil when it takes it. Every write here is of
   // some of a task's fields, to one the server lacks, which a phone may push too.
   private static func reason(_ field: String, _ value: JSONValue) -> RejectionReason? {
-    let clock = "5:0:1A000000-0000-4000-8000-000000000000"
     let wire = WireRecord(
       type: "task",
       id: "7A000000-0000-4000-8000-000000000000",
@@ -69,11 +79,17 @@ struct ValidationTests {
             .object([
               "start": .integer(3), "due": .string("2026-12-25"), "notifyAt": .integer(4),
               "movedFrom": .string("2026-12-22"), "usual": .object(["start": .null]),
-              "position": .string("5"), "completedBy": owner,
+              "position": .string("5"), "completedBy": owner, "checked": .array([owner]),
             ])
           ]
         )
       ),
+      ("checklist", .object([:])),
+      (
+        "checklist",
+        checklist(["text": .string(text(200)), "done": .bool(true), "position": .string("5")])
+      ),
+      ("checklist", .object(["8B000000-0000-4000-8000-000000000000": .string(clock)])),
       ("photo", .string(photo)), ("photo", .null),
       ("completedAt", .integer(1_798_156_800_000)), ("completedAt", .null), ("completedBy", owner),
       ("notifyWhenStarts", .bool(true)), ("notifyWhenDue", .bool(true)),
@@ -95,6 +111,9 @@ struct ValidationTests {
       ("completedBy", stranger), ("deletedBy", stranger),
       ("position", .string("0")), ("position", .string("1798156800000500000")),
       ("position", .string(String(repeating: "9", count: 101))),
+      ("checklist", checklist(["text": .string(" ")])),
+      ("checklist", checklist(["text": .string(text(201))])),
+      ("checklist", checklist(["position": .string("50")])),
     ] as [(String, JSONValue)]
   )
   func refusesOutsideTheLimits(_ field: String, _ value: JSONValue) {
@@ -124,6 +143,8 @@ struct ValidationTests {
       ("history", history([.integer(5)], [.object(["movedFrom": .integer(3)])])),
       ("history", history([.integer(5)], [.object(["usual": .object(["due": .bool(true)])])])),
       ("history", history([.integer(5)], [.object(["completedBy": stranger])])),
+      ("history", history([.integer(5)], [.object(["checked": .array([.integer(5)])])])),
+      ("checklist", .null), ("checklist", checklist(["done": .string("yes")])),
       ("completedBy", .null),
       ("photo", .string("photo.jpg")), ("completedAt", .bool(true)),
       ("notifyAt", .string("2026-12-25")), ("snoozedUntil", .string("2026-12-25")),

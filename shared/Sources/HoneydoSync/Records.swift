@@ -63,6 +63,15 @@ extension RecordType {
       .usual: .mutable(.optional(.object)),
       // When a repeating task was done, and what putting it back takes.
       .history: .mutable(.object),
+      // Its checklist. The least position comes first.
+      .checklist: .mutable(
+        .items(
+          upTo: 2 * SyncLimits.checklist,
+          [
+            .text: .name(SyncLimits.item), .done: .bool, .position: .digits(SyncLimits.position),
+          ]
+        )
+      ),
       .photo: .mutable(.optional(.photo)),
       // When it was completed, or null while it is open. Checking off a repeating task leaves it null,
       // but an older build does not.
@@ -90,7 +99,10 @@ extension RecordType {
     ]
   ) { record throws(RejectionReason) in
     // No place would be left between a position and the same one with a 0 after it.
-    if record.pushed.string(.position).hasSuffix("0") { throw .outsideLimits }
+    let positions =
+      [record.pushed.string(.position)]
+      + record.pushed.items(.checklist).values.map { $0.string(.position) }
+    if positions.contains(where: { $0.hasSuffix("0") }) { throw .outsideLimits }
     if record.pushed.value(.repeats) != .null, record.pushed.repeats == nil { throw .invalidValue }
     if record.pushed.integer(.movedFrom) != nil { throw .invalidValue }
     if case .object(let members) = record.pushed.value(.usual), Turn.dates(in: members) == nil {
@@ -116,6 +128,10 @@ extension FieldName {
   public static let movedFrom: FieldName = "movedFrom"
   public static let usual: FieldName = "usual"
   public static let history: FieldName = "history"
+  public static let checklist: FieldName = "checklist"
+  // An item's own fields, beside its position.
+  public static let text: FieldName = "text"
+  public static let done: FieldName = "done"
   public static let photo: FieldName = "photo"
   public static let completedAt: FieldName = "completedAt"
   public static let completedBy: FieldName = "completedBy"

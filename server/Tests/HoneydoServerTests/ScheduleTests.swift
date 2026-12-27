@@ -31,6 +31,37 @@ struct ScheduleTests {
     }
   }
 
+  // Checking off every item tells nobody, not even whoever assigned the task, and leaves the badge alone.
+  @Test func aChecklistNotifiesNobody() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let (task, item) = (UUID(), UUID())
+        func write(_ fields: [FieldName: FieldValue], by phone: Phone) async throws {
+          let clock = SyncClock(time: run.clock.time, counter: 0, phone: phone.id)
+          let held = SyncItem.held(fields.mapValues { SyncField($0, clock: clock) })
+          try await phone.edit(task, at: run.clock.time, [.checklist: .items([item: held])])
+        }
+        try await run.ann.assign(
+          task,
+          "Pack",
+          to: .second,
+          at: noon,
+          [.due: .string("2026-12-25"), .notifyWhenDone: .bool(true)]
+        )
+        try await run.expectSent(["Ben: (1)"])
+        run.advance(by: 1)
+        try await write([.text: .string("Passports"), .position: .string("5")], by: run.ann)
+        run.advance(by: 1)
+        try await write([.done: .bool(true)], by: run.ben)
+        try await run.expectSent([])
+        run.advance(by: 1)
+        try await run.ben.complete(task, at: run.clock.time)
+        try await run.expectSent(["Ann: Ben finished a task / Pack (0)"])
+      }
+    }
+  }
+
   // Once, and a snooze repeats it. Assigning a task that is still to start tells its person at once.
   @Test func aStartTimeNotifiesWhoseListItIsOn() async throws {
     try await NotifiedHousehold.with { household in

@@ -15,10 +15,19 @@ struct HistoryTests {
   @Test func readsAsItWasWritten() {
     var history = History()
     #expect(History(history.value) == history)
-    history.add(time(1), undo: History.Undo(turn: Self.turn, position: "5", completer: .second))
-    history.add(time(2), undo: History.Undo(turn: Turn()))
+    history.add(
+      time(1),
+      undo: History.Undo(
+        turn: Self.turn,
+        position: "5",
+        completer: .second,
+        checked: [Install.owners.id, Install.seconds.id]
+      )
+    )
+    history.add(time(2), undo: History.Undo(turn: Turn(), checked: []))
+    history.add(time(3), undo: History.Undo(turn: Turn()))
     #expect(History(history.value) == history)
-    #expect(history.done == [time(1), time(2)])
+    #expect(history.done == [time(1), time(2), time(3)])
   }
 
   // The latest first, each with the dates it had.
@@ -36,21 +45,24 @@ struct HistoryTests {
     #expect(history == History())
   }
 
-  // The whole field goes with each one, so it has to stay far below what a push may hold.
+  // The whole field goes with each one, so it has to stay far below what a push may hold, with a full
+  // checklist too.
   @Test func tenYearsOfDailyTimesFitInAPush() throws {
     var history = History()
+    let checked = Set((0..<SyncLimits.checklist).map { _ in UUID() })
     for day in 0..<3_653 {
       history.add(
         time(day * 1_440),
         undo: History.Undo(
           turn: Self.turn,
           position: String(repeating: "9", count: 100),
-          completer: .owner
+          completer: .owner,
+          checked: checked
         )
       )
     }
     let size = try JSONEncoder().encode(JSONValue(history.value)).count
-    #expect(size < SyncLimits.pushBytes / 16)
+    #expect(size < SyncLimits.pushBytes / 8)
   }
 
   // An older build completes a repeating task as an ordinary one, which is one more time.

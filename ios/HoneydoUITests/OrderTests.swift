@@ -36,4 +36,23 @@ final class OrderTests: XCTestCase {
     // A tap still opens a row that can be dragged.
     again.edit("Water the plants")
   }
+
+  // A task let go outside the list goes back, and the list, which holds still during a drag, follows
+  // changes again.
+  @MainActor
+  func testADropOutsideTheListMovesNothing() throws {
+    let app = XCUIApplication.honeydo()
+    app.choose("Alex")
+    for title in ["Wash the car", "Water the plants"] { app.addTask(title) }
+    app.task("Wash the car")
+      .press(
+        forDuration: 1,
+        thenDragTo: app.navigationBars.firstMatch,
+        withVelocity: XCUIGestureVelocity(30),
+        thenHoldForDuration: 0.5
+      )
+    app.waitForTasks(["Water the plants", "Wash the car"])
+    app.buttons["Complete Water the plants"].tap()
+    app.waitForTasks(["Wash the car"])
+  }
 }

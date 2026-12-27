@@ -22,7 +22,7 @@ public final class TaskFormModel: Identifiable {
   private var savedPhoto: TaskPhoto?
   // The task being edited as the form opened, or nil for a new one.
   public let task: TaskItem?
-  private let original: TaskDraft
+  let original: TaskDraft
   private let viewer: Viewer
   let household: Household
   // The day that the person chose for a repeating task, from which its schedule picks the first, or nil
@@ -30,8 +30,8 @@ public final class TaskFormModel: Identifiable {
   @ObservationIgnored var chosenDay: Day?
   // The last rule of each way to repeat that the person left, for coming back to it.
   @ObservationIgnored var leftRules: [Repeats: RepeatRule] = [:]
-  // The day that the schedule among those gave the turn.
-  @ObservationIgnored var leftDay: Day?
+  // The turn as it was on the schedule among those.
+  @ObservationIgnored var leftTurn = Turn()
   // Closes the form, or nil once a change has. A second tap can come before the form leaves the
   // screen, and changes nothing.
   @ObservationIgnored private var onClose: (@MainActor () -> Void)?
@@ -252,7 +252,7 @@ public final class TaskFormModel: Identifiable {
   }
 
   // Whether closing the form would lose something, as a picture that is still being read.
-  public var hasChanges: Bool { draft != original || isOpeningPhoto }
+  public var hasChanges: Bool { draft.settled(over: original) != original || isOpeningPhoto }
 
   public var canSave: Bool { draft.hasValidTitle && draft.hasValidNote && !isOpeningPhoto }
 

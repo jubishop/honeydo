@@ -260,6 +260,48 @@ struct RepeatRuleTests {
     #expect(rule.next(after: turn, doneAt: time("\(done) 12:00")) == Turn(due: on(next)))
   }
 
+  // Trash of Tuesday at 5:00 PM, moved to the day before, or to a later one than the next, which are the
+  // same for later turns. Its start and reminder were left alone, or changed for that turn alone.
+  @Test(arguments: ["2026-12-28 17:00", "2027-01-07 17:00"], RepeatRule.Missed.allCases)
+  func aMovedTurnLeavesTheOtherDatesOfLaterOnes(to: String, missed: RepeatRule.Missed) {
+    let rule = schedule(tuesdays, missed)
+    func turn(_ sunday: String, _ monday: String, due: Due) -> Turn {
+      Turn(start: on(sunday), due: due, notifyAt: time("\(monday) 12:00").milliseconds)
+    }
+    let usual = turn("2026-12-27", "2026-12-28", due: at("2026-12-29 17:00"))
+    let alone = rule.changed(
+      usual,
+      to: Turn(start: usual.start, due: at(to), notifyAt: usual.notifyAt)
+    )
+    #expect(alone.movedFrom == day("2026-12-29"))
+    let others = rule.changed(usual, to: Turn(due: on("2026-12-28"), notifyAt: usual.notifyAt))
+    let done = time("\(to.prefix(10)) 12:00")
+    let next =
+      to < "2027"
+      ? turn("2027-01-03", "2027-01-04", due: at("2027-01-05 17:00"))
+      : turn("2027-01-10", "2027-01-11", due: at("2027-01-12 17:00"))
+    #expect(rule.next(after: alone, doneAt: done) == next)
+    for moved in [alone, others] {
+      #expect(rule.usual(of: moved) == usual)
+      let later = Array(rule.stays(from: moved).prefix(2).map(\.turn))
+      #expect(later.first == moved)
+      #expect(later.dropFirst().allSatisfy { rule.usual(of: $0) == $0 && $0.due?.isTime == true })
+    }
+  }
+
+  // A due date that comes or goes is no move, and later turns do as the turn does then.
+  @Test func aDueDateThatComesOrGoesIsForLaterTurnsToo() {
+    let rule = schedule(tuesdays)
+    let done = time("2026-12-29 12:00")
+    let both = Turn(start: on("2026-12-27"), due: on("2026-12-29"))
+    let start = rule.changed(both, to: Turn(start: on("2026-12-27")))
+    #expect(rule.next(after: start, doneAt: done) == Turn(start: on("2027-01-05")))
+    let due = rule.changed(start, to: Turn(start: on("2026-12-27"), due: on("2026-12-30")))
+    #expect(
+      rule.next(after: due, doneAt: done) == Turn(start: on("2027-01-02"), due: on("2027-01-05"))
+    )
+  }
+
   // One that an older build moved, which keeps no other day than the one it is on.
   @Test func aTurnMovedByAnOlderBuildCountsFromItsDate() {
     let done = time("2026-12-23 12:00")

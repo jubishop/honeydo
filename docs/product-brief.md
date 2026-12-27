@@ -178,6 +178,12 @@ The rest is the agent's. For the dates:
   again that Tuesday, and a task due every 2 weeks on Friday, moved to the Monday
   after, is next due 2 weeks from the Friday. But a schedule set or changed in the
   same edit begins at the chosen date, if that is one of its days.
+- **What changes along with the day** is for that turn alone too: a due time, a
+  start, or "At another time" that is set, changed, or removed in the same edit.
+  Later turns keep the usual ones. So trash that starts on Sunday and reminds on
+  Monday at noon still does so the week after its Tuesday was moved to Monday.
+- **What changes on its own,** with the day left alone, carries over to later
+  turns: its new time, and if its day changed, its new distance from the date.
 - **Clock times hold:** the rule keeps the time zone it was set in, and its dates
   are worked out there, so 5:00 PM stays 5:00 PM when the clocks change.
 

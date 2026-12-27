@@ -45,6 +45,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   let notifyAt: Int?
   // The day that a repeating task's schedule gave the turn it is on, when someone moved that.
   let movedFrom: Day?
+  // The dates that later turns go on from in place of that one's, or empty for the same.
+  let usual: [FieldName: FieldValue]
   // When a missed turn next makes way for another or adds to it, or nil when that takes an edit.
   let nextTurn: Date?
 
@@ -68,7 +70,9 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   // When a repeating task was done, the latest first.
   public var datesDone: [Date] { timesDone.reversed().map(Date.init(milliseconds:)) }
 
-  var turn: Turn { Turn(start: start, due: due, notifyAt: notifyAt, movedFrom: movedFrom) }
+  var turn: Turn {
+    Turn(start: start, due: due, notifyAt: notifyAt, movedFrom: movedFrom, usual: usual)
+  }
 
   // Whether it is still to start, and so waits apart from its list.
   func isWaiting(at now: Date, in calendar: Calendar) -> Bool {
@@ -95,7 +99,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     let (written, rule) = (record.writtenTurn, record.repeats)
     let turn = rule?.current(written, at: now) ?? written
     (start, due, notifyAt) = (turn.start, turn.due, turn.notifyAt)
-    movedFrom = turn.movedFrom
+    (movedFrom, usual) = (turn.movedFrom, turn.usual)
     repeats = rule
     countToDo = rule?.countToDo(from: written, at: now) ?? 1
     nextTurn = rule?.nextChange(from: written, after: now)

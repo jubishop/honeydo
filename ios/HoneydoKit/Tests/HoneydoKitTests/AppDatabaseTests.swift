@@ -27,9 +27,10 @@ struct AppDatabaseTests {
     }
   }
 
-  // The builds before start dates, repeating tasks, and the days that turns were moved from, whose
-  // last migrations these are, kept their tasks without them, so the phone pulls them all again.
-  @Test(arguments: ["personNames", "starts", "repeats"])
+  // The builds before start dates, repeating tasks, the days that turns were moved from, and what later
+  // turns have in place of a moved one's dates, whose last migrations these are, kept their tasks
+  // without them, so the phone pulls them all again.
+  @Test(arguments: ["personNames", "starts", "repeats", "movedTurns"])
   func anUpdateBringsTheNewFieldsOfTasksThePhoneHeld(migration: String) throws {
     let queue = try DatabaseQueue()
     try AppDatabase.migrator.migrate(queue, upTo: migration)

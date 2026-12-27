@@ -117,8 +117,8 @@ extension SyncRecord {
   // its time, reminds nobody.
   //
   // A repeating task whose missed turns make way for the next, or add up, calls for those of each
-  // turn that hasn't made way, up to the next one with none that has come. `next` is when to work them
-  // out again.
+  // turn that hasn't made way, up to the next one with none that has come, or the one after a moved
+  // turn. `next` is when to work them out again.
   func reminders(since restore: Int, at now: Int) -> (all: [Int: Reminder], next: Int?) {
     guard isOpen else { return ([:], nil) }
     let (written, rule) = (writtenTurn, repeats)
@@ -143,7 +143,7 @@ extension SyncRecord {
       for (kind, time, resting) in times where end.map({ time < $0.milliseconds }) ?? true {
         // The dates of a later turn rest on all of the first one's.
         let others: [FieldName] =
-          turn == written ? [] : [.start, .due, .notifyAt, .movedFrom, .repeats]
+          turn == written ? [] : Turn.dates + [.movedFrom, .usual, .repeats]
         remind(kind, of: day, at: time, resting: resting + others)
       }
       return times.map(\.time).min()
@@ -159,11 +159,11 @@ extension SyncRecord {
     var next = rule.nextChange(from: written, after: Date(milliseconds: now))?.milliseconds
     for stay in rule.stays(from: written) {
       if let end = stay.ends, end.milliseconds <= now { continue }
-      guard let first = remind(of: stay.turn, on: stay.day, until: stay.ends) else { break }
-      guard first <= now else {
-        next = min(first, next ?? first)
-        break
-      }
+      let first = remind(of: stay.turn, on: stay.day, until: stay.ends)
+      if let first, first > now { next = min(first, next ?? first) }
+      // The times of one that was moved don't say whether, or when, the next turn has any.
+      guard rule.usual(of: stay.turn) == stay.turn else { continue }
+      guard let first, first <= now else { break }
     }
     if let time = integer(.snoozedUntil), let snoozed = fields[.snoozedUntil]?.clock.time {
       // It is of the last reminder that came before, which can be the next turn's.

@@ -63,7 +63,10 @@ extension Household {
       doneAt: Date(milliseconds: time),
       from: told?.day
     )
-    var values = turn.values.filter { $0.value != .null }
+    // Each date that either turn has. One can be of the turn that was moved alone.
+    var values = turn.values.filter { field, value in
+      value != .null || (Turn.dates.contains(field) && record.value(field) != .null)
+    }
     values[.snoozedUntil] = .null
     // An older build may have completed this turn too.
     values[.completedAt] = .null

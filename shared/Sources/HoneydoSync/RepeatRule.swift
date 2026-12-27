@@ -206,7 +206,7 @@ extension RepeatRule {
   // The first of a schedule's days after a turn on this day. One that was moved still counts from the
   // day that the schedule gave it, and the next comes after both.
   private func day(in days: Days, after turn: Turn, on day: Day) -> Day {
-    var next = self.day(in: days, after: turn.movedFrom ?? day)
+    var next = self.day(in: days, after: self.day(of: usual(of: turn)) ?? day)
     while next <= day { next = self.day(in: days, after: next) }
     return next
   }
@@ -249,13 +249,26 @@ extension RepeatRule {
     return rule.day(in: days, after: day)
   }
 
-  // A turn on another of the schedule's days. Its other dates keep their distance from that, and times
-  // their clock time.
+  // A turn on another of the schedule's days. Its other dates keep the distance from that which they
+  // usually have, and times their clock time.
   public func moved(_ turn: Turn, to day: Day) -> Turn {
+    let turn = usual(of: turn)
     guard let last = self.day(of: turn) else { return Turn(due: .day(day)) }
     let days = day.days(after: last)
-    guard days != 0 else { return Turn(start: turn.start, due: turn.due, notifyAt: turn.notifyAt) }
-    func moved(_ time: Int) -> Int {
+    return Turn(
+      start: moved(turn.start, by: days),
+      due: moved(turn.due, by: days),
+      notifyAt: moved(turn.reminder, by: days)?.time
+    )
+  }
+
+  // A date this many days later, at the same clock time.
+  private func moved(_ date: Due?, by days: Int) -> Due? {
+    switch date {
+    case _ where days == 0: return date
+    case nil: return nil
+    case .day(let day): return .day(day.adding(days: days))
+    case .time(let time):
       // Whole seconds, which a date holds exactly.
       let date = Date(milliseconds: time - time % 1000)
       let clock = calendar.dateComponents([.hour, .minute, .second], from: date)
@@ -271,17 +284,77 @@ extension RepeatRule {
       guard let date = calendar.date(from: parts) else {
         preconditionFailure("The calendar has no \(day.text)")
       }
-      return date.milliseconds + time % 1000
+      return .time(date.milliseconds + time % 1000)
     }
-    func moved(_ date: Due?) -> Due? {
-      switch date {
-      case .day(let day): .day(day.adding(days: days))
-      case .time(let time): .time(moved(time))
-      case nil: nil
-      }
-    }
-    return Turn(start: moved(turn.start), due: moved(turn.due), notifyAt: turn.notifyAt.map(moved))
   }
+}
+
+// What someone who changes a scheduled turn does to later ones.
+extension RepeatRule {
+  // The dates that a turn would have if nobody had moved it, from which later ones are worked out.
+  public func usual(of turn: Turn) -> Turn {
+    var usual = turn.datesAlone
+    if let day = turn.movedFrom, let last = self.day(of: turn) {
+      let date = moved(turn.date, by: day.days(after: last))
+      if turn.due == nil { usual.start = date } else { usual.due = date }
+    }
+    usual.take(turn.usual)
+    return usual
+  }
+
+  // A turn once someone gave it these dates. Another day moves that turn alone, as for a holiday, with
+  // whatever else changed along with it. On its own, a time, a start, or a reminder changes for later
+  // turns too.
+  public func changed(_ turn: Turn, to dates: Turn) -> Turn {
+    let (last, dates) = (turn.datesAlone, dates.datesAlone)
+    guard last != dates else { return turn }
+    var usual = usual(of: turn)
+    guard self.days != nil, let day = day(of: dates), let lastDay = self.day(of: last),
+      let usualDay = self.day(of: usual)
+    else { return dates }
+    // A due date that comes or goes changes which date the repeat sets.
+    if (last.due == nil) != (dates.due == nil) {
+      return self.turn(dates, usually: moved(dates, to: usualDay))
+    }
+    guard day == lastDay else { return self.turn(dates, usually: usual) }
+    // Later turns take its new time, and with another day, its new distance from the date.
+    func later(_ usual: Due?, from last: Due?, to date: Due?) -> Due? {
+      guard let date, date != last else { return date == last ? usual : nil }
+      let own = date.day(in: calendar)
+      var target = usualDay.adding(days: own.days(after: day))
+      if let usual, last?.day(in: calendar) == own { target = usual.day(in: calendar) }
+      return moved(date, by: target.days(after: own))
+    }
+    usual = Turn(
+      start: later(usual.start, from: last.start, to: dates.start),
+      due: later(usual.due, from: last.due, to: dates.due),
+      notifyAt: later(usual.reminder, from: last.reminder, to: dates.reminder)?.time
+    )
+    return self.turn(dates, usually: usual)
+  }
+
+  // A turn as the first of a schedule that begins on its day, when that is one of the schedule's.
+  public func beginning(with turn: Turn) -> Turn {
+    guard let day = day(of: turn), firstDay(from: day) == day else { return turn }
+    return self.turn(turn.datesAlone, usually: moved(turn, to: day))
+  }
+
+  // A turn with these dates, for which later ones go on from others.
+  private func turn(_ dates: Turn, usually usual: Turn) -> Turn {
+    guard usual != dates else { return dates }
+    var turn = dates
+    if let day = day(of: usual), day != self.day(of: dates) { turn.movedFrom = day }
+    turn.usual = usual.values.filter { Turn.dates.contains($0.key) }
+    return turn
+  }
+}
+
+extension Turn {
+  // Without what later turns have in their place.
+  fileprivate var datesAlone: Turn { Turn(start: start, due: due, notifyAt: notifyAt) }
+
+  // The other time to notify, as the others are.
+  fileprivate var reminder: Due? { notifyAt.map(Due.time) }
 }
 
 // How a task's record holds it.

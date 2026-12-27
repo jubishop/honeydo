@@ -15,11 +15,12 @@ extension XCUIApplication {
   // It passes over the contrast of what has scrolled beneath the navigation bar, which blurs it, or
   // partly off the screen.
   //
-  // It fails clipped text and Dynamic Type only on what three runs of the check in a row find. Both
-  // checks lay the screen out at every text size, giving each a fixed moment, and can read a row that
-  // hasn't caught up: on a busy Mac any row, and in the first run after a launch the last row on screen,
-  // whose old text in its new, narrower frame looks clipped. That row can be gone by the time the check
-  // reports it, so that the issue names no element.
+  // It fails clipped text and Dynamic Type only when three runs of the check in a row each find an
+  // issue, though not always the same one, and reports the last run's. Both checks lay the screen out
+  // at every text size, giving each a fixed moment, and can read a row that hasn't caught up: on a
+  // busy Mac any row, and in the first run after a launch the last row on screen, whose old text in
+  // its new, narrower frame looks clipped. That row can be gone by the time the check reports it, so
+  // that the issue names no element.
   //
   // Each issue it reports goes to the test's log and result with its element, since the failure names
   // only the check, and the log of tests that run in parallel leaves out what they print.

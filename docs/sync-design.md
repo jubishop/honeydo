@@ -306,7 +306,7 @@ told it is done.
 | Completed while its assigner edits it | Completed, with the edit |
 | Completed while its assigner deletes it | Gone from both lists. The assigner is told it is done only if the completion reached the server first |
 | Deleted while its assigner edits or completes it | Gone |
-| Completed by both people | Completed at the later time, by whoever that was. The assigner is told only if the other person's completion reached the server first |
+| Completed by both people | Completed at the later time, by whoever that was. The assigner is told, unless their own reached the server first |
 | Assigned back while its first assigner edits it | On the first assigner's list, with the edit. A switch both changed keeps the later write |
 | Assigned back while its first assigner deletes it | Gone |
 | Moved by both people to their own list, as after one had sent it to the other | On the list of whoever moved it last, as their own |
@@ -322,7 +322,7 @@ told it is done.
 | A repeating task checked off while its assigner deletes it | Gone |
 | A turn moved on one phone and checked off on another | Done, and on whichever date was written last, which counts as moved only if the move wrote it |
 | A turn moved on one phone while its start or reminder changes on another | Moved, with the later write of each. Later turns have the change if it is later than the move, and otherwise what was usual before it |
-| One turn checked off on two phones, of one person's or of both | Done once, at the later time, by whoever that was. The assigner is told once, and only if the other person's reached the server first |
+| One turn checked off on two phones, of one person's or of both | Done once, at the later time, by whoever that was. The assigner is told once, or never if their own reached the server first |
 | A repeating task completed by an older build | Checked off as of then, once an updated phone of its person has it, by nobody known. The assigner is told once |
 | Marked done from a notification for a turn that is done by then, or that made way for the next | Nothing changes |
 | Marked done from a notification before the phone hears that its assigner moved the turn | Checked off |

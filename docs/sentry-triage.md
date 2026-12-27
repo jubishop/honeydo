@@ -43,8 +43,9 @@ carry none.
   stands for.
 - **Journal:** every failure also prints one JSON line, which `knight` keeps for
   30 days. Read them as `root` at its tailnet address with
-  `journalctl --namespace=honeydo`, and find a report's by its `requestId`. No
-  other request is logged, a refused one included.
+  `journalctl --namespace=honeydo`. Find a report's by its `requestId`, or when it
+  has none, as for a notification that couldn't be sent, by its event name in the
+  hour before the report. No other request is logged, a refused one included.
 - **Database:** `records` holds each task, with the clock of each field's last
   write, which starts with its time in milliseconds. `devices` holds the phones
   that get notifications, and `notifications` those to come and the last day's.

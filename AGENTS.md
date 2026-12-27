@@ -34,8 +34,7 @@ take precedence over this block and the foundation pages wherever they differ.
 Honeydo is a native iPhone app where the two people of one household keep task
 lists and assign each other tasks, offline-first, with a sync server on the VPS
 `knight`. Read the [product brief](docs/product-brief.md) before product work
-and the [architecture](docs/architecture.md), which says what is built so far,
-before technical work.
+and the [architecture](docs/architecture.md) before technical work.
 
 - **Code:** the app in `ios/` has its own [rules](ios/AGENTS.md) and
   [guide](docs/ios-app.md). This project's Swift outside it, such as `server/`
@@ -49,10 +48,14 @@ before technical work.
   [no second copy](docs/architecture.md#shared-sync-code--2026-12-25).
 - **Commands:** find and record this project's commands in the
   [development workflow](docs/development-workflow.md), not here.
+- **Deployment:** a push to `main` deploys the server. End a commit that changes
+  nothing the release or deploy kit holds, such as one to only the app or tests,
+  with the [skip trailers](docs/development-workflow.md#deployment); one of only
+  Markdown needs none.
 - **Mac checks:** run `bin/check --full` on a Mac before every push that
-  changes `ios/` or a Swift package, Markdown aside. Hosted CI runs on Linux,
-  which can't check formatting or the app, and the push gate refuses such a push
-  without a recorded [Swift check](docs/development-workflow.md#swift-checks).
+  changes `ios/` or a Swift package, Markdown aside. The push gate requires its
+  recorded [Swift check](docs/development-workflow.md#swift-checks), since hosted
+  CI runs on Linux, which can't check formatting, the app, or the harness.
 - **Private details:** this repository is public. Keep secrets, such as the app
   key, in `~/.config/honeydo`. Keep household members' names and contact
   details, and their real tasks, out of commits, docs, issues, tests, and

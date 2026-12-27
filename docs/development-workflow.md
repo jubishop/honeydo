@@ -31,9 +31,10 @@ which on a Mac with Xcode runs `bin/check-ios --reuse`, the
 [Swift checks](#swift-checks). Elsewhere it runs only the
 [shared package](#shared-package)'s and the [server](#server)'s tests. Hosted
 CI's `repository` job does that on Linux, in the `swift:latest` container, so it
-checks neither the formatting nor the app. Its `release` job builds and smoke
-tests the server's [static binary](#static-binary), and its `check` job passes
-only when both others do, before a push to `main` [deploys](#deployment).
+doesn't check the formatting, the app, or the [harness](#harness). Its `release`
+job builds and smoke tests the server's [static binary](#static-binary), and its
+`check` job passes only when both others do, before a push to `main`
+[deploys](#deployment).
 
 ### Swift checks
 

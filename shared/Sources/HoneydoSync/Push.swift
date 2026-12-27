@@ -44,6 +44,20 @@ public enum PushCategory: String, Hashable, Sendable, Codable, CaseIterable {
 // The payload's key for the ID of the task that a notification is about.
 public let pushTaskKey = "taskID"
 
-// Its key for the date of a repeating task's turn, such as "2026-12-25", by which a phone tells whether
-// the task has moved on.
+// The turn of a repeating task that a notification is about, by which a phone tells whether the task has
+// moved on.
+public struct PushTurn: Hashable, Sendable, Codable {
+  public let day: Day
+  // The task's `dateWritten` on the server, which is later than the phone's when the phone has yet to
+  // hear of a change to its dates.
+  public let written: Int
+
+  public init(day: Day, written: Int) {
+    self.day = day
+    self.written = written
+  }
+}
+
+// The payload's keys for its date, such as "2026-12-25", and for when that was written.
 public let pushTurnKey = "turn"
+public let pushWrittenKey = "written"

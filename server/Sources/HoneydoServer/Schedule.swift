@@ -117,7 +117,8 @@ extension SyncRecord {
   // its time, reminds nobody.
   //
   // A repeating task whose missed turns make way for the next, or add up, calls for those of each
-  // turn, up to the next one with none that has come. `next` is when to work them out again.
+  // turn that hasn't made way, up to the next one with none that has come. `next` is when to work them
+  // out again.
   func reminders(since restore: Int, at now: Int) -> (all: [Int: Reminder], next: Int?) {
     guard isOpen else { return ([:], nil) }
     let (written, rule) = (writtenTurn, repeats)
@@ -156,6 +157,7 @@ extension SyncRecord {
     }
     var next = rule.nextChange(from: written, after: Date(milliseconds: now))?.milliseconds
     for stay in rule.stays(from: written) {
+      if let end = stay.ends, end.milliseconds <= now { continue }
       guard let first = remind(of: stay.turn, on: stay.day, until: stay.ends) else { break }
       guard first <= now else {
         next = min(first, next ?? first)
@@ -169,9 +171,11 @@ extension SyncRecord {
   }
 
   // The turn that a notification of a repeating task is about, or nil for an ordinary task's.
-  func turn(of time: Int, at now: Int) -> Day? {
-    reminders(since: 0, at: now).all[time]?.turn
+  func turn(of time: Int, at now: Int) -> PushTurn? {
+    let day =
+      reminders(since: 0, at: now).all[time]?.turn
       ?? repeats?.day(of: turn(at: Date(milliseconds: now)))
+    return day.map { PushTurn(day: $0, written: dateWritten) }
   }
 }
 

@@ -14,7 +14,7 @@ extension Household {
   func perform(
     _ action: NotificationAction,
     on id: UUID,
-    turn: Day? = nil,
+    turn: PushTurn? = nil,
     at time: Date? = nil
   ) throws {
     var store = store
@@ -24,7 +24,7 @@ extension Household {
     }
     try store.edit { edit in
       if let task = try edit.fetch(.task, id) {
-        guard task.awaits(edit.member, on: turn) else { return }
+        guard task.awaits(edit.member, on: turn, at: Date(milliseconds: edit.now)) else { return }
         // Without the whole task, as when it has yet to arrive, a phone can't tell what comes next.
         if action == .done, let rule = task.repeats,
           TaskItem(task, holding: [], at: now) != nil
@@ -58,7 +58,7 @@ extension Household {
     guard notification.category != .done, let person = try Self.person(db),
       let task = try RecordColumns.fetch(.task, id: notification.task, in: db)
     else { return true }
-    return task.awaits(person.id, on: notification.turn)
+    return task.awaits(person.id, on: notification.turn, at: now)
   }
 
   // How many open tasks of the person's own are due today or overdue, for the app's icon, whether or
@@ -78,11 +78,19 @@ extension Household {
 extension SyncRecord {
   // Whether the task is open and on this person's list, as far as the phone knows, with a repeating
   // one's `turn` still to do.
-  fileprivate func awaits(_ person: UUID, on turn: Day?) -> Bool {
+  fileprivate func awaits(_ person: UUID, on turn: PushTurn?, at now: Date) -> Bool {
     guard !deleted, integer(.completedAt) == nil, (id(.list) ?? person) == person else {
       return false
     }
-    guard let turn, let oldest = repeats?.day(of: writtenTurn) else { return true }
-    return turn >= oldest
+    guard let turn, let rule = repeats, let day = rule.day(of: self.turn(at: now)) else {
+      return true
+    }
+    // The phone has yet to hear of the date that the server went by, which can be an earlier one.
+    if turn.written > dateWritten { return true }
+    switch rule.basis {
+    case .schedule: return turn.day >= day
+    // Done early, its next turn can come on the same day or sooner.
+    case .done: return turn == PushTurn(day: day, written: dateWritten)
+    }
   }
 }

@@ -277,7 +277,8 @@ person's list.
 | A repeating task checked off while its assigner withdraws it | Gone |
 | One turn checked off on two phones of the same person's | Done once, at the later time, and the assigner is told once |
 | A repeating task completed by an older build | Checked off as of then, once an updated phone of its person has it, and the assigner is told once |
-| Marked done from a notification for a turn that is done by then | Nothing changes |
+| Marked done from a notification for a turn that is done by then, or that made way for the next | Nothing changes |
+| Marked done from a notification before the phone hears that its assigner moved the turn | Checked off |
 | Made private on one phone and assigned on another of the same person's | Assigned, and so visible |
 | A list dragged on one phone while the other person assigns to it | Both, with the new task above whatever was placed before it was assigned |
 | A list sorted while the other person assigns to it | The new task goes above the sorted ones if it was assigned later, and otherwise right below them |
@@ -413,13 +414,17 @@ retrying until the server has it.
     "category": "REMINDER"
   },
   "taskID": "3F2A6B1C-0D4E-4F5A-9B6C-7D8E9F0A1B2C",
-  "turn": "2026-12-25"
+  "turn": "2026-12-25",
+  "written": 1798000000000
 }
 ```
 
-Only a repeating task's has `turn`, the date of the turn it is about. Once the task
-has moved past that date, the phone clears the notification, and its buttons do
-nothing.
+Only a repeating task's has `turn`, the date of the turn it is about, and
+`written`, the time on the clock of the latest write to its `due` or `start`. Once
+the task has moved past that date, the phone clears the notification, and its
+buttons do nothing. A task that repeats after it's done can go to the same date or
+an earlier one, so there any later write does the same. While the phone's own write
+is older than `written`, it has yet to hear of a new date, and the buttons work.
 
 | Notification | Title | Body | Category | Buttons |
 | --- | --- | --- | --- | --- |

@@ -262,7 +262,7 @@ public final class NotificationsModel {
   public func perform(
     _ action: NotificationAction,
     on task: UUID,
-    turn: Day? = nil
+    turn: PushTurn? = nil
   ) async {
     do {
       try household.perform(action, on: task, turn: turn)

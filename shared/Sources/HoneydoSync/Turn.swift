@@ -34,6 +34,9 @@ extension SyncRecord {
     Turn(start: Due(value(.start)), due: Due(value(.due)), notifyAt: integer(.notifyAt))
   }
 
+  // When the date that a repeat sets was last written, in milliseconds since the Unix epoch.
+  public var dateWritten: Int { [.due, .start].compactMap { fields[$0]?.clock.time }.max() ?? 0 }
+
   // The dates the task has at a time.
   public func turn(at now: Date) -> Turn { repeats?.current(writtenTurn, at: now) ?? writtenTurn }
 

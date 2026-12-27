@@ -192,6 +192,36 @@ struct RepeatTests {
     }
   }
 
+  // One that the next has taken the place of is no news either, though its day isn't over.
+  @Test func aTurnThatMadeWayWhileTheServerWasDownNotifiesNobody() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        try await run.ann.add(
+          UUID(),
+          "Water",
+          at: noon,
+          [
+            .due: .integer(noon + hour), .notifyWhenDue: .bool(true),
+            .repeats: RepeatRule(
+              every: 1,
+              .schedule(.any, missed: .move),
+              zone: "America/Los_Angeles"
+            )
+            .value,
+          ]
+        )
+        try await run.expectSent([])
+      }
+      household.clock.advance(to: noon + day - hour)
+      try await household.session { run in
+        try await run.expectSent([])
+        run.advance(by: 2 * hour)
+        try await run.expectSent(["Ann: Water / Due now (1)"])
+      }
+    }
+  }
+
   // Doing the oldest of several leaves one whose time has passed, which is no news.
   @Test func aTurnThatIsStillLateAfterACheckOffNotifiesNobody() async throws {
     try await NotifiedHousehold.with { household in

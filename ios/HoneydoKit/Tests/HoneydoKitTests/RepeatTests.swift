@@ -47,6 +47,16 @@ extension Household {
   fileprivate func check(_ title: String, _ completed: Bool = true) throws {
     try setCompleted(task(title).id, completed)
   }
+
+  // A task's turn on this day, as a notification sent now names it.
+  fileprivate func turn(_ day: String, of title: String) throws -> PushTurn {
+    PushTurn(day: try #require(Day(day)), written: try record(title).dateWritten)
+  }
+
+  fileprivate func isCurrent(_ turn: PushTurn, of title: String) throws -> Bool {
+    let content = NotificationContent(category: .reminder, task: try task(title).id, turn: turn)
+    return try store.read { try isCurrent(content, in: $0) }
+  }
 }
 
 // Repeating tasks on a phone that Alex uses. It is Friday, December 25, 2026, at noon.
@@ -285,10 +295,10 @@ struct RepeatTests {
     try withHousehold { household, _ in
       try household.addRepeating("Trash", trash)
       let task = try household.task("Trash").id
-      let (first, second) = (Day("2026-12-22"), Day("2026-12-29"))
-      func isCurrent(_ turn: Day?) throws -> Bool {
-        let notification = NotificationContent(category: .reminder, task: task, turn: turn)
-        return try household.store.read { try household.isCurrent(notification, in: $0) }
+      let first = try household.turn("2026-12-22", of: "Trash")
+      let second = try household.turn("2026-12-29", of: "Trash")
+      func isCurrent(_ turn: PushTurn) throws -> Bool {
+        try household.isCurrent(turn, of: "Trash")
       }
       #expect(try isCurrent(first) && isCurrent(second))
       try household.perform(.done, on: task, turn: first)
@@ -306,6 +316,63 @@ struct RepeatTests {
       try household.perform(.done, on: task, turn: second, at: noon + 200 * hour)
       #expect(try household.task("Trash").due == on("2027-01-05"))
       #expect(try household.task("Trash").timesDone.last == (noon + 200 * hour).milliseconds)
+    }
+  }
+
+  // The time alone moved the task on from a turn that nobody did.
+  @Test func aButtonOnATurnThatMadeWayDoesNothing() throws {
+    try withHousehold { household, time in
+      try household.addRepeating("Trash", weekly([3], .move))
+      let task = try household.task("Trash").id
+      let first = try household.turn("2026-12-22", of: "Trash")
+      #expect(try household.isCurrent(first, of: "Trash"))
+      time.advance(by: 4 * 24 * hour)
+      #expect(try !household.isCurrent(first, of: "Trash"))
+      let before = try household.record("Trash")
+      try household.perform(.done, on: task, turn: first)
+      #expect(try household.record("Trash") == before)
+      // Pressed before then, it is done, though the phone could write that only now.
+      try household.perform(.done, on: task, turn: first, at: noon)
+      #expect(try household.task("Trash").timesDone == [noon.milliseconds])
+      #expect(try household.task("Trash").due == on("2026-12-29"))
+    }
+  }
+
+  // Sam moved the date from Tuesday to the Sunday before, which this phone hasn't heard of.
+  @Test func aButtonOnAnEarlierDateThanThePhoneKnowsWorks() throws {
+    try withHousehold { household, time in
+      try household.receiveAssigned(
+        "Trash",
+        [.due: .string("2026-12-29"), .repeats: trash.value]
+      )
+      let task = try household.task("Trash").id
+      let sunday = PushTurn(day: try #require(Day("2026-12-27")), written: noon.milliseconds)
+      time.advance(by: 48 * hour)
+      #expect(try household.isCurrent(sunday, of: "Trash"))
+      try household.perform(.done, on: task, turn: sunday)
+      #expect(try household.task("Trash").timesDone == [(noon + 48 * hour).milliseconds])
+      #expect(try household.task("Trash").due == on("2027-01-05"))
+      // Pressed again, it leaves the next one alone.
+      try household.perform(.done, on: task, turn: sunday)
+      #expect(try household.task("Trash").timesDone.count == 1)
+    }
+  }
+
+  // Done early, a task that counts from then is next due sooner than it was, or on the same day.
+  @Test(arguments: [(3, "2026-12-28"), (11, "2027-01-05")])
+  func aButtonOnATurnDoneEarlyDoesNothing(every: Int, next: String) throws {
+    try withHousehold { household, time in
+      try household.addRepeating("Water", afterDone(every, .day), due: on("2027-01-05"))
+      let first = try household.turn("2027-01-05", of: "Water")
+      #expect(try household.isCurrent(first, of: "Water"))
+      time.advance(by: hour)
+      try household.check("Water")
+      #expect(try household.task("Water").due == on(next))
+      #expect(try !household.isCurrent(first, of: "Water"))
+      #expect(try household.isCurrent(household.turn(next, of: "Water"), of: "Water"))
+      let before = try household.record("Water")
+      try household.perform(.done, on: before.id, turn: first)
+      #expect(try household.record("Water") == before)
     }
   }
 }

@@ -270,7 +270,7 @@ app in the background for a button or the background task.
 A button pressed while the [database can't be read](#local-database) waits in
 `HeldActions.json` beside it, so its edit is made even if iOS ends the app first.
 That file has no protection of its own and names the task only by its ID, and a
-repeating one's turn by its date. The edit
+repeating one's turn by its date and when that was written. The edit
 is made as of when the button was pressed, so a snooze counts from then.
 
 `HONEYDO_APS_ENVIRONMENT` in each variant's `.xcconfig` file sets both the

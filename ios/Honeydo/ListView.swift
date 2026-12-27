@@ -171,7 +171,7 @@ private struct TaskRow: View {
         .accessibilityValue(spokenSummary)
         .accessibilityHint(access == .read ? "Shows its details." : "Opens it to edit.")
         .accessibilityActions {
-          ForEach(model.moves(of: task), id: \.self) { move in
+          ForEach(showsLastTime ? [] : model.moves(of: task), id: \.self) { move in
             Button(title(move)) { model.move(task, move) }
           }
         }

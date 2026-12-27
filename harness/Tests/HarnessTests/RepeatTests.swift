@@ -204,9 +204,7 @@ struct RepeatTests {
       #expect(await ann.sync() == .synced)
       run.clock.advance(by: .seconds(3600))
       #expect(try await run.heard() == ["Ben: Dishes, 60"])
-      let push = try #require(run.apns.received.first { $0.title == "Dishes" })
-      let dishes = try #require(push.taskID.flatMap(UUID.init(uuidString:)))
-      let turn = try #require(push.turn.flatMap(Day.init))
+      let (dishes, turn) = try self.reminder(of: "Dishes", in: run)
 
       ben.time.set(3700)
       try ben.household.perform(.done, on: dishes, turn: turn)
@@ -222,6 +220,58 @@ struct RepeatTests {
       try ben.household.perform(.done, on: dishes, turn: turn)
       #expect(try ben.task("Dishes").due == Due(at: Self.second))
     }
+  }
+
+  // Ann moves the turn to the day before, and Ben presses Done on its notification before his phone
+  // has heard.
+  @MainActor
+  @Test func doneOnAPhoneThatHasNotHeardOfAnEarlierDateChecksItOff() async throws {
+    try await withNotifiedPhones { @MainActor run throws in
+      let (ann, ben) = (run.ann, run.ben)
+      ann.time.set(-20)
+      try ann.add("Dishes", to: .second, due: Due(at: Self.second)) { draft in
+        draft.repeats = Self.weekly
+        draft.notifyWhenDone = true
+      }
+      for phone in [ann, ben] { #expect(await phone.sync() == .synced) }
+      ann.time.set(10)
+      try ann.edit("Dishes") { $0.due = Due(at: Self.second - 24 * 3600) }
+      #expect(await ann.sync() == .synced)
+      let later = 3600 + 6 * 24 * 3600
+      run.clock.advance(by: .seconds(later))
+      #expect(try await run.heard() == ["Ben: Dishes, \(later / 60)"])
+      let (dishes, turn) = try reminder(of: "Dishes", in: run)
+
+      ben.time.set(later + 100)
+      try ben.household.perform(.done, on: dishes, turn: turn)
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == ["Ann: Ben finished a task"])
+      for phone in [ann, ben] {
+        #expect(try phone.task("Dishes").due == Due(at: Self.third))
+        #expect(try phone.task("Dishes").timesDone == [Self.time(later + 100)])
+      }
+      #expect(
+        try ben.household.store.read { db in
+          try !ben.household.isCurrent(
+            NotificationContent(category: .reminder, task: dishes, turn: turn),
+            in: db
+          )
+        }
+      )
+    }
+  }
+
+  // The task and turn that the notification with this title names, as a phone reads them.
+  @MainActor
+  private func reminder(of title: String, in run: NotifiedRun) throws -> (UUID, PushTurn) {
+    let push = try #require(run.apns.received.first { $0.title == title })
+    return (
+      try #require(push.taskID.flatMap(UUID.init(uuidString:))),
+      PushTurn(
+        day: try #require(push.turn.flatMap(Day.init)),
+        written: try #require(push.written)
+      )
+    )
   }
 
   // Waits until the app on this phone of Ben's has checked off a task that was completed.

@@ -7,7 +7,7 @@ struct HeldAction: Codable, Equatable {
   // The task's ID.
   let task: UUID
   // A repeating task's turn.
-  var turn: Day?
+  var turn: PushTurn?
   let time: Date
 }
 

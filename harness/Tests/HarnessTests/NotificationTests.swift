@@ -211,6 +211,42 @@ struct NotificationTests {
     }
   }
 
+  // Ben takes a task that Ann's phone still shows a reminder for, and hides it. Left there, its Done
+  // would complete his task. One that her phone has yet to pull keeps its own.
+  @MainActor
+  @Test func aTaskTakenAndHiddenTakesItsNotificationsAlong() async throws {
+    try await withPhones { @MainActor server, ann, ben, other throws in
+      try ann.add("Gift", to: .owner)
+      #expect(try await server.settle(ann, ben, other) == [])
+      let system = FakeNotificationSystem(.allowed)
+      let app = ann.app(notifications: system)
+      defer { app.sync.stop() }
+      let reminders = try [ann.task("Gift").id, UUID()]
+        .map { task in
+          DeliveredNotification(
+            id: task.uuidString,
+            content: NotificationContent(category: .reminder, task: task)
+          )
+        }
+      system.shown = reminders
+      app.notifications.timeChanged()
+      await app.notifications.tidying?.value
+      #expect(system.shown == reminders)
+
+      let (clears, clear) = AsyncStream.makeStream(of: Void.self)
+      system.cleared = { clear.finish() }
+      ben.time.set(10)
+      try ben.edit("Gift") {
+        $0.list = .second
+        $0.isPrivate = true
+      }
+      #expect(try await server.settle(ben, ann, other) == [])
+      #expect(try ann.records().isEmpty)
+      for await _ in clears {}
+      #expect(system.shown == Array(reminders.suffix(1)))
+    }
+  }
+
   // The app's own registration reaches the server's route, and moves with the phone.
   @MainActor
   @Test func aPhoneThatChangesHandsHearsForItsNewPerson() async throws {

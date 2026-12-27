@@ -213,9 +213,8 @@ extension Transaction {
     // the task isn't told of what they did themselves.
     let completions: [FieldName] = task.isCompleted ? [.completedAt, .history] : [.history]
     if task.isLive, timesDone > timesBefore, task.bool(.notifyWhenDone),
-      completions.contains(where: {
-        isNew($0) && isSinceAssigned($0) && task.completer(in: $0)?.id != assigner
-      })
+      task.completer?.id != assigner,
+      completions.contains(where: { isNew($0) && isSinceAssigned($0) })
     {
       try await notify(assigner, .done, of: task, at: now)
     }

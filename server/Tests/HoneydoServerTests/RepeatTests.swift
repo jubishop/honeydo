@@ -449,6 +449,38 @@ struct RepeatTests {
     }
   }
 
+  // Ann, who assigned it, does a turn, ends the repeat, and does it for good before her phone syncs.
+  @Test func whatTheAssignerDidInTwoWaysTellsNobody() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.assign(
+          task,
+          "Trash",
+          to: .second,
+          at: noon,
+          [
+            .due: .integer(noon + 7 * day), .repeats: Self.fridays(.keep).value,
+            .notifyWhenDone: .bool(true),
+          ]
+        )
+        let ann = FieldValue.id(Person.owner.id)
+        let writes: [[FieldName: FieldValue]] = [
+          [.history: Self.adding(noon + 1, to: History()).value, .completedBy: ann],
+          [.repeats: .null],
+          [.completedAt: .integer(noon + 3), .completedBy: ann],
+        ]
+        var record = SyncRecord(type: .task, id: task)
+        for (index, values) in writes.enumerated() {
+          record.merge(run.ann.write(task, at: noon + index + 1, values).fields)
+        }
+        #expect(try await run.ann.push(record).isEmpty)
+        try await run.expectSent([])
+      }
+    }
+  }
+
   // What the assigner did before then is no news to them, though the server hears of it all at once.
   @Test func timesFromBeforeItWasAssignedTellNobody() async throws {
     try await NotifiedHousehold.with { household in

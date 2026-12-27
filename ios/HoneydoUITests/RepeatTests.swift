@@ -114,18 +114,17 @@ final class RepeatFormTests: XCTestCase {
     app.repeatTask("On a schedule")
     app.reveal(app.buttons["Friday"])
     app.buttons["Friday"].tap()
-    // With the summary out of sight, which the audit can misread at the end of the screen.
-    try app.auditRepeat()
     app.expectSummary("Due every Tuesday and Friday.")
+    app.scrollRepeat(to: 420)
+    try app.auditRepeat()
 
     app.setInterval(1, "month")
     app.reveal(app.buttons["Last day"])
     app.buttons["Last day"].tap()
     app.buttons["22"].tap()
     app.expectSummary("Due on the last day of every month.")
-    app.swipeDown()
-    XCTAssertTrue(app.buttons["Date, Dec 31, 2026"].waitForExistence(timeout: 10))
-    app.reveal(app.buttons["Last day"])
+    app.scrollRepeat(to: 440)
+    XCTAssertTrue(app.buttons["Date, Dec 31, 2026"].exists)
     try app.auditRepeat()
     app.finishForm("Add")
     XCTAssertEqual(app.task("Change the filters").text, "Due Thu, Dec 31, Repeats")
@@ -174,10 +173,9 @@ final class RepeatYearlyTests: XCTestCase {
 
     // Opened again, since the audit finds the text of a calendar that has closed clipped.
     app.edit("Change the filters")
-    // With the summary out of sight, which the audit can misread at the end of the screen.
-    app.reveal(app.buttons["Remove Dec 22"])
-    try app.auditRepeat()
     app.expectSummary("Due every 2 years on December 22 and December 24.")
+    app.scrollRepeat(to: 460)
+    try app.auditRepeat()
     app.buttons["Remove Dec 22"].tap()
     app.expectSummary("Due every 2 years on December 24.")
     XCTAssertFalse(app.buttons["Remove Dec 24"].exists)
@@ -186,6 +184,7 @@ final class RepeatYearlyTests: XCTestCase {
     app.setInterval(3, "years")
     app.expectSummary("Due 3 years after it's checked off.")
     XCTAssertFalse(app.buttons["Add Date"].exists)
+    app.scrollRepeat(to: 500)
     try app.auditRepeat()
     app.finishForm("Save")
     XCTAssertTrue(
@@ -253,15 +252,39 @@ extension XCUIApplication {
     XCTAssertTrue(staticTexts[text].waitForExistence(timeout: 10), line: line)
   }
 
+  // Drags the form until its choice of how to repeat is at this height, since the audit misreads some
+  // rows wherever they come last on screen. Each caller's height is well within a range that it reads
+  // right.
+  @MainActor
+  fileprivate func scrollRepeat(to height: CGFloat) {
+    let choice = segmentedControls.buttons["Never"]
+    var left = CGFloat.infinity
+    for _ in 0..<12 {
+      // One that is missing is below the screen.
+      left = height - (choice.exists ? choice.frame.midY : 2 * frame.maxY)
+      if abs(left) < 6 { return }
+      let start = coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+      // The first 10 points of a drag scroll nothing.
+      let distance = max(-250, min(250, left)) + (left < 0 ? -10 : 10)
+      start.press(
+        forDuration: 0.05,
+        thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+        withVelocity: .slow,
+        thenHoldForDuration: 0.3
+      )
+    }
+    XCTFail("The form stopped \(left) points short.")
+  }
+
   @MainActor
   fileprivate func auditRepeat() throws {
     let below = [
-      "Every", "After", "If one is missed", "Keep it overdue",
-      "Move to the new date", "Do every one", "Remove",
+      "After", "If one is missed", "Keep it overdue", "Move to the new date", "Do every one",
+      "Remove",
       "Add Date", "Notify", "When it starts", "Add a start time to use this.", "When it's due",
       "Add a due time to use this.", "At another time", "Private", "Sam can't see a private task.",
     ]
-    // The summary, the dates, and the interval, such as "2 weeks".
+    // The summary, the dates, and the interval, such as "3 years".
     let words = staticTexts.allElementsBoundByIndex.map(\.label)
       .filter { $0.hasPrefix("Due ") || $0.hasPrefix("Dec ") || $0.first?.isNumber == true }
     try performHoneydoAudit(pushedOff: Set(below + words))

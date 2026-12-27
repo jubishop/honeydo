@@ -458,3 +458,7 @@ Honeydo's own forms showed one more, in the iOS 27.3 Simulator on 2026-12-26
     fail a row that shows whole and does scale: the clipped-text check calls it
     clipped, and the Dynamic Type check calls its size unsupported, which `pushedOff`
     doesn't pass over. Audit the form where such a row is out of sight.
+  - Which rows are misread depends on where the form has stopped, and stays the same
+    from run to run. A test that only scrolls something into view can stop anywhere,
+    so `RepeatTests.swift` drags the form to a set height before each audit, well
+    within a range that the checks read right (2026-12-27).

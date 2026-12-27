@@ -167,10 +167,19 @@ extension SyncRecord {
     }
     if let time = integer(.snoozedUntil), let snoozed = fields[.snoozedUntil]?.clock.time {
       // It is of the last reminder that came before, which can be the next turn's.
-      let last = reminders.filter { $0.key <= snoozed }.max { $0.key < $1.key }
+      let last = reminders.filter { $0.key <= snoozed && !wasDeleted(at: $0.key) }
+        .max { $0.key < $1.key }
       remind(.snoozed, of: last?.value.turn ?? today, at: time, resting: [.snoozedUntil])
     }
     return (sincePutBack(), next)
+  }
+
+  // Whether the task, which is back by now, was deleted at a time, when nothing reminded of it. Only its
+  // latest deletion counts, and none by an older build, which doesn't say when it was.
+  private func wasDeleted(at time: Int) -> Bool {
+    guard let deletion = fields[.deletedBy]?.clock.time, let putBack = fields[.deleted]?.clock.time
+    else { return false }
+    return deletion < time && time <= putBack
   }
 
   // The turn that a notification of a repeating task is about, or nil for an ordinary task's.

@@ -324,6 +324,37 @@ struct RepeatTests {
     }
   }
 
+  // The next turn's reminder would have come the evening before, but the task was deleted then. So a snooze
+  // made once it is back is of the one that did come, for the turn that nobody did.
+  @Test func aSnoozeIsNotOfATurnWhoseReminderNeverCame() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.add(
+          task,
+          "Trash",
+          at: noon,
+          Self.due(.move).merging([.notifyAt: .integer(noon - 16 * hour)]) { $1 }
+        )
+        run.advance(by: hour)
+        #expect(try await run.pushes().filter { $0.title != nil }.map(\.turn) == ["2026-12-25"])
+        try await run.ann.delete(task, at: run.clock.time + 1)
+        run.advance(by: week - 17 * hour)
+        try await run.ann.restore(task, at: run.clock.time + 1)
+        #expect(try await run.pushes().allSatisfy { $0.title == nil })
+        try await run.ann.edit(
+          task,
+          at: run.clock.time + 2,
+          [.snoozedUntil: .integer(run.clock.time + hour)]
+        )
+        run.advance(by: hour)
+        let snoozed = try await run.pushes().filter { $0.title != nil }
+        #expect(snoozed.map(\.turn) == ["2026-12-25"])
+      }
+    }
+  }
+
   // A task with dates alone stops being overdue when it moves on, which no edit says.
   @Test func theBadgeFollowsATaskThatMoves() async throws {
     try await NotifiedHousehold.with { household in

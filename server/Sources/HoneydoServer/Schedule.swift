@@ -16,7 +16,7 @@ enum NotificationKind: String, Sendable {
   case snoozed
   // The other person assigned it.
   case assigned
-  // The person it was assigned to finished it.
+  // The person it was assigned to finished it, rather than whoever assigned it.
   case done
 }
 
@@ -106,12 +106,6 @@ extension SyncRecord {
 
   fileprivate var isOpen: Bool { isLive && !isCompleted }
 
-  // Whoever assigned the task to someone else, or nil.
-  fileprivate var assigner: UUID? {
-    guard let assigner = id(.assignedBy), assigner != id(.list) else { return nil }
-    return assigner
-  }
-
   // The times that the task calls for a reminder at, by the switches of its own. Each needs the
   // latest write it rests on to come before it, so a time set in the past, or a task put back after
   // its time, reminds nobody.
@@ -196,12 +190,12 @@ extension Transaction {
       return write.clock > last.clock
     }
     // Whether whoever the task is assigned to had something to do with a write, rather than its person
-    // from before.
+    // from before. Each assignment writes `list`, while hiding a task can write `assignedBy` too.
     func isSinceAssigned(_ field: FieldName) -> Bool {
       guard let write = task.fields[field] else { return false }
-      return task.fields[.assignedBy].map { write.clock > $0.clock } ?? true
+      return task.fields[.list].map { write.clock > $0.clock } ?? true
     }
-    let isAssignment = task.fields[.assignedBy]?.clock != before?.fields[.assignedBy]?.clock
+    let isAssignment = task.fields[.list]?.clock != before?.fields[.list]?.clock
     let (timesDone, timesBefore) = (task.timesDone, before?.timesDone ?? 0)
     try await update(
       task,
@@ -211,13 +205,16 @@ extension Transaction {
       isPutBack: timesDone < timesBefore
     )
     guard let person = task.id(.list), let assigner = task.assigner else { return }
-    if task.isOpen, task.bool(.notifyNow), isNew(.assignedBy) {
+    if task.isOpen, task.bool(.notifyNow), isNew(.list) {
       try await notify(person, .assigned, of: task, at: now)
     }
     // Checking off a repeating task writes its history, and an older build only `completedAt`, which
-    // the next phone to see it moves into the history without a second notification.
+    // the next phone to see it moves into the history without a second notification. Whoever assigned
+    // the task isn't told of what they did themselves.
+    let completions: [FieldName] = task.isCompleted ? [.completedAt, .history] : [.history]
     if task.isLive, timesDone > timesBefore, task.bool(.notifyWhenDone),
-      [.completedAt, .history].contains(where: { isNew($0) && isSinceAssigned($0) })
+      task.completer?.id != assigner,
+      completions.contains(where: { isNew($0) && isSinceAssigned($0) })
     {
       try await notify(assigner, .done, of: task, at: now)
     }

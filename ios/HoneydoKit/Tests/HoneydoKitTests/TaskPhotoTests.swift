@@ -36,20 +36,16 @@ struct TaskPhotoTests {
     }
   }
 
-  @Test func whoeverMayEditATaskMayChangeItsPhoto() async throws {
+  @Test func eitherPersonChangesThePhotoOfAnyTask() async throws {
     let (photo, _) = try await samplePhotos()
     try withHousehold { household, _ in
       try household.receiveAssigned("Cake")
       try household.add("Trash", to: .second)
       try household.receiveSams("Dentist")
-      for title in ["Cake", "Trash"] {
+      for title in ["Cake", "Trash", "Dentist"] {
         try household.edit(title) { $0.photo = .set(photo) }
         #expect(try household.task(title).photo == .held(photo.address))
       }
-      #expect(throws: Household.Failure.notAllowed) {
-        try household.edit("Dentist") { $0.photo = .set(photo) }
-      }
-      #expect(try household.task("Dentist").photo == nil)
     }
   }
 

@@ -59,7 +59,7 @@ struct NotificationTests {
       benFirst: [done]
     ),
     Outcome(
-      testDescription: "Marked done after it was withdrawn",
+      testDescription: "Marked done after it was deleted",
       actions: [
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
         .ben(at: 20) { ben, dishes in try ben.household.perform(.done, on: dishes) },
@@ -68,13 +68,35 @@ struct NotificationTests {
       benFirst: [done]
     ),
     Outcome(
-      testDescription: "Snoozed after it was withdrawn",
+      testDescription: "Snoozed after it was deleted",
       actions: [
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
         .ben(at: 20) { ben, dishes in try ben.household.perform(.inAnHour, on: dishes) },
       ],
       annFirst: [],
       benFirst: []
+    ),
+    Outcome(
+      testDescription: "Done by its assigner",
+      actions: [.ann(at: 10) { ann, _ in try ann.complete("Dishes") }],
+      annFirst: [],
+      benFirst: []
+    ),
+    // She is told of it only when she might not know.
+    Outcome(
+      testDescription: "Done by both people",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.complete("Dishes") },
+      ],
+      annFirst: [],
+      benFirst: [done]
+    ),
+    Outcome(
+      testDescription: "Moved to its assigner's own list before its due time",
+      actions: [.ann(at: 10) { ann, _ in try ann.edit("Dishes") { $0.list = .owner } }],
+      annFirst: ["Ann: Dishes, 60"],
+      benFirst: ["Ann: Dishes, 60"]
     ),
     Outcome(
       testDescription: "Assigned back before its due time",
@@ -186,6 +208,42 @@ struct NotificationTests {
       #expect(await ben.sync() == .synced)
       run.clock.advance(by: .seconds(3700))
       #expect(try await run.heard() == ["Ben: Dishes, 121"])
+    }
+  }
+
+  // Ben takes a task that Ann's phone still shows a reminder for, and hides it. Left there, its Done
+  // would complete his task. One that her phone has yet to pull keeps its own.
+  @MainActor
+  @Test func aTaskTakenAndHiddenTakesItsNotificationsAlong() async throws {
+    try await withPhones { @MainActor server, ann, ben, other throws in
+      try ann.add("Gift", to: .owner)
+      #expect(try await server.settle(ann, ben, other) == [])
+      let system = FakeNotificationSystem(.allowed)
+      let app = ann.app(notifications: system)
+      defer { app.sync.stop() }
+      let reminders = try [ann.task("Gift").id, UUID()]
+        .map { task in
+          DeliveredNotification(
+            id: task.uuidString,
+            content: NotificationContent(category: .reminder, task: task)
+          )
+        }
+      system.shown = reminders
+      app.notifications.timeChanged()
+      await app.notifications.tidying?.value
+      #expect(system.shown == reminders)
+
+      let (clears, clear) = AsyncStream.makeStream(of: Void.self)
+      system.cleared = { clear.finish() }
+      ben.time.set(10)
+      try ben.edit("Gift") {
+        $0.list = .second
+        $0.isPrivate = true
+      }
+      #expect(try await server.settle(ben, ann, other) == [])
+      #expect(try ann.records().isEmpty)
+      for await _ in clears {}
+      #expect(system.shown == Array(reminders.suffix(1)))
     }
   }
 

@@ -90,11 +90,10 @@ struct TaskFormView: View {
               endEditing()
               confirmsDeletion = true
             } label: {
-              Text(deletion).foregroundStyle(.danger)
+              Text("Delete Task").foregroundStyle(.danger)
             }
             .deletionDialog(
               $confirmsDeletion,
-              withdraws: model.isWithdrawable,
               nextDay: model.nextDay,
               deleteTurn: model.deleteTurn,
               delete: model.delete
@@ -216,8 +215,6 @@ struct TaskFormView: View {
     return model.isNew ? "Add" : "Save"
   }
 
-  private var deletion: String { model.isWithdrawable ? "Withdraw Task" : "Delete Task" }
-
   private func detail(_ label: String, _ value: String) -> some View {
     LabeledContent(label) { Text(value).foregroundStyle(.muted) }
   }
@@ -257,31 +254,29 @@ struct PickerRow: View {
 }
 
 extension View {
-  // Asks before deleting a task, or withdrawing it, and for a repeating one, which has a `nextDay`,
-  // whether only this turn goes.
+  // Asks before deleting a task, and for a repeating one, which has a `nextDay`, whether only this turn
+  // goes.
   func deletionDialog(
     _ isPresented: Binding<Bool>,
-    withdraws: Bool,
     nextDay: String?,
     deleteTurn: @escaping () -> Void,
     delete: @escaping () -> Void
   ) -> some View {
-    let (verb, going) = withdraws ? ("Withdraw", "Withdrawing") : ("Delete", "Deleting")
-    return confirmationDialog(
-      "\(verb) Task",
+    confirmationDialog(
+      "Delete Task",
       isPresented: isPresented,
       titleVisibility: nextDay == nil ? .automatic : .visible
     ) {
       if nextDay == nil {
-        Button("\(verb) Task", role: .destructive, action: delete)
+        Button("Delete Task", role: .destructive, action: delete)
       } else {
-        Button("\(verb) This One", role: .destructive, action: deleteTurn)
-        Button("\(verb) All", role: .destructive, action: delete)
+        Button("Delete This One", role: .destructive, action: deleteTurn)
+        Button("Delete All", role: .destructive, action: delete)
       }
     } message: {
       if let nextDay {
         Text(
-          "\(going) this one moves it to \(nextDay). \(going) all of them can't be undone."
+          "Deleting this one moves it to \(nextDay). Deleting all of them can't be undone."
         )
       } else {
         Text("This can't be undone.")

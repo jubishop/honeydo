@@ -45,15 +45,18 @@ task. The agent chose how on 2026-12-26, for
 [jubishop/honeydo#9](https://github.com/jubishop/honeydo/issues/9):
 
 - **The lists:** the app opens to the person's own list, and a control at the top
-  switches to the other person's. Only one's own list has circles, the sort
-  button beside the New Task button, and dragging.
-- **A tap** opens the form for a task the person may edit, and a read-only sheet
-  for one of the other person's own. A swipe deletes or withdraws a task, as does
+  switches to the other person's, which has the same circles, swipes, dragging,
+  and sort button (agent, for
+  [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48)).
+- **A tap** opens a task's form, whoever's it is. A swipe deletes a task, as does
   a button in the form, which asks first. For a repeating one, both ask whether
   only this turn goes, and say where that moves it.
-- **Assigning** is choosing the other person's list in the form, for a new task
-  or one on the person's own list. A completed task has to be put back first.
-- **Completed tasks** show the latest completed first.
+- **Assigning** is choosing the other person's list in the form, and choosing
+  one's own makes a task one's own. A completed task has to be put back first.
+- **Private** is in the form only while it has one's own list, and not for a task
+  that the other person assigned.
+- **Completed tasks** show the latest completed first. A row says "Done by" and
+  who, or "Done by you", when that wasn't the person whose list it is on.
 - **A due date** begins at today, and its time at the next hour, or at 9:00 AM on
   another day. Each picker opens beneath its row in the form rather than in a
   popover, which would bring the keyboard back as it closes.
@@ -74,19 +77,20 @@ task. The agent chose how on 2026-12-26, for
   calendar, beneath it (agent, 2026-12-26, as are the next two, for
   [jubishop/honeydo#43](https://github.com/jubishop/honeydo/issues/43)).
 - **A repeating task's row** ends with the repeat symbol, and VoiceOver says
-  "Repeats". In Completed it says the day it was last done, its circle puts that
-  back, and it has no swipe, since the task itself is in another group.
-- **History,** a row in the task's form or reading sheet, opens each time it was
-  done, the latest first.
-- **A photo** shows whole in the form or reading sheet, where a tap opens it full
-  screen to zoom, and as a small square, filled, beside the task's title. The
-  form's photo menu takes, picks, replaces, or removes it, for whoever may edit
-  the task (agent, 2026-12-26, for
+  "Repeats". In Completed it says the day it was last done, and by whom as other
+  tasks do. Its circle puts that back, and it has no swipe, since the task itself
+  is in another group.
+- **History,** a row in the task's form, opens each time it was done, the latest
+  first.
+- **A photo** shows whole in the form, where a tap opens it full screen to zoom,
+  and as a small square, filled, beside the task's title. The form's photo menu
+  takes, picks, replaces, or removes it (agent, 2026-12-26, for
   [jubishop/honeydo#12](https://github.com/jubishop/honeydo/issues/12)).
 - **Notification switches** sit under "Notify", or "Notify Sam" for a task on
   Sam's list, with "When it's done" under "Notify Me". "When it starts" and "When
   it's due" say so when the task lacks the time they need. Assigning a task back
   starts them off, and choosing one's own list again brings back what they were.
+  Any other move between the lists leaves them as they are.
   The picker for another time offers only times still ahead, since one that has
   passed notifies nobody (agent, 2026-12-26, for
   [jubishop/honeydo#13](https://github.com/jubishop/honeydo/issues/13)).

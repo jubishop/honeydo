@@ -4,8 +4,8 @@ import GRDB
 import HoneydoSync
 import Observation
 
-// Both people's lists, of which one shows at a time: the person's own, which they arrange and
-// complete, or the other person's. A task that is still to start comes onto its list once it does.
+// Both people's lists, of which one shows at a time. Whoever uses the phone may do anything to a task
+// on either. One that is still to start comes onto its list once it does.
 @MainActor
 @Observable
 public final class ListModel {
@@ -47,8 +47,6 @@ public final class ListModel {
   public var person: Person
   // The form for a new task or one being edited, while it is open.
   public var form: TaskFormModel?
-  // The ID of the task of the other person's own that is open to read.
-  public var reading: UUID?
   public var failure: String?
   private let viewer: Viewer
   private let household: Household
@@ -105,12 +103,10 @@ public final class ListModel {
     show(lists)
   }
 
-  // Shows the lists, and closes a task that is open to read once it is gone, as when its person made
-  // it private. The form of an open task keeps what it opened with, except that its photo follows the
-  // task's.
+  // Shows the lists. The form of an open task keeps what it opened with, except that its photo follows
+  // the task's.
   private func show(_ lists: Lists) {
     state = .shown(lists)
-    if readTask == nil { reading = nil }
     form?.followPhoto(lists.task)
     openTapped()
     awaitChange(lists.nextChange(in: household.calendar))
@@ -136,24 +132,11 @@ public final class ListModel {
   // Whose lists the control at the top offers, the person's own first.
   public var choices: [PersonChoice] { viewer.lists }
 
-  // Whose the other list is, such as "Sam's".
-  public var otherLabel: String { viewer.label(of: viewer.person.other) }
-
-  public var showsOwnList: Bool { person == viewer.person }
-
   // The list that shows, or nil while it loads.
   public var list: TaskList? {
     guard case .shown(let lists) = state else { return nil }
-    return showsOwnList ? lists.own : lists.other
+    return person == viewer.person ? lists.own : lists.other
   }
-
-  // The task that is open to read.
-  public var readTask: TaskItem? {
-    guard let reading, case .shown(let lists) = state else { return nil }
-    return lists.other.task(reading)
-  }
-
-  public func access(to task: TaskItem) -> TaskItem.Access { task.access(for: viewer.person) }
 
   // Opens the task of a notification that the person tapped, on its list.
   public func open(_ id: UUID) {
@@ -172,7 +155,6 @@ public final class ListModel {
       return
     }
     form = nil
-    reading = nil
     person = task.list
     open(task)
   }
@@ -183,13 +165,9 @@ public final class ListModel {
     openForm(for: nil, on: person)
   }
 
-  // Opens a task to edit, or to read when that is all the person may do.
+  // Opens a task to edit.
   public func open(_ task: TaskItem) {
     tapped = nil
-    guard access(to: task) != .read else {
-      reading = task.id
-      return
-    }
     openForm(for: task, on: task.list)
   }
 
@@ -205,12 +183,12 @@ public final class ListModel {
     perform { try household.setCompleted(task.id, completed) }
   }
 
-  // Deletes a task, or withdraws one the person assigned. A repeating one goes with every turn.
+  // Deletes a task. A repeating one goes with every turn.
   public func delete(_ task: TaskItem) {
     perform { try household.delete(task.id) }
   }
 
-  // Deletes or withdraws only the turn that a repeating task is on.
+  // Deletes only the turn that a repeating task is on.
   public func deleteTurn(_ task: TaskItem) {
     perform { try household.deleteTurn(task.id) }
   }
@@ -219,11 +197,11 @@ public final class ListModel {
   // task.
   public func nextDay(of task: TaskItem) -> String? { household.nextDay(of: task) }
 
-  // Whether any task in the list's order has a due date to sort by.
-  public var canSort: Bool { showsOwnList && list?.open.contains { $0.due != nil } == true }
+  // Whether any task in the order of the list that shows has a due date to sort by.
+  public var canSort: Bool { list?.open.contains { $0.due != nil } == true }
 
   public func sortByDue() {
-    perform { try household.sortByDue() }
+    perform { try household.sortByDue(person) }
   }
 
   // Follows whether the person is dragging a task, during which nothing else changes the lists.
@@ -235,18 +213,18 @@ public final class ListModel {
     update(lists)
   }
 
-  // Moves an open task on the person's list to just before another, or to the end for nil.
+  // Moves an open task on the list that shows to just before another, or to the end for nil.
   public func move(_ id: UUID, before next: UUID?) {
     guard id != next else { return }
     setDragging(false)
     perform { try household.move(id, before: next) }
   }
 
-  // The ways an open task on the person's list can move from where it is.
+  // The ways an open task on the list that shows can move from where it is.
   public func moves(of task: TaskItem) -> [Move] {
-    guard showsOwnList, let open = list?.open,
-      let index = open.firstIndex(where: { $0.id == task.id })
-    else { return [] }
+    guard let open = list?.open, let index = open.firstIndex(where: { $0.id == task.id }) else {
+      return []
+    }
     return Move.allCases.filter { move in
       switch move {
       case .up, .toTop: index > 0
@@ -268,11 +246,6 @@ public final class ListModel {
   // Whether a task is still to start, as of now.
   public func isWaiting(_ task: TaskItem) -> Bool {
     task.isWaiting(at: household.now, in: household.calendar)
-  }
-
-  // Whether a task's start is still to come, which it can be for a completed one that no longer waits.
-  public func startsLater(_ task: TaskItem) -> Bool {
-    task.start?.isAhead(of: household.now, in: household.calendar) == true
   }
 
   // When a task starts or started, as of now, or nil when it has no start date.
@@ -297,15 +270,18 @@ public final class ListModel {
     }
   }
 
-  // How a task repeats, or nil when it doesn't.
-  public func repeats(_ task: TaskItem) -> String? {
-    task.repeats?.summary(of: task.turn, in: household.calendar)
+  // Who assigned a task, or nil for one of its person's own.
+  public func assigner(of task: TaskItem) -> String? { task.assignedBy.map(name) }
+
+  // Who did a task the last time, or nil when that was the person whose list it is on, or is unknown.
+  public func completer(of task: TaskItem) -> String? {
+    guard let completer = task.completedBy, completer != task.list else { return nil }
+    return name(completer)
   }
 
-  // Who assigned a task, or nil for one that its person added.
-  public func assigner(of task: TaskItem) -> String? {
-    guard let assigner = task.assignedBy else { return nil }
-    return assigner == viewer.person ? "you" : viewer.names[assigner]
+  // What a row calls someone.
+  private func name(_ person: Person) -> String {
+    person == viewer.person ? "you" : viewer.names[person]
   }
 
   // Makes a change and shows it at once, before the observation tells of it, so a dragged task never

@@ -7,12 +7,13 @@ import HoneydoSync
 // What becomes of a repeating task when a turn of it is done or deleted.
 extension Household {
   // Moves a repeating task to its next turn, and adds the time that this one was done to its history,
-  // with what putting it back takes. `told` is the turn that a notification was about, when it was done
-  // from one.
+  // with what putting it back takes. `completer` is who did it, or nil when that is unknown. `told` is
+  // the turn that a notification was about, when it was done from one.
   func checkOff(
     _ record: SyncRecord,
     by rule: RepeatRule,
     at time: Int,
+    completer: Person?,
     from told: PushTurn? = nil,
     in edit: inout RecordEdit
   ) throws {
@@ -22,8 +23,16 @@ extension Household {
       position = record.string(.position)
     }
     var history = record.history
-    history.add(time, undo: History.Undo(turn: record.writtenTurn, position: position))
+    history.add(
+      time,
+      undo: History.Undo(
+        turn: record.writtenTurn,
+        position: position,
+        completer: record.completer(in: .history)
+      )
+    )
     values[.history] = history.value
+    if let completer { values[.completedBy] = .id(completer.id) }
     edit.write(.task, record.id, values)
   }
 
@@ -36,15 +45,16 @@ extension Household {
     if let undo = history.removeLast() {
       values.merge(undo.turn.values) { $1 }
       if let position = undo.position { values[.position] = .string(position) }
+      if let completer = undo.completer { values[.completedBy] = .id(completer.id) }
     }
     values[.history] = history.value
     edit.write(.task, record.id, values)
   }
 
-  // Deletes the turn that a repeating task is on, or withdraws it, by moving the task to the next.
+  // Deletes the turn that a repeating task is on, by moving the task to the next.
   func deleteTurn(_ id: UUID) throws {
     try store.edit { edit in
-      let (record, task) = try held(id, in: edit, for: .correct)
+      let (record, task) = try held(id, in: edit)
       guard let rule = task.repeats, !task.isCompleted else { return }
       edit.write(.task, id, try next(after: record, by: rule, at: edit.now, in: edit))
     }
@@ -105,14 +115,20 @@ extension Household {
       .compactMap(UUID.init(uuidString:))
   }
 
-  // Checks those off as of when each was completed.
+  // Checks those off as of when each was completed, by whoever did, which an older build doesn't say.
   func checkOffCompletedRepeats() throws {
     try store.edit(byPerson: false) { edit in
       for id in try Self.completedRepeats(in: edit.db) {
         guard let record = try edit.fetch(.task, id), let rule = record.repeats,
           let time = record.integer(.completedAt)
         else { continue }
-        try checkOff(record, by: rule, at: time, in: &edit)
+        try checkOff(
+          record,
+          by: rule,
+          at: time,
+          completer: record.completer(in: .completedAt),
+          in: &edit
+        )
       }
     }
   }

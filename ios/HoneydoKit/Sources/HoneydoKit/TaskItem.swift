@@ -6,22 +6,12 @@ import HoneydoSync
 
 // A task as the app shows it.
 public struct TaskItem: Identifiable, Hashable, Sendable {
-  // What someone may do with a task.
-  public enum Access: Sendable {
-    // One on their own list: everything.
-    case manage
-    // One they assigned to the other person: edit or withdraw it.
-    case correct
-    // One of the other person's own.
-    case read
-  }
-
   public let id: UUID
   public let title: String
   public let note: String
   // Whose list it is on.
   public let list: Person
-  // Who assigned it, or nil for one that its person added.
+  // Who assigned it to that person, or nil for one of their own.
   public let assignedBy: Person?
   // Whether it is hidden from the other person.
   public let isPrivate: Bool
@@ -36,6 +26,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   public let timesDone: [Int]
   // Nil when it has none, or when it hasn't reached this phone yet.
   public let photo: TaskPhoto?
+  // Who did it the last time, or nil when that is unknown, as from an older build.
+  let completedBy: Person?
   // Milliseconds since the Unix epoch, or nil while it is open.
   let completedAt: Int?
   let position: String
@@ -79,11 +71,6 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     !isCompleted && start?.isAhead(of: now, in: calendar) == true
   }
 
-  func access(for person: Person) -> Access {
-    if list == person { return .manage }
-    return assignedBy == person ? .correct : .read
-  }
-
   // The task a record holds, or nil for one that was deleted or that the phone doesn't have all of
   // yet, such as one whose title is still to come. `photos` are the addresses of those it holds.
   init?(_ record: SyncRecord, holding photos: Set<String>, at now: Date) {
@@ -94,7 +81,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     title = record.string(.title)
     note = record.string(.note)
     self.list = list
-    assignedBy = record.id(.assignedBy).flatMap(Person.init(id:))
+    assignedBy = record.assigner.flatMap(Person.init(id:))
     isPrivate = record.isPrivate
     let (written, rule) = (record.writtenTurn, record.repeats)
     let turn = rule?.current(written, at: now) ?? written
@@ -106,6 +93,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     let address = record.string(.photo)
     photo = photos.contains(address) ? .held(address) : nil
     completedAt = record.integer(.completedAt)
+    completedBy = record.completer
     let done = record.history.done
     timesDone = rule == nil && done.isEmpty ? [] : done + [completedAt].compactMap(\.self)
     position = record.string(.position)
@@ -116,7 +104,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
 
 // One person's list, as of some time.
 public struct TaskList: Equatable, Sendable {
-  // The open tasks that have started or have no start date, in the order its person gave them.
+  // The open tasks that have started or have no start date, in the order that either person gave them.
   public let open: [TaskItem]
   // The open tasks that are still to start, the soonest first.
   public let upcoming: [TaskItem]

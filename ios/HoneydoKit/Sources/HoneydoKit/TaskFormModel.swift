@@ -2,7 +2,7 @@ import Foundation
 import HoneydoSync
 import Observation
 
-// The form for a new task, or for one the person may edit.
+// The form for a new task, or for one on either list.
 @MainActor
 @Observable
 public final class TaskFormModel: Identifiable {
@@ -46,7 +46,7 @@ public final class TaskFormModel: Identifiable {
     self.household = household
     self.viewer = viewer
     self.task = task
-    original = task.map(TaskDraft.init) ?? TaskDraft(list: list)
+    original = task.map { TaskDraft($0, for: viewer.person) } ?? TaskDraft(list: list)
     draft = original
     savedPhoto = task?.photo
     self.onClose = onClose
@@ -59,11 +59,8 @@ public final class TaskFormModel: Identifiable {
     draft.list != viewer.person && (isNew || draft.list != original.list)
   }
 
-  // Whether the task may go on either list: a new one, or an open one on the person's own.
-  public var canChooseList: Bool {
-    guard let task else { return true }
-    return task.access(for: viewer.person) == .manage && !task.isCompleted
-  }
+  // Whether the task may go on either list, which one that is done has to be put back for.
+  public var canChooseList: Bool { task?.isCompleted != true }
 
   public var lists: [PersonChoice] { viewer.lists }
 
@@ -76,14 +73,13 @@ public final class TaskFormModel: Identifiable {
     return viewer.names[assigner]
   }
 
-  // Whether the task can be hidden from the other person: only one on the person's own list that
-  // nobody assigned.
-  public var canBePrivate: Bool { draft.list == viewer.person && task?.assignedBy == nil }
+  // Whether the task can be hidden from the other person: only one on the person's own list, or that
+  // they are moving there, unless the other person assigned it to them.
+  public var canBePrivate: Bool {
+    draft.list == viewer.person && (original.list != viewer.person || task?.assignedBy == nil)
+  }
 
   public var otherName: String { viewer.names[viewer.person.other] }
-
-  // Whether the person assigned the task, so deleting it withdraws it from the other person's list.
-  public var isWithdrawable: Bool { task?.access(for: viewer.person) == .correct }
 
   // The start date begins at tomorrow, since a task that starts today waits for nothing.
   public var hasStartDate: Bool {
@@ -267,13 +263,13 @@ public final class TaskFormModel: Identifiable {
     }
   }
 
-  // Deletes the task being edited, or withdraws it. A repeating one goes with every turn.
+  // Deletes the task being edited. A repeating one goes with every turn.
   public func delete() {
     guard let task else { return }
     finish { try household.delete(task.id) }
   }
 
-  // Deletes or withdraws only the turn that a repeating task is on.
+  // Deletes only the turn that a repeating task is on.
   public func deleteTurn() {
     guard let task else { return }
     finish { try household.deleteTurn(task.id) }

@@ -328,7 +328,7 @@ struct NotificationsModelTests {
       #expect(tomorrow == milliseconds(noon + 20 * hour))
       try household.perform(.done, on: task)
       let done = try household.record("Pick up the cake")
-      #expect(done.latestFields == [.completedAt])
+      #expect(done.latestFields == [.completedAt, .completedBy])
       #expect(done.integer(.completedAt) == milliseconds(noon))
     }
   }
@@ -356,7 +356,7 @@ struct NotificationsModelTests {
       let record = try #require(
         try household.store.read { db in try RecordColumns.fetch(.task, id: task, in: db) }
       )
-      #expect(Set(record.fields.keys) == [.snoozedUntil, .completedAt])
+      #expect(Set(record.fields.keys) == [.snoozedUntil, .completedAt, .completedBy])
       #expect(try household.open(.owner).isEmpty && household.completed(.owner).isEmpty)
     }
   }
@@ -364,7 +364,7 @@ struct NotificationsModelTests {
   @Test func aButtonOnATaskThatIsDoneOrGoneChangesNothing() throws {
     try withHousehold { household, _ in
       try household.receiveAssigned("Done", [.completedAt: .integer(1)])
-      try household.receiveAssigned("Withdrawn", [.deleted: .bool(true)])
+      try household.receiveAssigned("Deleted", [.deleted: .bool(true)])
       try household.receiveSams("Assigned back")
       let ids = try household.store.read { db in
         try RecordColumns.fetchAll(.task, in: db).map(\.id)

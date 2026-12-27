@@ -67,6 +67,8 @@ public final class NotificationsModel {
   // tests wait on.
   @ObservationIgnored private(set) var tidying: Task<Void, Never>?
   @ObservationIgnored private var observation: AnyDatabaseCancellable?
+  // The tasks on the person's list, as it last changed.
+  @ObservationIgnored private var listed: Set<UUID> = []
 
   init(
     household: Household,
@@ -90,7 +92,7 @@ public final class NotificationsModel {
         return try household.list(of: person, in: db)
       },
       onError: { [weak self] error in self?.report(error) },
-      onChange: { [weak self] _ in self?.tidy() }
+      onChange: { [weak self] list in self?.listChanged(list) }
     )
   }
 
@@ -316,22 +318,30 @@ public final class NotificationsModel {
     }
   }
 
+  // The other person can take a task and hide it, which leaves the phone nothing to tell it from one
+  // that is still to arrive, so this says which have gone.
+  private func listChanged(_ list: TaskList?) {
+    let before = listed
+    listed = Set(list?.all.map(\.id) ?? [])
+    tidy(without: before.subtracting(listed))
+  }
+
   // Gives the icon the count from the phone's own copy, and clears the notifications whose task no
-  // longer calls for anything, or all of them.
-  private func tidy(clearsAll: Bool = false) {
+  // longer calls for anything, such as those that have just `left` the person's list, or all of them.
+  private func tidy(without left: Set<UUID> = [], clearsAll: Bool = false) {
     tidying = Task { [weak self, tidying] in
       await tidying?.value
-      await self?.tidyNow(clearsAll: clearsAll)
+      await self?.tidyNow(without: left, clearsAll: clearsAll)
     }
   }
 
-  private func tidyNow(clearsAll: Bool) async {
+  private func tidyNow(without left: Set<UUID>, clearsAll: Bool) async {
     let delivered = await system.delivered()
     if permission == nil { permission = await system.permission() }
     do {
       let (stale, count) = try household.store.read { db in
         let stale = try delivered.filter {
-          try clearsAll || !household.isCurrent($0.content, in: db)
+          try clearsAll || !household.isCurrent($0.content, without: left, in: db)
         }
         return (stale, try household.dueCount(in: db))
       }

@@ -158,9 +158,15 @@ extension Household {
   // Saves a change to a task as the form does.
   func edit(_ title: String, _ change: (inout TaskDraft) -> Void) throws {
     let task = try task(title)
-    var draft = TaskDraft(task)
+    let opened = try draft(of: task)
+    var draft = opened
     change(&draft)
-    try save(draft, over: TaskDraft(task), to: task.id)
+    try save(draft, over: opened, to: task.id)
+  }
+
+  // What the form holds once whoever uses the phone opens a task.
+  func draft(of task: TaskItem) throws -> TaskDraft {
+    TaskDraft(task, for: try #require(try store.read(Household.person)))
   }
 
   // Has a task arrive from the other person's phone.

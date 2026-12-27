@@ -110,6 +110,18 @@ extension SyncRecord {
   // How many times the task was done, as far as its record says. An older build completes a repeating
   // task as an ordinary one, which counts too.
   public var timesDone: Int { history.done.count + (integer(.completedAt) == nil ? 0 : 1) }
+
+  // Who did the task the last time, or nil when that is unknown or it never was.
+  public var completer: Person? {
+    completer(in: integer(.completedAt) == nil ? .history : .completedAt)
+  }
+
+  // Who completed the task as `completedAt` or `history` has it, or nil when an older build did, which
+  // names nobody.
+  public func completer(in field: FieldName) -> Person? {
+    guard let clock = fields[field]?.clock, clock == fields[.completedBy]?.clock else { return nil }
+    return id(.completedBy).flatMap(Person.init(id:))
+  }
 }
 
 // The times that a repeating task was done, and what putting back the latest of them takes.
@@ -119,10 +131,13 @@ public struct History: Hashable, Sendable {
     public var turn: Turn
     // Its place in the list, when finishing the turn gave it another.
     public var position: String?
+    // Who had done it the time before, when that is known.
+    public var completer: Person?
 
-    public init(turn: Turn, position: String? = nil) {
+    public init(turn: Turn, position: String? = nil, completer: Person? = nil) {
       self.turn = turn
       self.position = position
+      self.completer = completer
     }
   }
 
@@ -192,12 +207,20 @@ extension History.Undo {
     case .string(let place): position = place
     default: return nil
     }
+    switch members[FieldName.completedBy.rawValue] {
+    case nil: break
+    case .string(let text):
+      guard let person = UUID(uuidString: text).flatMap(Person.init(id:)) else { return nil }
+      completer = person
+    default: return nil
+    }
   }
 
   // Leaves out what the task had none of.
   fileprivate var json: JSONValue {
     var members = turn.values.filter { $0.value != .null }
     if let position { members[.position] = .string(position) }
+    if let completer { members[.completedBy] = .id(completer.id) }
     return .object(Turn.members(members))
   }
 }

@@ -41,9 +41,8 @@ final class PhotoTests: XCTestCase {
     XCTAssertTrue(
       app.task("Book the dentist").wait(for: \.text, toEqual: "Has a photo", timeout: 10)
     )
-    app.task("Book the dentist").tap()
+    app.edit("Book the dentist")
     XCTAssertTrue(app.photo.waitForShape(0.5))
-    try app.performHoneydoAudit()
 
     app.photo.tap()
     let screen = app.navigationBars["Photo"]
@@ -56,7 +55,7 @@ final class PhotoTests: XCTestCase {
     XCTAssertNotEqual(photo.text, "Zoomed to 100 percent")
     screen.buttons["Close"].tap()
     XCTAssertTrue(screen.waitForNonExistence(timeout: 10))
-    XCTAssertTrue(app.navigationBars["Sam's Task"].exists)
+    XCTAssertTrue(app.navigationBars["Edit Task"].exists)
   }
 
   // Alex replaces the photo of a task that Sam assigned.
@@ -77,7 +76,7 @@ final class PhotoTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  // The photo in a task's form or reading sheet.
+  // The photo in a task's form.
   @MainActor
   fileprivate var photo: XCUIElement { buttons["Photo"] }
 

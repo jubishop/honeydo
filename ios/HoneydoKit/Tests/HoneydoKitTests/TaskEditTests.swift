@@ -24,7 +24,6 @@ struct TaskEditTests {
       #expect(gift.due == due)
       #expect(gift.isPrivate)
       #expect(gift.assignedBy == nil)
-      #expect(gift.access(for: .owner) == .manage)
       // A due time notifies from the start.
       #expect(try household.record("Gift").bool(.notifyWhenDue))
 
@@ -61,8 +60,6 @@ struct TaskEditTests {
       let task = try household.task("Dishes")
       #expect(task.assignedBy == .owner)
       #expect(!task.isPrivate)
-      #expect(task.access(for: .owner) == .correct)
-      #expect(task.access(for: .second) == .manage)
       let record = try household.record("Dishes")
       #expect(
         record.latestFields
@@ -232,41 +229,112 @@ struct TaskEditTests {
       try household.receiveAssigned("Cake")
       let opened = try household.task("Cake")
       try household.edit("Cake") { $0.note = "Ask for candles" }
-      var draft = TaskDraft(opened)
+      let original = try household.draft(of: opened)
+      var draft = original
       draft.title = "Birthday cake"
-      try household.save(draft, over: TaskDraft(opened), to: opened.id)
+      try household.save(draft, over: original, to: opened.id)
       #expect(try household.task("Birthday cake").note == "Ask for candles")
     }
   }
 
-  @Test func theAssignerEditsAndWithdrawsATaskButCannotCompleteIt() throws {
+  // Whether it is Sam's own or Alex assigned it.
+  @Test(arguments: [nil, Person.owner])
+  func doesAnythingToATaskOnTheOtherList(assigner: Person?) throws {
     try withHousehold { household, _ in
-      try household.add("Dishes", to: .second)
-      let id = try household.task("Dishes").id
-      try household.edit("Dishes") { $0.title = "All dishes" }
-      #expect(try household.open(.second) == ["All dishes"])
-      #expect(throws: Household.Failure.notAllowed) { try household.setCompleted(id, true) }
-      #expect(throws: Household.Failure.notAllowed) { try household.move(id, before: nil) }
-      #expect(throws: Household.Failure.notAllowed) {
-        try household.edit("All dishes") { $0.list = .owner }
-      }
+      try household.receiveSams("Rake")
+      try household.receiveSams("Dentist", assigner.map { [.assignedBy: .id($0.id)] } ?? [:])
+      let id = try household.task("Dentist").id
+      try household.edit("Dentist") { $0.title = "Doctor" }
+      try household.move(id, before: household.task("Rake").id)
+      #expect(try household.open(.second) == ["Doctor", "Rake"])
+      try household.setCompleted(id, true)
+      #expect(try household.completed(.second) == ["Doctor"])
+      #expect(try household.record("Doctor").latestFields == [.completedAt, .completedBy])
+      #expect(try household.task("Doctor").completedBy == .owner)
+      try household.setCompleted(id, false)
+      #expect(try household.open(.second) == ["Doctor", "Rake"])
+      #expect(try household.task("Doctor").assignedBy == assigner)
       try household.delete(id)
-      #expect(try household.open(.second).isEmpty)
+      #expect(try household.open(.second) == ["Rake"])
       #expect(throws: Household.Failure.missing) { try household.delete(id) }
     }
   }
 
-  @Test func theOtherPersonsOwnTasksCannotChange() throws {
+  // It is then Alex's own, on top, and reminds Alex as the form shows, whether it was Sam's own or Alex
+  // had assigned it.
+  @Test(arguments: [nil, Person.owner])
+  func movesATaskToOnesOwnList(assigner: Person?) throws {
+    try withHousehold { household, _ in
+      try household.add("Dishes")
+      var values: [FieldName: FieldValue] = [
+        .due: .integer(milliseconds(noon + hour)), .notifyWhenDue: .bool(true),
+        .notifyAt: .integer(milliseconds(noon)), .notifyWhenDone: .bool(true),
+        .snoozedUntil: .integer(milliseconds(noon)),
+        // Marked as Alex assigned it, which it was never hidden for.
+        .markedPrivate: .bool(assigner != nil),
+      ]
+      if let assigner { values[.assignedBy] = .id(assigner.id) }
+      try household.receiveSams("Dentist", values)
+      try household.edit("Dentist") { $0.list = .owner }
+      #expect(try household.open(.second).isEmpty)
+      #expect(try household.open(.owner) == ["Dentist", "Dishes"])
+      let task = try household.task("Dentist")
+      #expect(task.assignedBy == nil && !task.isPrivate)
+      let record = try household.record("Dentist")
+      #expect(
+        record.latestFields
+          == Self.switches.union([.list, .position, .assignedBy, .markedPrivate])
+      )
+      #expect(record.bool(.notifyWhenDue) && record.integer(.notifyAt) == milliseconds(noon))
+      #expect(!record.bool(.notifyWhenDone) && record.integer(.snoozedUntil) == nil)
+
+      // It goes to Sam's list as any of Alex's own does, with its reminders.
+      try household.edit("Dentist") { $0.list = .second }
+      #expect(try household.task("Dentist").assignedBy == .owner)
+      #expect(try household.record("Dentist").bool(.notifyWhenDue))
+    }
+  }
+
+  @Test func hidesATaskMovedToOnesOwnList() throws {
     try withHousehold { household, _ in
       try household.receiveSams("Dentist")
-      let id = try household.task("Dentist").id
-      #expect(try household.task("Dentist").access(for: .owner) == .read)
-      #expect(throws: Household.Failure.notAllowed) {
-        try household.edit("Dentist") { $0.title = "Doctor" }
+      try household.receiveSams("Gift")
+      try household.edit("Dentist") { $0.list = .owner }
+      for isPrivate in [true, false, true] {
+        try household.edit("Dentist") { $0.isPrivate = isPrivate }
+        #expect(try household.task("Dentist").isPrivate == isPrivate)
+        #expect(try household.record("Dentist").latestFields == [.markedPrivate, .assignedBy])
       }
-      #expect(throws: Household.Failure.notAllowed) { try household.setCompleted(id, true) }
-      #expect(throws: Household.Failure.notAllowed) { try household.delete(id) }
-      #expect(try household.open(.second) == ["Dentist"])
+      // In the same edit too.
+      try household.edit("Gift") {
+        $0.list = .owner
+        $0.isPrivate = true
+      }
+      #expect(try household.task("Gift").isPrivate)
+    }
+  }
+
+  // The form offered it while the list was Alex's, or the task has left that list since it opened.
+  @Test func neverHidesATaskOnTheOtherList() throws {
+    try withHousehold { household, _ in
+      try household.receiveSams("Dentist")
+      let dentist = try household.record("Dentist")
+      try household.edit("Dentist") {
+        $0.list = .owner
+        $0.isPrivate = true
+        $0.list = .second
+      }
+      #expect(try household.record("Dentist") == dentist)
+
+      try household.add("Gift")
+      let gift = try household.task("Gift")
+      let opened = try household.draft(of: gift)
+      try household.edit("Gift") { $0.list = .second }
+      let assigned = try household.record("Gift")
+      var draft = opened
+      draft.isPrivate = true
+      try household.save(draft, over: opened, to: gift.id)
+      #expect(try household.record("Gift") == assigned)
     }
   }
 
@@ -277,8 +345,9 @@ struct TaskEditTests {
       for title in ["Dishes", "Cake"] {
         let task = try household.task(title)
         try household.delete(task.id)
+        let draft = try household.draft(of: task)
         #expect(throws: Household.Failure.missing) {
-          try household.save(TaskDraft(task), over: TaskDraft(task), to: task.id)
+          try household.save(draft, over: draft, to: task.id)
         }
       }
       #expect(try household.open(.owner).isEmpty)
@@ -295,7 +364,7 @@ struct TaskEditTests {
       #expect(try household.open(.owner) == ["Four", "One"])
       #expect(try household.completed(.owner) == ["Three", "Two"])
       let two = try household.record("Two")
-      #expect(two.latestFields == [.completedAt])
+      #expect(two.latestFields == [.completedAt, .completedBy])
       #expect(two.integer(.completedAt) == milliseconds(noon + 60))
       // Completing it again keeps when it was completed.
       try household.setCompleted(two.id, true)
@@ -388,7 +457,7 @@ struct ArrangeTests {
       let kept = try ["Any time", "Whenever", "Done"].map(household.record)
 
       time.advance(by: 60)
-      try household.sortByDue()
+      try household.sortByDue(.owner)
       let sorted = [
         "Yesterday", "Later today", "Also today", "Today", "Whenever", "Any time",
       ]
@@ -399,7 +468,7 @@ struct ArrangeTests {
 
       // Sorting again writes nothing, and a later drag stays.
       let today = try household.record("Today")
-      try household.sortByDue()
+      try household.sortByDue(.owner)
       #expect(try household.record("Today") == today)
       try household.move(today.id, before: household.task("Yesterday").id)
       #expect(try household.open(.owner).first == "Today")
@@ -407,11 +476,24 @@ struct ArrangeTests {
       let later = try day("2027-01-30")
       try household.edit("Yesterday") { $0.due = later }
       #expect(try household.open(.owner).prefix(2) == ["Today", "Yesterday"])
-      try household.sortByDue()
+      try household.sortByDue(.owner)
       #expect(
         try household.open(.owner)
           == ["Later today", "Today", "Also today", "Yesterday", "Whenever", "Any time"]
       )
+    }
+  }
+  @Test func sortingTheOtherListLeavesOnesOwn() throws {
+    try withHousehold { household, _ in
+      for (title, due) in [("Later", "2026-12-31"), ("Sooner", "2026-12-26")] {
+        try household.add("Own \(title)", due: day(due))
+        try household.receiveSams("Sam's \(title)", [.due: .string(due)])
+      }
+      try household.move(household.task("Own Sooner").id, before: nil)
+      try household.move(household.task("Sam's Sooner").id, before: nil)
+      try household.sortByDue(.second)
+      #expect(try household.open(.second) == ["Sam's Sooner", "Sam's Later"])
+      #expect(try household.open(.owner) == ["Own Later", "Own Sooner"])
     }
   }
 }

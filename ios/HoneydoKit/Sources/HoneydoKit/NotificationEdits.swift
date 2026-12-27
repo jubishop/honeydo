@@ -29,17 +29,24 @@ extension Household {
         if action == .done, let rule = task.repeats,
           TaskItem(task, holding: [], at: now) != nil
         {
-          try checkOff(task, by: rule, at: edit.now, from: turn, in: &edit)
+          try checkOff(
+            task,
+            by: rule,
+            at: edit.now,
+            completer: Person(id: edit.member),
+            from: turn,
+            in: &edit
+          )
           return
         }
       }
-      let value: (FieldName, Int) =
+      let values: [FieldName: FieldValue] =
         switch action {
-        case .done: (.completedAt, edit.now)
-        case .inAnHour: (.snoozedUntil, edit.now + 3_600_000)
-        case .tomorrow: (.snoozedUntil, tomorrowMorning(after: edit.now))
+        case .done: Self.completion(in: edit)
+        case .inAnHour: [.snoozedUntil: .integer(edit.now + 3_600_000)]
+        case .tomorrow: [.snoozedUntil: .integer(tomorrowMorning(after: edit.now))]
         }
-      edit.write(.task, id, [value.0: .integer(value.1)])
+      edit.write(.task, id, values)
     }
   }
 
@@ -52,12 +59,17 @@ extension Household {
     return morning.milliseconds
   }
 
-  // Whether a notification still calls for anything, or says what the person would want to know. A
-  // task that the phone doesn't have yet does.
-  func isCurrent(_ notification: NotificationContent, in db: Database) throws -> Bool {
-    guard notification.category != .done, let person = try Self.person(db),
-      let task = try RecordColumns.fetch(.task, id: notification.task, in: db)
-    else { return true }
+  // Whether a notification still calls for anything, or says what the person would want to know. One
+  // whose task the phone doesn't have yet does, but not one whose task has just `left` their list.
+  func isCurrent(
+    _ notification: NotificationContent,
+    without left: Set<UUID> = [],
+    in db: Database
+  ) throws -> Bool {
+    guard notification.category != .done, let person = try Self.person(db) else { return true }
+    guard let task = try RecordColumns.fetch(.task, id: notification.task, in: db) else {
+      return !left.contains(notification.task)
+    }
     return task.awaits(person.id, on: notification.turn, at: now)
   }
 

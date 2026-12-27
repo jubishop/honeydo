@@ -87,8 +87,20 @@ func withPhones(
   for phone in [ann, ben, other] { #expect(phone.reporter.reported.isEmpty) }
 }
 
+// Lets the tests, which all run at once with a few databases each, have more files open than the 256
+// that macOS allows a process by default, as on the Mac that a check may go to.
+private let allowsManyFiles: Bool = {
+  let files: rlim_t = 10_240
+  var limit = rlimit()
+  guard unsafe getrlimit(RLIMIT_NOFILE, &limit) == 0 else { return false }
+  guard limit.rlim_cur < files else { return true }
+  limit.rlim_cur = min(files, limit.rlim_max)
+  return unsafe setrlimit(RLIMIT_NOFILE, &limit) == 0
+}()
+
 // A server that sends notifications only through a stand-in for Apple.
 func testServer(notifying apns: (FakeAPNs, at: APNsHosts)? = nil) throws -> TestServer {
+  #expect(allowsManyFiles)
   let people = [
     "HONEYDO_OWNER_NAME": names[.owner], "HONEYDO_SECOND_PERSON_NAME": names[.second],
   ]
@@ -261,16 +273,17 @@ extension TestPhone {
   // Changes a task in its form.
   func edit(_ title: String, _ change: (inout TaskDraft) -> Void) throws {
     let task = try task(title)
-    var draft = TaskDraft(task)
+    let opened = TaskDraft(task, for: try #require(try store.read(Household.person)))
+    var draft = opened
     change(&draft)
-    try household.save(draft, over: TaskDraft(task), to: task.id)
+    try household.save(draft, over: opened, to: task.id)
   }
 
   func complete(_ title: String) throws {
     try household.setCompleted(task(title).id, true)
   }
 
-  // Deletes a task, or withdraws one that the person assigned.
+  // Deletes a task.
   func delete(_ title: String) throws { try household.delete(task(title).id) }
 
   // Drags a task to just before another, or to the end for nil.

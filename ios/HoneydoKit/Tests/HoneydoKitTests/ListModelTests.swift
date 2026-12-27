@@ -14,49 +14,86 @@ struct ListModelTests {
       try household.receiveAssigned("Cake")
       let model = opened(household, by: .second)
       #expect(model.choices.map(\.label) == ["Mine", "Alex's"])
-      #expect(model.showsOwnList)
+      #expect(model.person == .second)
       #expect(model.list?.open.map(\.title) == ["Dentist"])
       model.person = .owner
-      #expect(!model.showsOwnList)
       #expect(model.list?.open.map(\.title) == ["Cake"])
       #expect(try model.assigner(of: household.task("Cake")) == "you")
       #expect(try model.assigner(of: household.task("Dentist")) == nil)
     }
   }
 
-  // Tasks of the other person's own open to read, and close once they are gone, as when made private.
-  @Test func opensATaskAsThePersonMayChangeIt() throws {
+  // Any task opens in the same form, which offers to hide only one's own.
+  @Test func opensATaskOnEitherList() throws {
     try withHousehold { household, _ in
       try household.add("Dishes")
       try household.add("Trash", to: .second)
       try household.receiveAssigned("Cake")
       try household.receiveSams("Dentist")
       let model = opened(household)
-      for (title, canChooseList, canBePrivate, isWithdrawable) in [
-        ("Dishes", true, true, false), ("Trash", false, false, true), ("Cake", true, false, false),
+      for (title, canBePrivate) in [
+        ("Dishes", true), ("Trash", false), ("Cake", false), ("Dentist", false),
       ] {
         try model.open(household.task(title))
         let form = try #require(model.form)
         #expect(!form.isNew && !form.assigns)
         #expect(form.draft.title == title)
-        #expect(form.canChooseList == canChooseList, "\(title)")
+        #expect(form.canChooseList, "\(title)")
         #expect(form.canBePrivate == canBePrivate, "\(title)")
-        #expect(form.isWithdrawable == isWithdrawable, "\(title)")
         #expect(form.assigner == (title == "Cake" ? "Sam" : nil))
         model.form = nil
       }
-
-      try model.open(household.task("Dentist"))
-      #expect(model.form == nil)
-      #expect(model.readTask?.title == "Dentist")
       #expect(try model.assigner(of: household.task("Cake")) == "Sam")
-      let id = try #require(model.reading)
-      let deleted = SyncClock(time: milliseconds(noon), counter: 0, phone: UUID())
-      try household.store.receive([
-        SyncRecord(type: .task, id: id, fields: [.deleted: SyncField(.bool(true), clock: deleted)])
-      ])
-      try model.setCompleted(household.task("Dishes"), true)
-      #expect(model.reading == nil)
+    }
+  }
+
+  // Moved to one's own list, a task keeps its reminders, assigns nothing, and can be hidden.
+  @Test(arguments: [nil, Person.owner])
+  func theFormMovesATaskToOnesOwnList(assigner: Person?) throws {
+    try withHousehold { household, _ in
+      var values: [FieldName: FieldValue] = [
+        .due: .integer(milliseconds(noon + hour)), .notifyWhenDue: .bool(true),
+      ]
+      if let assigner { values[.assignedBy] = .id(assigner.id) }
+      try household.receiveSams("Dentist", values)
+      let model = opened(household)
+      try model.open(household.task("Dentist"))
+      let form = try #require(model.form)
+      #expect(form.notifyLabel == "Notify Sam")
+      form.draft.list = .owner
+      #expect(form.notifyLabel == "Notify" && form.draft.notifyWhenDue)
+      #expect(!form.assigns && form.canBePrivate)
+      form.draft.isPrivate = true
+      form.save()
+      #expect(model.form == nil)
+      let task = try household.task("Dentist")
+      #expect(task.list == .owner && task.isPrivate && task.notifyWhenDue)
+      #expect(model.assigner(of: task) == nil)
+    }
+  }
+
+  // Nothing says who did a task that the person whose list it is on did, or an older build.
+  @Test func completedNamesWhoeverElseDidATask() throws {
+    try withHousehold { household, _ in
+      let done: [FieldName: FieldValue] = [.completedAt: .integer(milliseconds(noon))]
+      let bySam = done.merging([.completedBy: .id(Person.second.id)]) { $1 }
+      try household.receiveAssigned("Cake", bySam)
+      try household.receiveAssigned("Ice", done)
+      try household.receiveSams("Dentist", bySam)
+      try household.receiveSams("Rake")
+      try household.add("Dishes")
+      let model = opened(household)
+      for title in ["Dishes", "Rake"] {
+        #expect(try model.completer(of: household.task(title)) == nil)
+        try model.setCompleted(household.task(title), true)
+      }
+      for (title, completer) in [
+        ("Cake", "Sam"), ("Ice", nil), ("Dentist", nil), ("Rake", "you"), ("Dishes", nil),
+      ] {
+        #expect(try model.completer(of: household.task(title)) == completer, "\(title)")
+      }
+      try model.setCompleted(household.task("Rake"), false)
+      #expect(try model.completer(of: household.task("Rake")) == nil)
     }
   }
 
@@ -69,16 +106,16 @@ struct ListModelTests {
       let model = opened(household)
       try model.open(household.task("Trash").id)
       #expect(model.form?.draft.title == "Trash")
-      #expect(!model.showsOwnList)
+      #expect(model.person == .second)
       try model.open(household.task("Cake").id)
       #expect(model.form?.draft.title == "Cake")
-      #expect(model.showsOwnList)
+      #expect(model.person == .owner)
 
       // What the person has begun to change stays open.
       model.form?.draft.title = "Pie"
       try model.open(household.task("Trash").id)
       #expect(model.form?.draft.title == "Pie")
-      #expect(model.showsOwnList)
+      #expect(model.person == .owner)
     }
   }
 
@@ -170,10 +207,10 @@ struct ListModelTests {
       #expect(edited.failure == nil)
 
       try model.open(household.task("Dishes"))
-      let withdrawn = try #require(model.form)
-      withdrawn.delete()
-      withdrawn.delete()
-      #expect(withdrawn.failure == nil)
+      let deleted = try #require(model.form)
+      deleted.delete()
+      deleted.delete()
+      #expect(deleted.failure == nil)
       #expect(try household.open(.second).isEmpty)
     }
   }
@@ -233,6 +270,11 @@ struct ListModelTests {
       }
       model.person = .second
       #expect(try model.moves(of: household.task("One")).isEmpty)
+      for title in ["Dentist", "Rake"] { try household.receiveSams(title) }
+      model.timeChanged()
+      let below = try household.open(.second)[1]
+      try model.move(household.task(below), .up)
+      #expect(try household.open(.second).first == below)
     }
   }
 
@@ -253,16 +295,22 @@ struct ListModelTests {
     }
   }
 
-  @Test func onlyOnesOwnListWithADueDateSorts() throws {
+  @Test func sortsTheListThatShowsOnceItHasADueDate() throws {
     try withHousehold { household, _ in
-      try household.receiveSams("Dentist", [.due: .string("2026-12-26")])
-      try household.add("Dishes")
-      #expect(!opened(household).canSort)
       try household.add("Taxes", due: try day("2026-12-31"))
+      try household.add("Dishes")
+      try household.receiveSams("Dentist")
       let model = opened(household)
       #expect(model.canSort)
       model.person = .second
       #expect(!model.canSort)
+      try household.add("Rake", to: .second, due: try day("2026-12-26"))
+      try household.add("Gutters", to: .second)
+      model.timeChanged()
+      #expect(model.canSort)
+      model.sortByDue()
+      #expect(try household.open(.second) == ["Rake", "Gutters", "Dentist"])
+      #expect(try household.open(.owner) == ["Dishes", "Taxes"])
     }
   }
 

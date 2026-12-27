@@ -318,7 +318,25 @@ extension Phone {
     try await edit(task, at: time, assigned.merging(values) { $1 })
   }
 
+  // Moves a task to the person's own list, which makes it theirs, with some of the switches it had.
+  func take(
+    _ task: UUID,
+    at time: Int,
+    _ values: [FieldName: FieldValue] = [:]
+  ) async throws {
+    try await assign(task, nil, to: person, at: time, values)
+  }
+
   func complete(_ task: UUID, at time: Int) async throws {
+    try await edit(
+      task,
+      at: time,
+      [.completedAt: .integer(time), .completedBy: .id(person.id)]
+    )
+  }
+
+  // Completes a task as a build does that doesn't say who did.
+  func completeUnnamed(_ task: UUID, at time: Int) async throws {
     try await edit(task, at: time, [.completedAt: .integer(time)])
   }
 }

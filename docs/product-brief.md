@@ -4,13 +4,14 @@ status: current
 
 # Product brief
 
-Honeydo is a native iPhone app for the two people of one household. Each
-manages their own task list, sees the other's, and can assign the other tasks.
-Its users are the owner and the second household member, and it has no plan to
-go public. The [architecture](architecture.md) records how it is built, the
-[sync design](sync-design.md) how these decisions work across two phones and the
-server, and [jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1)
-tracks the first version, v1.
+Honeydo is a native iPhone app for the two people of one household. Each has a
+task list, and both can do anything on either one, such as assign the other a
+task. Its users are the owner and the second household member, and it has no
+plan to go public. The [architecture](architecture.md) records how it is built,
+the [sync design](sync-design.md) how these decisions work across two phones and
+the server, and
+[jubishop/honeydo#1](https://github.com/jubishop/honeydo/issues/1) tracks the
+first version, v1.
 
 The owner made every decision below on the date in its heading, except those
 marked as the agent's, which fill in what the owner's leave open.
@@ -48,39 +49,58 @@ two people.
 ### Each person's own list — 2026-12-25
 
 **Decision:** Each person has one list, and both can see both lists. Assigning
-someone a task puts it straight on their list, marked with who assigned it.
+someone a task puts it straight on their list, marked with who assigned it. A
+task assigned back moves to the other list, marked as from whoever sent it back.
+Deleting or assigning back a task doesn't by itself notify whoever assigned it
+(agent).
 
-| Task | The person whose list it is on | The other person |
-| --- | --- | --- |
-| Their own | Edits, completes, deletes, or assigns it | Sees it, unless it is private |
-| One the other person assigned them | Edits, completes, deletes, or assigns it back | Edits or withdraws it, but can't complete it |
+**Rejected:** assigned tasks waiting to be accepted, and keeping someone from
+deleting a task assigned to them, which the agent recommended so that one can't
+vanish unnoticed.
 
-Withdrawing a task deletes it (agent). A task assigned back moves to the other
-list, marked as from whoever sent it back. Deleting or assigning back a task
-doesn't by itself notify whoever assigned it (agent).
+### Either person can change any task — 2026-12-26
 
-**Why:** Each person manages what is on their list, and what someone assigned
-stays theirs to correct or withdraw. The owner calls Honeydo an app built on
-trust and collaboration, so it guards against neither person.
-
-**Rejected:** either person changing anything on both lists; assigned tasks
-becoming view only for whoever assigned them; assigned tasks waiting to be
-accepted; and keeping someone from deleting a task assigned to them, which the
-agent recommended so that one can't vanish unnoticed.
-
-### Order of a list — 2026-12-25
-
-**Decision:** Each list is in the order its person gives it, by dragging any
-task anywhere. A sort button in the toolbar puts the tasks with due dates on
-top, and can be used again at any time.
+**Decision:** Either person can do anything to any task they can see, whoever
+added or assigned it: complete it, put it back, edit, delete, drag, or sort it,
+or move it to either list. Hiding a
+[private task](#private-tasks--2026-12-25) on one's own list is the only thing
+that the other person can't do too. Completed says who did a task, such as "Done
+by Sam", when that wasn't the person whose list it is on, and nobody is notified
+of that.
 
 The rest is the agent's:
 
-- Sorting puts the soonest due first and leaves the other tasks in the order
-  they had. It happens once, so a later drag or a changed date moves nothing
-  else.
-- A new or newly assigned task goes on top.
-- Only the person whose list it is arranges it, and the other sees that order.
+- **Moving a task onto one's own list** makes it one's own, with nobody shown as
+  assigning it. It goes on top, and its notifications stay as the form shows
+  them, now for its new person.
+- **Moving a task to the other person's list** assigns it, whoever's it was.
+- **One's own completion** of a task on one's own list has no mark, and one on the
+  other list says "Done by you". Nobody is named for a task that a build from
+  before this completed.
+
+**Why:** The owner calls Honeydo an app built on trust and collaboration, and
+wants that to hold for every task.
+
+**Reverses** what was decided on 2026-12-25: that each person manages only their
+own list, so the other's own tasks could only be read, a task assigned to the
+other person could be edited or withdrawn but not completed, and only its own
+person arranged a list. That decision had rejected either person changing
+anything on both lists.
+
+### Order of a list — 2026-12-25
+
+**Decision:** Each list is in the order that
+[either person](#either-person-can-change-any-task--2026-12-26) gives it, by
+dragging any task anywhere. A sort button in the toolbar puts the tasks with due
+dates on top, and can be used again at any time.
+
+The rest is the agent's:
+
+- Sorting arranges the list that shows. It puts the soonest due first and leaves
+  the other tasks in the order they had. It happens once, so a later drag or a
+  changed date moves nothing else.
+- A new task, or one moved from the other list, goes on top.
+- Both people see the same order.
 
 **Why:** The owner wants sorting to be a starting point to rearrange from,
 rather than a rule.
@@ -96,7 +116,8 @@ without a time, a [repeat](#repeating-tasks--2026-12-26),
 [notifications](#notifications-chosen-task-by-task--2026-12-25), and a photo. It
 shows who assigned it when the other person did.
 A task holds one photo, uncropped (agent). Completed tasks leave the list for a
-collapsed Completed group, where they can be put back (agent). A due time is one
+collapsed Completed group, where they can be put back (agent), and which says
+[who did one](#either-person-can-change-any-task--2026-12-26). A due time is one
 moment for both people, and each phone goes by
 [its own time zone](sync-design.md#dates-and-times--2026-12-25) for what is due
 today (agent).
@@ -200,15 +221,17 @@ For missed turns:
 
 For completing and deleting:
 
-- **"When it's done"** tells the assigner each time.
+- **"When it's done"** tells the assigner each time the other person does it.
+- **Who did it** shows in Completed for the last time alone, and the history has
+  only the times.
 - **On the list,** a task with no start date keeps its place when checked off. One
   whose start is still ahead goes to Upcoming, and returns on top.
 - **Putting it back** from Completed undoes the last completion: it takes the time
   out of the history and restores the dates the task had. The app remembers those
   of the last ten times.
-- **Deleting or withdrawing** asks "This One" or "All". This One moves the task on
-  as checking it off would, with nothing in the history or to the assigner. All
-  deletes the task with its history.
+- **Deleting** asks "This One" or "All". This One moves the task on as checking it
+  off would, with nothing in the history or to the assigner. All deletes the task
+  with its history.
 - **Turning Repeat off** leaves an ordinary task with its history. Assigning a
   task, or assigning it back, takes the repeat and the history along.
 - **The history** shows to whoever can see the task.
@@ -216,7 +239,7 @@ For completing and deleting:
 **Why:** v1 left repeating tasks out, and the owner then asked for them.
 
 **Rejected:** a new task for each turn, which would leave an assigner's edit on
-the finished one, and bring back a task they withdrew while it was being checked
+the finished one, and bring back a task they deleted while it was being checked
 off (agent).
 
 ### Private tasks — 2026-12-25
@@ -224,10 +247,11 @@ off (agent).
 **Decision:** Someone can mark a task on their own list private, which hides it
 from the other person, such as a gift to buy. An assigned task can't be private,
 even for the person it is assigned to, and a private task sends the other
-person's phone nothing, not even that it exists (agent).
+person's phone nothing, not even that it exists (agent). A task that someone
+moves to their own list is their own, so they can hide it from then on (agent).
 
-**Why:** Everything else on a list is visible to both, and whoever assigned a
-task can still edit or withdraw it.
+**Why:** Everything else is visible to both, and either person can
+[change it](#either-person-can-change-any-task--2026-12-26).
 
 ### Notifications chosen task by task — 2026-12-25
 
@@ -240,7 +264,7 @@ adds or assigns the task sets them:
 | When it's due | The same person, at the due time | On once a due time is set |
 | At another time | The same person, at a date and time chosen for it | Off |
 | Right now, only when assigning | The person it is assigned to | Off |
-| When it's done, only when assigning | Whoever assigned it | Off |
+| When it's done, only when assigning | Whoever assigned it, once the other person completes it | Off |
 
 A task can use any of them, all, or none. A date without a time never notifies
 by itself. Each notification comes once, with buttons to mark the task done or
@@ -251,8 +275,8 @@ The rest is the agent's:
 - "At another time" works on a task with no due date.
 - Snoozing repeats the notification in an hour or at 8:00 AM the next day (the
   owner chose 8:00), and doesn't change the due date.
-- Completing, deleting, or withdrawing a task cancels its notifications, and
-  assigning it back clears them.
+- Completing or deleting a task cancels its notifications, and assigning it back
+  clears them. One moved to one's own list keeps them, as its form shows.
 - "Right now" and "When it's done" have no snooze.
 
 **Why:** The owner wants to assign a task without interrupting the other person

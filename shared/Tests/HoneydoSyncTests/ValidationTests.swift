@@ -69,13 +69,13 @@ struct ValidationTests {
             .object([
               "start": .integer(3), "due": .string("2026-12-25"), "notifyAt": .integer(4),
               "movedFrom": .string("2026-12-22"), "usual": .object(["start": .null]),
-              "position": .string("5"),
+              "position": .string("5"), "completedBy": owner,
             ])
           ]
         )
       ),
       ("photo", .string(photo)), ("photo", .null),
-      ("completedAt", .integer(1_798_156_800_000)), ("completedAt", .null),
+      ("completedAt", .integer(1_798_156_800_000)), ("completedAt", .null), ("completedBy", owner),
       ("notifyWhenStarts", .bool(true)), ("notifyWhenDue", .bool(true)),
       ("notifyAt", .integer(1_798_156_800_000)),
       ("notifyAt", .null),
@@ -92,6 +92,7 @@ struct ValidationTests {
     arguments: [
       ("title", .string("")), ("title", .string(" \n")), ("title", .string(text(201))),
       ("note", .string(text(5_001))), ("list", stranger), ("assignedBy", stranger),
+      ("completedBy", stranger),
       ("position", .string("0")), ("position", .string("1798156800000500000")),
       ("position", .string(String(repeating: "9", count: 101))),
     ] as [(String, JSONValue)]
@@ -122,6 +123,8 @@ struct ValidationTests {
       ("history", history([.integer(5)], [.object(["due": .string("2026-02-29")])])),
       ("history", history([.integer(5)], [.object(["movedFrom": .integer(3)])])),
       ("history", history([.integer(5)], [.object(["usual": .object(["due": .bool(true)])])])),
+      ("history", history([.integer(5)], [.object(["completedBy": stranger])])),
+      ("completedBy", .null),
       ("photo", .string("photo.jpg")), ("completedAt", .bool(true)),
       ("notifyAt", .string("2026-12-25")), ("snoozedUntil", .string("2026-12-25")),
       ("deleted", .null),

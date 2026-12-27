@@ -67,7 +67,7 @@ struct Phone {
     write(task, at: minute, values.merging(others) { $1 })
   }
 
-  // Assigns a task to someone, or assigns it back, with the switches given on and the others off.
+  // Assigns a task to the other person, or assigns it back, with the switches given on and the others off.
   // A new task needs a title too.
   mutating func assign(
     _ task: UUID,
@@ -85,10 +85,23 @@ struct Phone {
   }
 
   mutating func complete(_ task: UUID, at minute: Int) {
-    write(task, at: minute, [.completedAt: .integer(time(minute))])
+    write(
+      task,
+      at: minute,
+      [.completedAt: .integer(time(minute)), .completedBy: .id(install.person.id)]
+    )
   }
 
-  // Deletes a task, or withdraws one its person assigned.
+  // Moves a task to its person's own list, with what else the form holds.
+  mutating func take(
+    _ task: UUID,
+    at minute: Int,
+    _ others: [FieldName: FieldValue] = [:]
+  ) {
+    assign(task, to: install.person, at: minute, others)
+  }
+
+  // Deletes a task.
   mutating func delete(_ task: UUID, at minute: Int) {
     write(task, at: minute, [.deleted: .bool(true)])
   }

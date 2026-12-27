@@ -132,6 +132,91 @@ struct ScheduleTests {
     }
   }
 
+  // An older build's completion, which names nobody, is always by the person whose list it is on.
+  @Test func whenDoneSaysNothingOfWhatTheAssignerDid() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.assign(
+          task,
+          "Pick up the cake",
+          to: .second,
+          at: noon,
+          [.notifyWhenDone: .bool(true)]
+        )
+        try await run.ann.complete(task, at: noon + 1)
+        try await run.expectSent([])
+        // Ben, whose phone hadn't heard, does it over.
+        try await run.ben.complete(task, at: noon + 2)
+        try await run.expectSent([])
+        for (time, complete) in [
+          (noon + 3, run.ben.completeUnnamed), (noon + 5, run.ben.complete),
+        ] {
+          try await run.ann.edit(task, at: time, [.completedAt: .null])
+          try await run.expectSent([])
+          try await complete(task, time + 1)
+          try await run.expectSent(["Ann: Ben finished a task / Pick up the cake (0)"])
+        }
+      }
+    }
+  }
+
+  // Ann moves it to her list, and is told of nothing but its reminders, which Ben no longer gets.
+  @Test func aTaskMovedToOnesOwnListRemindsItsNewPerson() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        let due: [FieldName: FieldValue] = [
+          .due: .integer(noon + hour), .notifyWhenDue: .bool(true),
+        ]
+        try await run.ben.add(task, "Pick up the cake", at: noon, due)
+        try await run.expectSent([])
+        try await run.ann.take(task, at: noon + 1, [.notifyWhenDue: .bool(true)])
+        try await run.expectSent(["Ben: (0)"])
+        run.advance(by: hour)
+        try await run.expectSent(["Ann: Pick up the cake / Due now (1)"])
+        try await run.ben.complete(task, at: run.clock.time)
+        try await run.expectSent(["Ann: (0)"])
+      }
+    }
+  }
+
+  // One of Ann's phones assigns Ben a task that she had moved to her list, and later another, which hadn't
+  // heard, hides it. That is one assignment, whichever phone syncs first.
+  @Test(arguments: [false, true])
+  func hidingATaskOnAnotherPhoneAssignsNothing(isHiddenFirst: Bool) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ben.add(task, "Pick up the cake", at: noon)
+        try await run.ann.take(task, at: noon + 1)
+        func hide() async throws {
+          try await run.ann.edit(
+            task,
+            at: noon + 4,
+            [.markedPrivate: .bool(true), .assignedBy: .id(Person.owner.id)]
+          )
+          try await run.expectSent([])
+        }
+        if isHiddenFirst { try await hide() }
+        try await run.ann.assign(
+          task,
+          nil,
+          to: .second,
+          at: noon + 2,
+          [.notifyNow: .bool(true), .notifyWhenDone: .bool(true)]
+        )
+        try await run.expectSent(["Ben: Ann assigned you a task / Pick up the cake (0)"])
+        if !isHiddenFirst { try await hide() }
+        try await run.ben.complete(task, at: noon + 3)
+        try await run.expectSent(["Ann: Ben finished a task / Pick up the cake (0)"])
+      }
+    }
+  }
+
   @Test func everySwitchTogether() async throws {
     try await NotifiedHousehold.with { household in
       try await household.session { run in
@@ -237,7 +322,7 @@ struct ScheduleTests {
     ],
   ]
 
-  // Completing, deleting, withdrawing, clearing, or assigning a task back first.
+  // Completing, deleting, clearing, or assigning a task back first.
   @Test(arguments: changes)
   func aTaskThatNoLongerCallsForItNotifiesNobody(
     _ change: [FieldName: FieldValue]
@@ -472,8 +557,8 @@ struct ScheduleTests {
     }
   }
 
-  // A completion that reached the server after the task was withdrawn is no news.
-  @Test func finishingAWithdrawnTaskNotifiesNobody() async throws {
+  // A completion that reached the server after the task was deleted is no news.
+  @Test func finishingADeletedTaskNotifiesNobody() async throws {
     try await NotifiedHousehold.with { household in
       try await household.session { run in
         try await run.register()

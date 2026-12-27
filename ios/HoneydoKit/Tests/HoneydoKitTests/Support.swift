@@ -126,6 +126,9 @@ extension Household {
 
   func completed(_ person: Person) throws -> [String] { try list(person).completed.map(\.title) }
 
+  // The deleted tasks on a person's list that can be put back.
+  func deleted(_ person: Person) throws -> [DeletedTask] { try list(person).deleted }
+
   // The task with this title on either list.
   func task(_ title: String) throws -> TaskItem {
     let tasks = try Person.allCases.flatMap { try list($0).all }

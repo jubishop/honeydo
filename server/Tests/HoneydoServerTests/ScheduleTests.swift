@@ -402,6 +402,41 @@ struct ScheduleTests {
     }
   }
 
+  // Ben deletes a task that Ann assigned, and she puts it back once two of its times have passed.
+  @Test func aDeletedTaskPutBackNotifiesOnlyOfTimesStillAhead() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.assign(
+          task,
+          "Pick up the cake",
+          to: .second,
+          at: noon,
+          [
+            .start: .integer(noon + hour), .notifyWhenStarts: .bool(true),
+            .notifyAt: .integer(noon + 2 * hour), .due: .integer(noon + 3 * hour),
+            .notifyWhenDue: .bool(true), .notifyNow: .bool(true),
+          ]
+        )
+        try await run.expectSent(["Ben: Ann assigned you a task / Pick up the cake (1)"])
+        try await run.ben.delete(task, at: noon + 1)
+        run.advance(by: 2 * hour)
+        try await run.expectSent([])
+        try await run.ann.restore(task, at: run.clock.time + 1)
+        try await run.expectSent(["Ben: (1)"])
+        run.advance(by: hour)
+        try await run.expectSent(["Ben: Pick up the cake / Due now (1)"])
+
+        // What it told of before it was deleted, it doesn't tell of again, but it is overdue again.
+        try await run.ben.delete(task, at: run.clock.time + 1)
+        try await run.expectSent([])
+        try await run.ann.restore(task, at: run.clock.time + 2)
+        try await run.expectSent(["Ben: (1)"])
+      }
+    }
+  }
+
   // A phone that had no connection set a time that passed before it could sync.
   @Test func aTimeThatPassedOfflineNotifiesLateWithinADay() async throws {
     try await NotifiedHousehold.with { household in

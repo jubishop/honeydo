@@ -101,9 +101,13 @@ struct Phone {
     assign(task, to: install.person, at: minute, others)
   }
 
-  // Deletes a task.
   mutating func delete(_ task: UUID, at minute: Int) {
-    write(task, at: minute, [.deleted: .bool(true)])
+    write(task, at: minute, [.deleted: .bool(true), .deletedBy: .id(install.person.id)])
+  }
+
+  // Puts a deleted task back.
+  mutating func restore(_ task: UUID, at minute: Int) {
+    write(task, at: minute, [.deleted: .bool(false)])
   }
 
   // The titles of the open tasks on a person's list, in the order this phone shows them.

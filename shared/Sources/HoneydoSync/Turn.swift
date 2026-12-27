@@ -118,9 +118,15 @@ extension SyncRecord {
 
   // Who completed the task as `completedAt` or `history` has it, or nil when an older build did, which
   // names nobody.
-  public func completer(in field: FieldName) -> Person? {
-    guard let clock = fields[field]?.clock, clock == fields[.completedBy]?.clock else { return nil }
-    return id(.completedBy).flatMap(Person.init(id:))
+  public func completer(in field: FieldName) -> Person? { person(in: .completedBy, with: field) }
+
+  // Who deleted the task, or nil when an older build did, which names nobody, or when it isn't deleted.
+  public var deleter: Person? { deleted ? person(in: .deletedBy, with: .deleted) : nil }
+
+  // The person that a field names, if the same write set this other one.
+  private func person(in field: FieldName, with other: FieldName) -> Person? {
+    guard let clock = fields[other]?.clock, clock == fields[field]?.clock else { return nil }
+    return id(field).flatMap(Person.init(id:))
   }
 }
 

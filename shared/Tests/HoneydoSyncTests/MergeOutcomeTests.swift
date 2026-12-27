@@ -69,6 +69,49 @@ struct MergeOutcomeTests {
     Self.expect(home, .second, open: [])
   }
 
+  // The edit reaches the task whether it is deleted by then or not.
+  @Test(arguments: orders, [(restore: 20, edit: 30), (30, 20)])
+  func putBackWhileItsAssignerEditsIt(
+    order: [Install],
+    minutes: (restore: Int, edit: Int)
+  ) throws {
+    var home = try Self.household()
+    home[.seconds].delete(Self.dishes, at: 10)
+    try home.sync([.seconds])
+    home[.owners].write(Self.dishes, at: minutes.edit, [.title: .string("Dishes and pans")])
+    home[.seconds].restore(Self.dishes, at: minutes.restore)
+    try home.sync(order)
+    Self.expect(home, .second, open: ["Dishes and pans"])
+  }
+
+  @Test(arguments: orders)
+  func deletedByBothPeople(order: [Install]) throws {
+    var home = try Self.household()
+    home[.seconds].delete(Self.dishes, at: 10)
+    home[.owners].delete(Self.dishes, at: 20)
+    try home.sync(order)
+    Self.expect(home, .second, open: [])
+    #expect(home.server[Self.dishes]?.deleter == .owner)
+    #expect(home.server[Self.dishes]?.fields[.deleted]?.clock.time == time(20))
+  }
+
+  // Both had seen it deleted, and the owner puts it back and deletes it again.
+  @Test(arguments: orders, [(restore: 20, again: 30, isDeleted: true), (30, 20, false)])
+  func putBackWhileItsAssignerDeletesItAgain(
+    order: [Install],
+    minutes: (restore: Int, again: Int, isDeleted: Bool)
+  ) throws {
+    var home = try Self.household()
+    home[.seconds].delete(Self.dishes, at: 10)
+    try home.sync()
+    home[.seconds].restore(Self.dishes, at: minutes.restore)
+    home[.owners].restore(Self.dishes, at: 11)
+    home[.owners].delete(Self.dishes, at: minutes.again)
+    try home.sync(order)
+    Self.expect(home, .second, open: minutes.isDeleted ? [] : ["Dishes"])
+    #expect(home.server[Self.dishes]?.deleter == (minutes.isDeleted ? .owner : nil))
+  }
+
   // Assigning back sets every switch, so an edit to one keeps its value only when it is later.
   @Test(arguments: orders, [(edit: 10, assign: 20, isOn: false), (20, 10, true)])
   func assignedBackWhileItsFirstAssignerEditsIt(

@@ -48,6 +48,9 @@ struct RaceTests {
     var bens = ["Gift", "Taxes"]
     var bensUpcoming: [String] = []
     var bensCompleted: [String] = []
+    // What of either's can be put back, the latest deleted first.
+    var annsDeleted: [String] = []
+    var bensDeleted: [String] = []
     // What some of the dishes' fields come to.
     var dishes: [FieldName: FieldValue] = [:]
   }
@@ -66,14 +69,44 @@ struct RaceTests {
       actions: [
         .ben(at: 20) { ben, _ in try ben.complete("Dishes") },
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
-      ]
+      ],
+      bensDeleted: ["Dishes"],
+      dishes: [.deletedBy: .id(Person.owner.id)]
     ),
     Race(
       testDescription: "Deleted while its assigner edits it",
       actions: [
         .ben(at: 10) { ben, _ in try ben.delete("Dishes") },
         .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.title = "Dishes and pans" } },
-      ]
+      ],
+      bensDeleted: ["Dishes and pans"]
+    ),
+    Race(
+      testDescription: "Deleted and put back while its assigner edits it",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.delete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.edit("Dishes") { $0.title = "Dishes and pans" } },
+        .ben(at: 30) { ben, _ in try ben.restore("Dishes") },
+      ],
+      bens: ["Gift", "Dishes and pans", "Taxes"]
+    ),
+    Race(
+      testDescription: "Deleted by both people, last by its assigner",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.delete("Dishes") },
+        .ann(at: 20) { ann, _ in try ann.delete("Dishes") },
+      ],
+      bensDeleted: ["Dishes"],
+      dishes: [.deletedBy: .id(Person.owner.id)]
+    ),
+    Race(
+      testDescription: "Deleted by both people, last by the one whose list it is on",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
+        .ben(at: 20) { ben, _ in try ben.delete("Dishes") },
+      ],
+      bensDeleted: ["Dishes"],
+      dishes: [.deletedBy: .id(Person.second.id)]
     ),
     Race(
       testDescription: "Assigned back after its first assigner edits it",
@@ -108,7 +141,8 @@ struct RaceTests {
       actions: [
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
         .ben(at: 20) { ben, _ in try ben.edit("Dishes") { $0.list = .owner } },
-      ]
+      ],
+      annsDeleted: ["Dishes"]
     ),
     Race(
       testDescription: "Completed on one phone and assigned back on another",
@@ -142,7 +176,8 @@ struct RaceTests {
         .ben(at: 10) { ben, _ in try ben.delete("Gift") },
         .ann(at: 20) { ann, _ in try ann.complete("Gift") },
       ],
-      bens: ["Dishes", "Taxes"]
+      bens: ["Dishes", "Taxes"],
+      bensDeleted: ["Gift"]
     ),
     Race(
       testDescription: "Edited by the other person while its own deletes it",
@@ -150,7 +185,8 @@ struct RaceTests {
         .ann(at: 10) { ann, _ in try ann.edit("Gift") { $0.title = "Blue scarf" } },
         .ben(at: 20) { ben, _ in try ben.delete("Gift") },
       ],
-      bens: ["Dishes", "Taxes"]
+      bens: ["Dishes", "Taxes"],
+      bensDeleted: ["Blue scarf"]
     ),
     Race(
       testDescription: "Deleted by the other person while its own completes one and edits another",
@@ -160,7 +196,8 @@ struct RaceTests {
         .ben(at: 20) { ben, _ in try ben.complete("Gift") },
         .ben(at: 21) { ben, _ in try ben.edit("Taxes") { $0.note = "By mail" } },
       ],
-      bens: ["Dishes"]
+      bens: ["Dishes"],
+      bensDeleted: ["Taxes", "Gift"]
     ),
     // Ben has sent it to Ann's list, and moves it back.
     Race(
@@ -235,7 +272,8 @@ struct RaceTests {
       actions: [
         .ann(at: 10) { ann, _ in try ann.delete("Dishes") },
         .ben(at: 20) { ben, dishes in try ben.write(dishes, [.snoozedUntil: snoozed]) },
-      ]
+      ],
+      bensDeleted: ["Dishes"]
     ),
     Race(
       testDescription: "Made private before it is assigned on another phone",
@@ -395,8 +433,39 @@ struct RaceTests {
         #expect(try phone.open(.second) == race.bens)
         #expect(try phone.upcoming(.second) == race.bensUpcoming)
         #expect(try phone.completed(.second) == race.bensCompleted)
+        #expect(try phone.deleted(.owner) == race.annsDeleted)
+        #expect(try phone.deleted(.second) == race.bensDeleted)
         let record = try #require(try phone.record(.task, dishes))
         for (field, value) in race.dishes { #expect(record.value(field) == value, "\(field)") }
+      }
+    }
+  }
+
+  // Both know that the dishes are deleted. Ben puts them back while Ann does so too and then deletes them
+  // again.
+  @Test(arguments: [(restore: 20, again: 30), (30, 20)], [false, true])
+  func putBackWhileTheOtherPersonDeletesItAgain(
+    seconds: (restore: Int, again: Int),
+    isBenFirst: Bool
+  ) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Dishes", to: .second)
+      try ann.delete("Dishes")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ann.time.set(10)
+      try ann.restore("Dishes")
+      ann.time.set(seconds.again)
+      try ann.delete("Dishes")
+      ben.time.set(seconds.restore)
+      try ben.restore("Dishes")
+      let order = isBenFirst ? [ben, ann, other] : [ann, ben, other]
+      #expect(try await server.settle(order[0], order[1], order[2]) == [])
+      let isDeleted = seconds.again > seconds.restore
+      for phone in order {
+        #expect(try phone.open(.second) == (isDeleted ? [] : ["Dishes"]))
+        #expect(try phone.deleted(.second) == (isDeleted ? ["Dishes"] : []))
+        let deleters = try phone.list(of: .second).deleted.map(\.deletedBy)
+        #expect(deleters == (isDeleted ? [.owner] : []))
       }
     }
   }
@@ -456,6 +525,45 @@ struct RaceTests {
       try ben.complete("Rake")
       try await settle()
       try expect(["Rake", "Dishes"], by: [nil, nil])
+    }
+  }
+
+  // Ben's phone has the build before deleted tasks could be put back. It shows a task again once Ann puts
+  // it back, and what it deletes itself names nobody.
+  @Test func anOlderBuildShowsATaskAgainOnceItIsPutBack() async throws {
+    try await withPhones { server, ann, ben, other in
+      ben.link.hide([.task: [.deletedBy]])
+      func settle() async throws {
+        for phone in [ben, ann, other, ben] { #expect(await phone.sync() == .synced) }
+        #expect(try await server.settle(ann, other) == [])
+      }
+      func expectDeleted(_ title: String, by deleter: Person?) throws {
+        for phone in [ann, ben, other] { #expect(try phone.open(.second).isEmpty) }
+        for phone in [ann, other] {
+          #expect(try phone.deleted(.second) == [title])
+          #expect(try phone.list(of: .second).deleted.map(\.deletedBy) == [deleter])
+        }
+      }
+      try ben.add("Dishes", to: .second)
+      try await settle()
+      ann.time.set(10)
+      try ann.delete("Dishes")
+      try await settle()
+      try expectDeleted("Dishes", by: .owner)
+      ann.time.set(20)
+      try ann.restore("Dishes")
+      try await settle()
+      for phone in [ann, ben, other] { #expect(try phone.open(.second) == ["Dishes"]) }
+
+      // Ann's name doesn't stay on it.
+      ben.time.set(30)
+      try ben.delete("Dishes")
+      try await settle()
+      try expectDeleted("Dishes", by: nil)
+      other.time.set(40)
+      try other.restore("Dishes")
+      try await settle()
+      for phone in [ann, ben, other] { #expect(try phone.open(.second) == ["Dishes"]) }
     }
   }
 

@@ -267,7 +267,12 @@ public final class NotificationsModel {
     turn: PushTurn? = nil
   ) async {
     do {
-      try household.perform(action, on: task, turn: turn)
+      // A task that is done, gone, or on the other list, as far as this phone knows, may be back by now,
+      // as when the other person deleted it and then put it back. So the phone syncs before it gives up.
+      if try !household.perform(action, on: task, turn: turn) {
+        _ = await sendWaiting(inBackgroundTask: false)
+        try household.perform(action, on: task, turn: turn, wasHeld: true)
+      }
     } catch {
       report(error)
       return

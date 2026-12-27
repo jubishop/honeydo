@@ -10,21 +10,27 @@ extension Household {
   // come before the phone has the task, which the write then waits for on the server. One that is
   // done, gone, or on the other person's list by now stays as it is, and so does a repeating one that
   // has moved on from the notification's `turn`. `time` is when the button was pressed, if not now: its
-  // edit is as old as that among others, and a snooze counts from then.
+  // edit is as old as that among others, and a snooze counts from then. `wasHeld` says that the phone had
+  // the task before it synced, so one that it lacks now is hidden from it. Returns whether it changed the
+  // task.
+  @discardableResult
   func perform(
     _ action: NotificationAction,
     on id: UUID,
     turn: PushTurn? = nil,
-    at time: Date? = nil
-  ) throws {
+    at time: Date? = nil,
+    wasHeld: Bool = false
+  ) throws -> Bool {
     var store = store
     if let time {
       // Without a device, the phone keeps its ID.
       store = try PhoneStore(honeydo, writer: store.writer, device: nil, time: .fixed(time))
     }
-    try store.edit { edit in
+    return try store.edit { edit in
       if let task = try edit.fetch(.task, id) {
-        guard task.awaits(edit.member, on: turn, at: Date(milliseconds: edit.now)) else { return }
+        guard task.awaits(edit.member, on: turn, at: Date(milliseconds: edit.now)) else {
+          return false
+        }
         // Without the whole task, as when it has yet to arrive, a phone can't tell what comes next.
         if action == .done, let rule = task.repeats,
           TaskItem(task, holding: [], at: now) != nil
@@ -37,8 +43,10 @@ extension Household {
             from: turn,
             in: &edit
           )
-          return
+          return true
         }
+      } else if wasHeld {
+        return false
       }
       let values: [FieldName: FieldValue] =
         switch action {
@@ -47,6 +55,7 @@ extension Household {
         case .tomorrow: [.snoozedUntil: .integer(tomorrowMorning(after: edit.now))]
         }
       edit.write(.task, id, values)
+      return true
     }
   }
 

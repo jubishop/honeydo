@@ -33,7 +33,9 @@ corrected some on 2026-12-26, for
 [jubishop/honeydo#43](https://github.com/jubishop/honeydo/issues/43), and what
 follows from
 [either person changing any task](product-brief.md#either-person-can-change-any-task--2026-12-26),
-for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48). They
+for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48), and from
+[keeping deleted ones](#deleted-tasks--2026-12-26), for
+[jubishop/honeydo#49](https://github.com/jubishop/honeydo/issues/49). They
 rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -102,6 +104,7 @@ leave one person's private edits to be sent as the other.
 | `notifyWhenDone` | Boolean | Off |
 | `snoozedUntil` | When a snoozed notification repeats, or `null` | Not snoozed |
 | `deleted` | Boolean | Not deleted |
+| `deletedBy` | The person who deleted it | Not known |
 
 Times are in milliseconds since the Unix epoch.
 
@@ -116,6 +119,8 @@ Times are in milliseconds since the Unix epoch.
 - **`completedBy` counts** only while it has the same clock as `completedAt`, or as
   `history` on a repeating task that isn't completed. A build from before it writes
   those alone, which leaves the task's last completion to nobody.
+- **`deletedBy` counts** in the same way, only while it has the same clock as
+  `deleted`.
 
 ### What each action writes
 
@@ -138,7 +143,8 @@ through a merge.
 | Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those that it or this turn has; `history` with the time added; `completedBy`: oneself; `completedAt: null`; `snoozedUntil: null`; a `position` on top if the next start is ahead |
 | Put a repeating task back | `history` without its last time; the `start`, `due`, `notifyAt`, `movedFrom`, and `usual` from before that, and the `position` if checking it off moved it; `completedBy`: whoever did it the time before, if known; `snoozedUntil: null` |
 | Delete one turn of it | What checking it off writes, but `history` and `completedBy` |
-| Delete | `deleted: true`, for good |
+| Delete | `deleted: true`; `deletedBy`: oneself |
+| Put a deleted task back | `deleted: false`. The task returns to its old place |
 | Drag | `position` |
 | Sort | `position`, for each open task with a due date that isn't still to start |
 | Snooze | `snoozedUntil` |
@@ -252,6 +258,25 @@ decides who may see a record from that record alone.
 **Rejected:** writing each missed turn as it passes, since two phones and the
 server would each write it, and a private task's phone may be off for weeks.
 
+## Deleted tasks — 2026-12-26
+
+**Decision (agent):** A deleted task's record stays, on the server and on each
+phone that [may see it](#what-each-phone-receives--2026-12-25), with everything it
+held. So putting it back takes one field, whichever phone does it.
+
+- **The 30 days** in which it
+  [can be put back](product-brief.md#deleted-tasks-wait-30-days--2026-12-26) run
+  from the time on the clock of `deleted`, each of them 24 hours, so they end at
+  one moment on both phones. Each phone works out what is left, and nothing is
+  written when they are over.
+- **Tasks deleted before `deletedBy`** can be put back too, by an updated phone,
+  and name nobody. A build from before it shows a task again once it is put back.
+- **Its photo** stays on the server and on each phone that has it. A phone that
+  lacks it fetches it only once the task is put back.
+
+**Rejected:** deleting the record or its photo once the 30 days are over. A phone
+that was off meanwhile could send the task again, and records take little room.
+
 ## What each phone receives — 2026-12-25
 
 **Decision (agent):** Each person has a change feed of their own, with its own
@@ -299,16 +324,20 @@ moving `head` would tell that something had changed.
 These follow from the shared merge, where each field keeps its latest write, and
 the rules above. Where a row names an assigner, the task is on the other
 person's list. A task of that person's own fares the same, except that nobody is
-told it is done.
+told it is done. One that is deleted waits in
+[Recently Deleted](#deleted-tasks--2026-12-26) with what both did.
 
 | Situation | Outcome |
 | --- | --- |
 | Completed while its assigner edits it | Completed, with the edit |
-| Completed while its assigner deletes it | Gone from both lists. The assigner is told it is done only if the completion reached the server first |
-| Deleted while its assigner edits or completes it | Gone |
+| Completed while its assigner deletes it | Deleted. The assigner is told it is done only if the completion reached the server first. Put back, it is in Completed |
+| Deleted while its assigner edits or completes it | Deleted |
+| Deleted by both people | Deleted at the later time, by whoever that was |
+| Deleted and put back while the other person edits it | Back, with the edit |
+| Put back by one person while the other, who had put it back too, deletes it again | Whichever was later |
 | Completed by both people | Completed at the later time, by whoever that was. The assigner is told, unless their own reached the server first |
 | Assigned back while its first assigner edits it | On the first assigner's list, with the edit. A switch both changed keeps the later write |
-| Assigned back while its first assigner deletes it | Gone |
+| Assigned back while its first assigner deletes it | Deleted, on the first assigner's list |
 | Moved by both people to their own list, as after one had sent it to the other | On the list of whoever moved it last, as their own |
 | Completed while the other person moves it to their own list | On that list, in Completed, with who did it |
 | Made private while the other person moves it to their own list | On that list, visible to both, whichever was later |
@@ -317,10 +346,10 @@ told it is done.
 | Given a start on one phone and an earlier due date on another | It waits for its start |
 | Snoozed while its assigner changes when it is due | It notifies at the new time, and at the snooze's too if that was the later edit |
 | Marked done from a notification while its assigner moves the due time | Done, with the moved notification canceled once the server knows |
-| Marked done or snoozed from a notification after it was deleted | Gone, with no notification |
+| Marked done or snoozed from a notification after it was deleted | Deleted, with no notification |
 | Marked done or snoozed from a notification before the phone has pulled the task | The phone writes only what that action does, and shows the task once a pull brings the rest |
 | A repeating task checked off while its assigner edits it | On its next turn, with the edit. A date they changed later stands for that turn |
-| A repeating task checked off while its assigner deletes it | Gone |
+| A repeating task checked off while its assigner deletes it | Deleted. Put back, it is on its next turn |
 | A turn moved on one phone and checked off on another | Done, and on whichever date was written last, which counts as moved only if the move wrote it |
 | A turn moved on one phone while its start or reminder changes on another | Moved, with the later write of each. Later turns have the change if it is later than the move, and otherwise what was usual before it |
 | One turn checked off on two phones, of one person's or of both | Done once, at the later time, by whoever that was. The assigner is told once, or never if their own reached the server first |
@@ -382,12 +411,12 @@ goes at once is when the server took the push.
 
 - **Moving and canceling:** a changed time replaces the waiting notification.
   Completing or deleting the task drops what waits, and moving it to the other list
-  leaves only what its new switches ask for. "Done" waits only until the task
-  is put back.
+  leaves only what its new switches ask for. "Done" waits only until the
+  completed task is put back.
 - **Only times still ahead:** due, start, chosen, and snoozed ones come only if the
   latest write they rest on, by its clock, came before their time. They rest on
-  their own fields, `list`, and `completedAt`. So a time set in the past, or a
-  task put back after its time, notifies no one.
+  their own fields, `list`, `completedAt`, and `deleted`. So a time set in the
+  past, or a completed or deleted task put back after its time, notifies no one.
 - **Late ones go at once,** up to 24 hours after their time, and are then
   dropped. That covers a server that was down and a time that passed before the
   phone that set or snoozed it could sync.
@@ -495,9 +524,11 @@ in the time iOS gives it. In case that fails, it first asks iOS for a background
 task that needs a network, since iOS can suspend it once that time is up, and it
 cancels the request once the edit is sent. iOS chooses when the task runs, so
 the edit goes at the latest when the app is next opened. Until then the server
-doesn't know, so a snooze can come late. A button pressed before the phone's first
-unlock after a restart, when the app can't read its database, makes its edit once
-it can, stamped with the time it was pressed.
+doesn't know, so a snooze can come late. On a task that is done, deleted, or on
+the other list as far as the phone knows, a button syncs first, since someone may
+have put it back, and does nothing if none did. A button pressed before the
+phone's first unlock after a restart, when the app can't read its database, makes
+its edit once it can, stamped with the time it was pressed.
 
 ### The badge — 2026-12-25
 

@@ -338,6 +338,7 @@ struct TaskEditTests {
     }
   }
 
+  // An open form can't change it from then on.
   @Test func deletesATaskOnOnesOwnList() throws {
     try withHousehold { household, _ in
       try household.add("Dishes")
@@ -345,6 +346,7 @@ struct TaskEditTests {
       for title in ["Dishes", "Cake"] {
         let task = try household.task(title)
         try household.delete(task.id)
+        #expect(try household.deleted(.owner).first?.title == title)
         let draft = try household.draft(of: task)
         #expect(throws: Household.Failure.missing) {
           try household.save(draft, over: draft, to: task.id)

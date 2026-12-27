@@ -87,6 +87,37 @@ other person could be edited or withdrawn but not completed, and only its own
 person arranged a list. That decision had rejected either person changing
 anything on both lists.
 
+### Deleted tasks wait 30 days — 2026-12-26
+
+**Decision:** A deleted task waits 30 days in a collapsed Recently Deleted group,
+under Completed on its list, where either person can put it back. The group shows
+only when it isn't empty. Every way of deleting a task asks first.
+
+The rest is the agent's:
+
+- **Each task** says how many days are left, with the latest deleted first. It
+  names who deleted it, such as "Deleted by Sam", when that wasn't the person
+  whose list it is on, as Completed does. Nobody is named for a task that a build
+  from before this deleted.
+- **An arrow puts it back** where it was, on the list, in Upcoming, or in
+  Completed, with everything it held. Nothing else can be done to a deleted task,
+  such as opening it or deleting it sooner.
+- **After 30 days** it leaves the group for good.
+- **Its reminders** come back with it, but only for times still ahead, as when a
+  completed task is put back.
+- **A deleted private task** shows only to its own person.
+- **The question** is the same on both lists, from a swipe, the form, and
+  VoiceOver. It names the task and says that either person can put it back for 30
+  days, or for a private one, that its own person can.
+- **For a repeating task,** the question is
+  ["This One" or "All"](#repeating-tasks--2026-12-26), and nothing more is asked.
+  "All" puts the task in the group with its history. "This One" puts nothing
+  there.
+
+**Why:** Deleting was silent and for good, and a swipe did it without asking, so a
+slip could remove the other person's task without them ever knowing. This guards
+against slips without limiting anyone.
+
 ### Order of a list — 2026-12-25
 
 **Decision:** Each list is in the order that
@@ -231,7 +262,8 @@ For completing and deleting:
   of the last ten times.
 - **Deleting** asks "This One" or "All". This One moves the task on as checking it
   off would, with nothing in the history or to the assigner. All deletes the task
-  with its history.
+  with its history, and both
+  [can be put back](#deleted-tasks-wait-30-days--2026-12-26).
 - **Turning Repeat off** leaves an ordinary task with its history. Assigning a
   task, or assigning it back, takes the repeat and the history along.
 - **The history** shows to whoever can see the task.
@@ -275,8 +307,9 @@ The rest is the agent's:
 - "At another time" works on a task with no due date.
 - Snoozing repeats the notification in an hour or at 8:00 AM the next day (the
   owner chose 8:00), and doesn't change the due date.
-- Completing or deleting a task cancels its notifications, and assigning it back
-  clears them. One moved to one's own list keeps them, as its form shows.
+- Completing or deleting a task cancels its notifications until it is put back,
+  and assigning it back clears them. One moved to one's own list keeps them, as
+  its form shows.
 - "Right now" and "When it's done" have no snooze.
 
 **Why:** The owner wants to assign a task without interrupting the other person

@@ -275,8 +275,8 @@ public final class TaskFormModel: Identifiable {
     finish { try household.deleteTurn(task.id) }
   }
 
-  // The day that the task moves to when only this turn is deleted, or nil for one that doesn't repeat.
-  public var nextDay: String? { task.flatMap(household.nextDay) }
+  // What to ask before deleting the task, or nil for a new one.
+  public var deletion: DeletionQuestion? { task.map(household.deletion) }
 
   // Closes the form once a change to the lists goes through.
   private func finish(_ change: () throws -> Void) {

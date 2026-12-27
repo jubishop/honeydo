@@ -30,7 +30,7 @@ struct DefinitionTests {
       "completedAt": .null, "completedBy": .null, "notifyWhenStarts": .bool(false),
       "notifyWhenDue": .bool(false), "notifyAt": .null,
       "notifyNow": .bool(false), "notifyWhenDone": .bool(false), "snoozedUntil": .null,
-      "deleted": .bool(false),
+      "deleted": .bool(false), "deletedBy": .null,
     ]
     #expect(honeydo.types.map(\.rawValue) == ["task"])
     #expect(honeydo.typesInFeeds == [.task])

@@ -102,6 +102,51 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   }
 }
 
+// A task that someone deleted, for as long as either person can put it back.
+public struct DeletedTask: Identifiable, Hashable, Sendable {
+  // How many days that is, each of 24 hours, so it ends at one moment on both people's phones.
+  static let days = 30
+  private static let day: TimeInterval = 86_400
+
+  // As it is once it is put back.
+  let task: TaskItem
+  // Who deleted it, or nil when that is unknown, as from an older build.
+  let deletedBy: Person?
+  // The write that did.
+  fileprivate let deletion: SyncClock
+
+  public var id: UUID { task.id }
+  public var title: String { task.title }
+  public var isPrivate: Bool { task.isPrivate }
+
+  // When it goes for good.
+  var end: Date { Self.end(after: deletion) }
+
+  private static func end(after deletion: SyncClock) -> Date {
+    Date(milliseconds: deletion.time) + Double(days) * day
+  }
+
+  // How many days are left until then, the one under way included. The phone that deleted it can be
+  // ahead of this one.
+  func daysLeft(at now: Date) -> Int {
+    min(Self.days, Int((end.timeIntervalSince(now) / Self.day).rounded(.up)))
+  }
+
+  // The task a record holds, or nil for one that isn't deleted, that nobody can put back any more, or
+  // that the phone doesn't have all of.
+  init?(_ record: SyncRecord, holding photos: Set<String>, at now: Date) {
+    guard record.deleted, let deletion = record.fields[.deleted]?.clock,
+      Self.end(after: deletion) > now
+    else { return nil }
+    var kept = record
+    kept.fields[.deleted] = nil
+    guard let task = TaskItem(kept, holding: photos, at: now) else { return nil }
+    self.task = task
+    self.deletion = deletion
+    deletedBy = record.deleter
+  }
+}
+
 // One person's list, as of some time.
 public struct TaskList: Equatable, Sendable {
   // The open tasks that have started or have no start date, in the order that either person gave them.
@@ -111,8 +156,10 @@ public struct TaskList: Equatable, Sendable {
   // The latest done first. A repeating task that was done is here for its last time, as well as in the
   // group that its next turn is in.
   public let completed: [TaskItem]
+  // Those that can still be put back, the latest deleted first.
+  public let deleted: [DeletedTask]
 
-  init(_ tasks: [TaskItem], at now: Date, in calendar: Calendar) {
+  init(_ tasks: [TaskItem], deleted: [DeletedTask], at now: Date, in calendar: Calendar) {
     let ordered = tasks.filter { !$0.isCompleted }
       .sorted { ($0.position, $0.id.uuidString) > ($1.position, $1.id.uuidString) }
     open = ordered.filter { !$0.isWaiting(at: now, in: calendar) }
@@ -127,9 +174,10 @@ public struct TaskList: Equatable, Sendable {
       }
       .sorted { ($0.time, $0.task.id.uuidString) > ($1.time, $1.task.id.uuidString) }
       .map(\.task)
+    self.deleted = deleted.sorted { $0.deletion > $1.deletion }
   }
 
-  // Every task on it, whichever group shows it. A repeating one can be here twice.
+  // Every task on it that isn't deleted, whichever group shows it. A repeating one can be here twice.
   var all: [TaskItem] { open + upcoming + completed }
 
   func task(_ id: UUID) -> TaskItem? { all.first { $0.id == id } }
@@ -144,6 +192,7 @@ extension Household {
     let now = now
     return TaskList(
       records.compactMap { TaskItem($0, holding: photos, at: now) },
+      deleted: records.compactMap { DeletedTask($0, holding: photos, at: now) },
       at: now,
       in: calendar
     )

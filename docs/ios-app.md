@@ -49,8 +49,13 @@ task. The agent chose how on 2026-12-26, for
   and sort button (agent, for
   [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48)).
 - **A tap** opens a task's form, whoever's it is. A swipe deletes a task, as does
-  a button in the form, which asks first. For a repeating one, both ask whether
-  only this turn goes, and say where that moves it.
+  a button in the form. Both ask first, in the words of HoneydoKit's
+  `DeletionQuestion`. For a repeating one, they ask whether only this turn goes,
+  and say where that moves it.
+- **Deleted tasks** wait in a collapsed Recently Deleted group below Completed. An
+  arrow, which VoiceOver also offers as an action of the row, puts one back. A tap
+  on its title does nothing (agent, for
+  [jubishop/honeydo#49](https://github.com/jubishop/honeydo/issues/49)).
 - **Assigning** is choosing the other person's list in the form, and choosing
   one's own makes a task one's own. A completed task has to be put back first.
 - **Private** is in the form only while it has one's own list, and not for a task
@@ -67,9 +72,9 @@ task. The agent chose how on 2026-12-26, for
   (agent, for [jubishop/honeydo#42](https://github.com/jubishop/honeydo/issues/42)).
 - **Tasks still to start** wait in a collapsed Upcoming group above Completed, and
   each says when it starts, to VoiceOver too. `ListModel` sleeps until the next
-  one starts, or a repeating task's next turn comes, and then shows the lists
-  again, so it comes onto the list while the app is open. It also does so when the
-  day, the clock, or the time zone changes.
+  one starts, a repeating task's next turn comes, or a deleted task's 30 days end,
+  and then shows the lists again, so each happens while the app is open. It also
+  does so when the day, the clock, or the time zone changes.
 - **Repeat** sits below the dates, with what it comes to in words beneath it, such
   as "Due every Tuesday and Friday." A schedule begins at every week on the
   task's own weekday, and another unit at the task's own date. The last day left

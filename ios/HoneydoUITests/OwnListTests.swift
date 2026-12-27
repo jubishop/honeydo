@@ -32,12 +32,8 @@ final class OwnListTests: XCTestCase {
     app.edit("Clean the back gutters")
     XCTAssertEqual(app.textFields["Note"].text, "The ladder is in the shed")
 
-    app.deleteFromForm()
+    app.delete("Clean the back gutters", inForm: true)
     app.waitForTasks(["Wash the car"])
-
-    app.task("Wash the car").swipeLeft()
-    app.buttons["Delete"].tap()
-    XCTAssertTrue(app.staticTexts["No Tasks"].waitForExistence(timeout: 10))
   }
 
   // Completing a task moves it to the collapsed Completed group, and tapping its circle there puts it

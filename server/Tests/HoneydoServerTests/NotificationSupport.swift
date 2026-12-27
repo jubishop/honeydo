@@ -335,6 +335,15 @@ extension Phone {
     )
   }
 
+  func delete(_ task: UUID, at time: Int) async throws {
+    try await edit(task, at: time, [.deleted: .bool(true), .deletedBy: .id(person.id)])
+  }
+
+  // Puts a deleted task back.
+  func restore(_ task: UUID, at time: Int) async throws {
+    try await edit(task, at: time, [.deleted: .bool(false)])
+  }
+
   // Completes a task as a build does that doesn't say who did.
   func completeUnnamed(_ task: UUID, at time: Int) async throws {
     try await edit(task, at: time, [.completedAt: .integer(time)])

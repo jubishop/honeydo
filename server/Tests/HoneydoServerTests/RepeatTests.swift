@@ -99,6 +99,24 @@ struct RepeatTests {
     }
   }
 
+  // The turns that passed while it was deleted are to do, but remind nobody once it is put back.
+  @Test func theTurnsMissedWhileItWasDeletedNotifyNobody() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.add(task, "Trash", at: noon, Self.due(.every))
+        try await run.ann.delete(task, at: noon + 1)
+        run.advance(by: hour + week)
+        try await run.expectSent([])
+        try await run.ann.restore(task, at: run.clock.time + 1)
+        try await run.expectSent([])
+        run.advance(by: week)
+        try await run.expectSent(["Ann: Trash / Due now (1)"])
+      }
+    }
+  }
+
   // The turn of Friday, January 1 is moved to the day before. The next is that of January 8.
   @Test(arguments: RepeatRule.Missed.allCases)
   func theDayATurnWasMovedFromNotifiesNobody(missed: RepeatRule.Missed) async throws {
@@ -269,8 +287,10 @@ struct RepeatTests {
     }
   }
 
-  // The reminder comes the evening before, while the turn that nobody did is still the one to do.
-  @Test func aSnoozeIsOfTheTurnItsReminderWasAbout() async throws {
+  // The reminder comes the evening before, while the turn that nobody did is still the one to do. Deleting
+  // the task and putting it back leaves the snooze as it was.
+  @Test(arguments: [false, true])
+  func aSnoozeIsOfTheTurnItsReminderWasAbout(isDeletedMeanwhile: Bool) async throws {
     try await NotifiedHousehold.with { household in
       try await household.session { run in
         try await run.register()
@@ -293,9 +313,44 @@ struct RepeatTests {
           at: run.clock.time,
           [.snoozedUntil: .integer(run.clock.time + hour)]
         )
+        if isDeletedMeanwhile {
+          try await run.ann.delete(task, at: run.clock.time + 1)
+          try await run.ann.restore(task, at: run.clock.time + 2)
+        }
         run.advance(by: hour)
-        let snoozed = try await run.pushes()
+        let snoozed = try await run.pushes().filter { $0.title != nil }
         #expect(snoozed.map(\.body) == ["Reminder"] && snoozed.map(\.turn) == ["2027-01-01"])
+      }
+    }
+  }
+
+  // The next turn's reminder would have come the evening before, but the task was deleted then. So a snooze
+  // made once it is back is of the one that did come, for the turn that nobody did.
+  @Test func aSnoozeIsNotOfATurnWhoseReminderNeverCame() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ann.add(
+          task,
+          "Trash",
+          at: noon,
+          Self.due(.move).merging([.notifyAt: .integer(noon - 16 * hour)]) { $1 }
+        )
+        run.advance(by: hour)
+        #expect(try await run.pushes().filter { $0.title != nil }.map(\.turn) == ["2026-12-25"])
+        try await run.ann.delete(task, at: run.clock.time + 1)
+        run.advance(by: week - 17 * hour)
+        try await run.ann.restore(task, at: run.clock.time + 1)
+        #expect(try await run.pushes().allSatisfy { $0.title == nil })
+        try await run.ann.edit(
+          task,
+          at: run.clock.time + 2,
+          [.snoozedUntil: .integer(run.clock.time + hour)]
+        )
+        run.advance(by: hour)
+        let snoozed = try await run.pushes().filter { $0.title != nil }
+        #expect(snoozed.map(\.turn) == ["2026-12-25"])
       }
     }
   }

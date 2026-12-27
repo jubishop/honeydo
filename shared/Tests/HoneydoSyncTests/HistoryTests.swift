@@ -90,4 +90,19 @@ struct HistoryTests {
     write(5, [.completedAt: .null, .history: History().value])
     #expect(task.completer == nil)
   }
+
+  // As for who did it, whether an older build deletes the task or puts it back.
+  @Test func namesWhoDeletedIt() {
+    var phone = Phone(install: .owners)
+    let task = UUID()
+    func deleter() -> Person? { phone.tasks[task]?.deleter }
+    phone.add(task, "Dishes", at: 0)
+    #expect(deleter() == nil)
+    phone.delete(task, at: 1)
+    #expect(deleter() == .owner)
+    phone.restore(task, at: 2)
+    #expect(deleter() == nil)
+    phone.write(task, at: 3, [.deleted: .bool(true)])
+    #expect(deleter() == nil)
+  }
 }

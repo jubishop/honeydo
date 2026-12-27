@@ -380,6 +380,7 @@ took the push.
   dates. Those of a turn after the written one rest on every date and the rule
   too, and one that moves stops calling for any once the next takes its place. The
   server schedules the turns up to the next one that is all still to come, and the
+  one after a moved turn, whose own times don't say when later ones' come. The
   `turns` table says when to do so again. A task that stays overdue calls for only
   its written turn's.
 - **"Done" comes once for each time done.** A push tells of it when the task has

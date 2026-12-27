@@ -183,6 +183,40 @@ struct ScheduleTests {
     }
   }
 
+  // One of Ann's phones assigns Ben a task that she had moved to her list, and later another, which hadn't
+  // heard, hides it. That is one assignment, whichever phone syncs first.
+  @Test(arguments: [false, true])
+  func hidingATaskOnAnotherPhoneAssignsNothing(isHiddenFirst: Bool) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let task = UUID()
+        try await run.ben.add(task, "Pick up the cake", at: noon)
+        try await run.ann.take(task, at: noon + 1)
+        func hide() async throws {
+          try await run.ann.edit(
+            task,
+            at: noon + 4,
+            [.markedPrivate: .bool(true), .assignedBy: .id(Person.owner.id)]
+          )
+          try await run.expectSent([])
+        }
+        if isHiddenFirst { try await hide() }
+        try await run.ann.assign(
+          task,
+          nil,
+          to: .second,
+          at: noon + 2,
+          [.notifyNow: .bool(true), .notifyWhenDone: .bool(true)]
+        )
+        try await run.expectSent(["Ben: Ann assigned you a task / Pick up the cake (0)"])
+        if !isHiddenFirst { try await hide() }
+        try await run.ben.complete(task, at: noon + 3)
+        try await run.expectSent(["Ann: Ben finished a task / Pick up the cake (0)"])
+      }
+    }
+  }
+
   @Test func everySwitchTogether() async throws {
     try await NotifiedHousehold.with { household in
       try await household.session { run in

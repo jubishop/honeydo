@@ -190,12 +190,12 @@ extension Transaction {
       return write.clock > last.clock
     }
     // Whether whoever the task is assigned to had something to do with a write, rather than its person
-    // from before.
+    // from before. Each assignment writes `list`, while hiding a task can write `assignedBy` too.
     func isSinceAssigned(_ field: FieldName) -> Bool {
       guard let write = task.fields[field] else { return false }
-      return task.fields[.assignedBy].map { write.clock > $0.clock } ?? true
+      return task.fields[.list].map { write.clock > $0.clock } ?? true
     }
-    let isAssignment = task.fields[.assignedBy]?.clock != before?.fields[.assignedBy]?.clock
+    let isAssignment = task.fields[.list]?.clock != before?.fields[.list]?.clock
     let (timesDone, timesBefore) = (task.timesDone, before?.timesDone ?? 0)
     try await update(
       task,
@@ -205,7 +205,7 @@ extension Transaction {
       isPutBack: timesDone < timesBefore
     )
     guard let person = task.id(.list), let assigner = task.assigner else { return }
-    if task.isOpen, task.bool(.notifyNow), isNew(.assignedBy) {
+    if task.isOpen, task.bool(.notifyNow), isNew(.list) {
       try await notify(person, .assigned, of: task, at: now)
     }
     // Checking off a repeating task writes its history, and an older build only `completedAt`, which

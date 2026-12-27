@@ -318,7 +318,7 @@ told it is done.
 | Snoozed while its assigner changes when it is due | It notifies at the new time, and at the snooze's too if that was the later edit |
 | Marked done from a notification while its assigner moves the due time | Done, with the moved notification canceled once the server knows |
 | Marked done or snoozed from a notification after it was deleted | Gone, with no notification |
-| Marked done or snoozed from a notification before the phone has pulled the task | The phone writes that field alone and shows the task once a pull brings the rest |
+| Marked done or snoozed from a notification before the phone has pulled the task | The phone writes only what that action does, and shows the task once a pull brings the rest |
 | A repeating task checked off while its assigner edits it | On its next turn, with the edit. A date they changed later stands for that turn |
 | A repeating task checked off while its assigner deletes it | Gone |
 | A turn moved on one phone and checked off on another | Done, and on whichever date was written last, which counts as moved only if the move wrote it |
@@ -327,7 +327,7 @@ told it is done.
 | A repeating task completed by an older build | Checked off as of then, once an updated phone of its person has it, by nobody known. The assigner is told once |
 | Marked done from a notification for a turn that is done by then, or that made way for the next | Nothing changes |
 | Marked done from a notification before the phone hears that its assigner moved the turn | Checked off |
-| Made private on one phone and assigned on another of the same person's | Assigned, and so visible |
+| Made private on one phone and assigned on another of the same person's | Assigned, and so visible. Each person is told what they would be had nobody hidden it |
 | A list dragged on one phone while the other person assigns to it | Both, with the new task above whatever was placed before it was assigned |
 | A list sorted while the other person assigns to it | The new task goes above the sorted ones if it was assigned later, and otherwise right below them |
 | One task dragged on two phones | The later drag |
@@ -367,9 +367,9 @@ moment.
 
 **Decision (agent):** The server keeps a table of notifications, each keyed by
 its task and time, and brings it up to date with the task in the transaction of
-each push that changes one. A new assignment is one with a later clock on
-`assignedBy`. The time of a notification that goes at once is when the server
-took the push.
+each push that changes one. A new assignment is one with a later clock on `list`,
+since hiding a task can write `assignedBy` too. The time of a notification that
+goes at once is when the server took the push.
 
 | Notification | Comes | Goes to |
 | --- | --- | --- |

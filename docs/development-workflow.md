@@ -349,7 +349,8 @@ each unresolved error issue and feedback item of `honeydo-ios` and
 14:00 UTC, or on `gh workflow run sentry-intake.yml`, with the token that
 [Running Honeydo](running-honeydo.md#sentry) records. `bin/snissue` and
 `bin/snfeedback` list the unresolved items and start an agent on the one
-picked; they need the [`sentry` CLI](https://cli.sentry.dev) signed in.
+picked; they need the [`sentry` CLI](https://cli.sentry.dev) signed in. The
+analysis skills read [Sentry triage](sentry-triage.md) for what is Honeydo's own.
 
 ## Project Starter
 

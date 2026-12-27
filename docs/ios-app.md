@@ -408,3 +408,23 @@ Groceries'
 cover the Xcode and Simulator quirks both apps meet, such as why the commands
 above remove `SDKROOT`, the keyboard deadlock, and what the accessibility audits
 get wrong.
+
+Honeydo's own forms showed one more, in the iOS 27.3 Simulator on 2026-12-26
+([jubishop/honeydo#57](https://github.com/jubishop/honeydo/issues/57)):
+
+- **Audits at every text size:** the clipped-text and Dynamic Type checks lay the
+  screen out at each of the 12 text sizes, about 0.15 seconds apiece, and read it
+  whether or not it has caught up. So `performHoneydoAudit()` fails only when three
+  runs in a row each find an issue, since a real problem is there each time. The
+  runs need not find the same issue, and it reports the last run's.
+  - On a busy Mac, the Dynamic Type check can call any text's sizes partially
+    unsupported.
+  - In the first clipped-text run after a launch, the last row on screen can keep
+    its old text in the narrower frame of a smaller size, which looks clipped. The
+    check leaves that out while less than 70 percent of the text is on screen, so a
+    point of scrolling can decide whether a test fails, and it often names no
+    element.
+  - Near the end of a form, such as at Private in a repeating task's, every run can
+    fail a row that shows whole and does scale: the clipped-text check calls it
+    clipped, and the Dynamic Type check calls its size unsupported, which `pushedOff`
+    doesn't pass over. Audit the form where such a row is out of sight.

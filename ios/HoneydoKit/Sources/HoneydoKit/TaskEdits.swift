@@ -57,6 +57,11 @@ public struct TaskDraft: Equatable, Sendable {
   public var repeats: RepeatRule?
   // The day that the schedule gave the turn, when the date is another.
   private(set) var movedFrom: Day?
+  // The same, or the date's own day for a turn that wasn't moved.
+  var scheduledDay: Day? {
+    get { movedFrom ?? repeats?.day(of: turn) }
+    set { movedFrom = newValue == repeats?.day(of: turn) ? nil : newValue }
+  }
   // Whether to notify whoever's list it is on when it starts, and when it is due.
   public var notifyWhenStarts = false
   public var notifyWhenDue = false
@@ -106,8 +111,7 @@ public struct TaskDraft: Equatable, Sendable {
       movedFrom = nil
       return
     }
-    let day = last.movedFrom ?? repeats.day(of: last)
-    movedFrom = day == repeats.day(of: turn) ? nil : day
+    scheduledDay = last.movedFrom ?? repeats.day(of: last)
   }
 
   // The day to save as the one that the turn was moved from. A schedule that the person set or changed

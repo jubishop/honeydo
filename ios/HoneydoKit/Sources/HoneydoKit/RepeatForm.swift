@@ -21,18 +21,23 @@ extension TaskFormModel {
     set {
       guard newValue != repeats else { return }
       leftRules[repeats] = draft.repeats
+      if repeats == .onSchedule { leftDay = draft.scheduledDay }
       guard newValue != .never else {
         draft.repeats = nil
         return
       }
       if draft.turn.date == nil { hasDueDate = true }
-      draft.repeats =
-        leftRules[newValue]
-        ?? RepeatRule(
-          every: 1,
-          newValue == .onSchedule ? .schedule(days(in: .week), missed: .keep) : .done(.week),
-          zone: draft.repeats?.zone ?? household.calendar.timeZone.identifier
-        )
+      if let rule = leftRules[newValue] {
+        draft.repeats = rule
+        // A date chosen meanwhile moved the turn that the schedule gave.
+        if newValue == .onSchedule { draft.scheduledDay = leftDay }
+        return
+      }
+      draft.repeats = RepeatRule(
+        every: 1,
+        newValue == .onSchedule ? .schedule(days(in: .week), missed: .keep) : .done(.week),
+        zone: draft.repeats?.zone ?? household.calendar.timeZone.identifier
+      )
     }
   }
 

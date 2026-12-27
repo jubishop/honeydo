@@ -687,6 +687,26 @@ struct RepeatFormTests {
     }
   }
 
+  // A date chosen while the form is off the schedule moves the turn as one chosen on it does. Trash is
+  // moved to the day before, and from there to the day after.
+  @Test(arguments: [TaskFormModel.Repeats.never, .afterDone])
+  func comingBackToAScheduleKeepsTheTurnsDay(from other: TaskFormModel.Repeats) throws {
+    try withHousehold { household, _ in
+      try household.addRepeating("Trash", weekly([3]), due: on("2026-12-29"))
+      for (days, date) in [(3, "2026-12-28"), (5, "2026-12-30")] {
+        let form = form(household, try household.task("Trash"))
+        form.repeats = other
+        form.dueDate = noon + Double(days) * 24 * hour
+        form.repeats = .onSchedule
+        form.save()
+        let task = try household.task("Trash")
+        #expect(task.due == on(date) && task.repeats == weekly([3]))
+        #expect(task.movedFrom?.text == "2026-12-29")
+        #expect(household.nextDay(of: task) == label("2027-01-05"))
+      }
+    }
+  }
+
   // Every 2 weeks from the date that the person chose, which is one of the schedule's days, whether
   // they set the date or the schedule first.
   @Test(arguments: [false, true])

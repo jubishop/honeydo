@@ -8,7 +8,8 @@ struct HistoryTests {
     start: .time(time(-60)),
     due: Day("2026-12-22").map(Due.day),
     notifyAt: time(30),
-    movedFrom: Day("2026-12-21")
+    movedFrom: Day("2026-12-21"),
+    usual: [.start: .null, .due: .integer(time(20)), .notifyAt: .integer(time(10))]
   )
 
   @Test func readsAsItWasWritten() {

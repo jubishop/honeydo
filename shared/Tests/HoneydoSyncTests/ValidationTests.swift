@@ -57,6 +57,8 @@ struct ValidationTests {
       ("repeats", rule(["unit": .string("year"), "days": .array([.string("02-29")])])),
       ("repeats", rule(["from": .string("done"), "days": .null, "missed": .null])),
       ("movedFrom", .string("2026-12-25")), ("movedFrom", .null),
+      ("usual", .null), ("usual", .object(["start": .null, "due": .string("2026-12-25")])),
+      ("usual", .object(["due": .integer(5), "notifyAt": .integer(4)])),
       ("history", history([], [])), ("history", history([.integer(5)], [])),
       ("history", history([.integer(5)], [.object([:])])),
       (
@@ -66,7 +68,8 @@ struct ValidationTests {
           [
             .object([
               "start": .integer(3), "due": .string("2026-12-25"), "notifyAt": .integer(4),
-              "movedFrom": .string("2026-12-22"), "position": .string("5"),
+              "movedFrom": .string("2026-12-22"), "usual": .object(["start": .null]),
+              "position": .string("5"),
             ])
           ]
         )
@@ -112,10 +115,13 @@ struct ValidationTests {
       ("repeats", rule(["unit": .string("year"), "days": .array([.string("02-30")])])),
       ("repeats", rule(["missed": .string("skip")])), ("repeats", rule(["zone": .string("")])),
       ("movedFrom", .string("Tuesday")), ("movedFrom", .integer(1_798_156_800_000)),
+      ("usual", .string("2026-12-25")), ("usual", .object(["start": .string("Tuesday")])),
+      ("usual", .object(["notifyAt": .string("2026-12-25")])),
       ("history", .null), ("history", .object([:])),
       ("history", history([.string("2026-12-25")], [])), ("history", history([], [.object([:])])),
       ("history", history([.integer(5)], [.object(["due": .string("2026-02-29")])])),
       ("history", history([.integer(5)], [.object(["movedFrom": .integer(3)])])),
+      ("history", history([.integer(5)], [.object(["usual": .object(["due": .bool(true)])])])),
       ("photo", .string("photo.jpg")), ("completedAt", .bool(true)),
       ("notifyAt", .string("2026-12-25")), ("snoozedUntil", .string("2026-12-25")),
       ("deleted", .null),

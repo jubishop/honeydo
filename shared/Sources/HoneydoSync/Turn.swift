@@ -3,23 +3,31 @@ import Foundation
 
 // The dates that a task has now: a repeating one's for one of its turns, or an ordinary one's.
 public struct Turn: Hashable, Sendable {
+  // The fields that hold them.
+  public static let dates: [FieldName] = [.start, .due, .notifyAt]
+
   public var start: Due?
   public var due: Due?
   // Another time to notify its person, in milliseconds since the Unix epoch.
   public var notifyAt: Int?
   // The day that the schedule gave the turn, when someone moved it to another.
   public var movedFrom: Day?
+  // The dates it would have if nobody had moved it, with null for none, from which later turns go on.
+  // One that isn't here is the same as the turn's own.
+  public var usual: [FieldName: FieldValue]
 
   public init(
     start: Due? = nil,
     due: Due? = nil,
     notifyAt: Int? = nil,
-    movedFrom: Day? = nil
+    movedFrom: Day? = nil,
+    usual: [FieldName: FieldValue] = [:]
   ) {
     self.start = start
     self.due = due
     self.notifyAt = notifyAt
     self.movedFrom = movedFrom
+    self.usual = usual
   }
 
   // The date that a repeat sets, from which the others keep their distance: when the task is due, or
@@ -32,7 +40,37 @@ public struct Turn: Hashable, Sendable {
       .start: start?.value ?? .null, .due: due?.value ?? .null,
       .notifyAt: notifyAt.map(FieldValue.integer) ?? .null,
       .movedFrom: movedFrom.map { .string($0.text) } ?? .null,
+      .usual: usual.isEmpty ? .null : .object(Self.members(usual)),
     ]
+  }
+
+  // The start, due date, and other time that an object holds as a task's fields do, or nil when one
+  // isn't that.
+  static func dates(in members: [String: JSONValue]) -> [FieldName: FieldValue]? {
+    var dates: [FieldName: FieldValue] = [:]
+    for field in Self.dates {
+      switch members[field.rawValue] {
+      case nil: break
+      case .null: dates[field] = .null
+      case .integer(let time): dates[field] = .integer(time)
+      case .string(let text) where field != .notifyAt && Day(text) != nil:
+        dates[field] = .string(text)
+      default: return nil
+      }
+    }
+    return dates
+  }
+
+  // An object of fields, as JSON holds it.
+  fileprivate static func members(_ values: [FieldName: FieldValue]) -> [String: JSONValue] {
+    Dictionary(uniqueKeysWithValues: values.map { ($0.key.rawValue, JSONValue($0.value)) })
+  }
+
+  // Takes on those of its dates that are given.
+  mutating func take(_ dates: [FieldName: FieldValue]) {
+    if let value = dates[.start] { start = Due(value) }
+    if let value = dates[.due] { due = Due(value) }
+    if let value = dates[.notifyAt] { notifyAt = Due(value)?.time }
   }
 }
 
@@ -41,15 +79,22 @@ extension SyncRecord {
   // be of a turn that has passed.
   public var writtenTurn: Turn {
     var turn = Turn(start: Due(value(.start)), due: Due(value(.due)), notifyAt: integer(.notifyAt))
-    // The day it was moved from goes with the date it was moved to. A later write of the date, such as
-    // for the next turn, leaves that behind.
-    let dates: [FieldName] = turn.due == nil ? [.due, .start] : [.due]
-    if case .schedule = repeats?.basis, let day = fields[.movedFrom],
-      dates.allSatisfy({ fields[$0].map { $0.clock <= day.clock } ?? true })
-    {
-      turn.movedFrom = Day(string(.movedFrom))
+    guard case .schedule = repeats?.basis else { return turn }
+    // The day it was moved from, and the dates it would have then, go with the date it was moved to. A
+    // later write of the date, such as for the next turn, leaves them behind.
+    let date: [FieldName] = turn.due == nil ? [.due, .start] : [.due]
+    if isAsNew(.movedFrom, as: date) { turn.movedFrom = Day(string(.movedFrom)) }
+    if isAsNew(.usual, as: date), case .object(let members) = value(.usual) {
+      // A later write of a start or reminder does so for that alone.
+      turn.usual = (Turn.dates(in: members) ?? [:]).filter { isAsNew(.usual, as: [$0.key]) }
     }
     return turn
+  }
+
+  // Whether a field was written, and none of these others since.
+  private func isAsNew(_ field: FieldName, as others: [FieldName]) -> Bool {
+    guard let clock = fields[field]?.clock else { return false }
+    return others.allSatisfy { fields[$0].map { $0.clock <= clock } ?? true }
   }
 
   // When the date that a repeat sets was last written, in milliseconds since the Unix epoch.
@@ -125,30 +170,21 @@ public struct History: Hashable, Sendable {
 
 extension History.Undo {
   fileprivate init?(_ json: JSONValue) {
-    guard case .object(let members) = json else { return nil }
-    func date(_ field: FieldName) throws(Malformed) -> Due? {
-      switch members[field.rawValue] {
-      case nil: return nil
-      case .integer(let time): return .time(time)
-      case .string(let text):
-        guard let day = Day(text) else { throw Malformed() }
-        return .day(day)
-      default: throw Malformed()
-      }
-    }
-    do throws(Malformed) {
-      turn = Turn(start: try date(.start), due: try date(.due))
-      switch try date(.movedFrom) {
-      case nil: break
-      case .day(let day): turn.movedFrom = day
-      case .time: throw Malformed()
-      }
-    } catch {
-      return nil
-    }
-    switch members[FieldName.notifyAt.rawValue] {
+    guard case .object(let members) = json, let dates = Turn.dates(in: members) else { return nil }
+    turn = Turn()
+    turn.take(dates)
+    switch members[FieldName.movedFrom.rawValue] {
     case nil: break
-    case .integer(let time): turn.notifyAt = time
+    case .string(let text):
+      guard let day = Day(text) else { return nil }
+      turn.movedFrom = day
+    default: return nil
+    }
+    switch members[FieldName.usual.rawValue] {
+    case nil: break
+    case .object(let members):
+      guard let usual = Turn.dates(in: members) else { return nil }
+      turn.usual = usual
     default: return nil
     }
     switch members[FieldName.position.rawValue] {
@@ -158,14 +194,10 @@ extension History.Undo {
     }
   }
 
-  private struct Malformed: Error {}
-
   // Leaves out what the task had none of.
   fileprivate var json: JSONValue {
     var members = turn.values.filter { $0.value != .null }
     if let position { members[.position] = .string(position) }
-    return .object(
-      Dictionary(uniqueKeysWithValues: members.map { ($0.key.rawValue, JSONValue($0.value)) })
-    )
+    return .object(Turn.members(members))
   }
 }

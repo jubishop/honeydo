@@ -178,6 +178,43 @@ struct MergeOutcomeTests {
     #expect(home.server[Self.dishes]?.writtenTurn == (isMovedLater ? moved : Turn(due: next)))
   }
 
+  // A start that one phone changes on its own is for later turns too, though another moves the turn's
+  // date meanwhile, with a start for that turn alone. The later of the two starts is this turn's.
+  @Test(arguments: orders, [(move: 10, start: 20), (20, 10)])
+  func aTurnMovedWhileItsStartChanges(order: [Install], minutes: (move: Int, start: Int)) throws {
+    let rule = RepeatRule(every: 1, .schedule(.week([3]), missed: .keep), zone: "UTC")
+    var home = Household()
+    home[.owners]
+      .assign(
+        Self.dishes,
+        to: .second,
+        at: 0,
+        [
+          .title: .string("Dishes"), .start: .string("2026-12-27"), .due: .string("2026-12-29"),
+          .repeats: rule.value,
+        ]
+      )
+    try home.sync()
+    home[.owners]
+      .write(
+        Self.dishes,
+        at: minutes.move,
+        [
+          .start: .string("2026-12-25"), .due: .string("2026-12-28"),
+          .movedFrom: .string("2026-12-29"), .usual: .object(["start": .string("2026-12-27")]),
+        ]
+      )
+    home[.seconds].write(Self.dishes, at: minutes.start, [.start: .string("2026-12-26")])
+    try home.sync(order)
+    let turn = try #require(home.server[Self.dishes]?.writtenTurn)
+    let isMovedLater = minutes.move > minutes.start
+    #expect(turn.start?.value == .string(isMovedLater ? "2026-12-25" : "2026-12-26"))
+    #expect(
+      rule.usual(of: turn).start?.value == .string(isMovedLater ? "2026-12-27" : "2026-12-26")
+    )
+    #expect(rule.usual(of: turn).due?.value == .string("2026-12-29"))
+  }
+
   @Test(arguments: orders, [FieldName.completedAt, .snoozedUntil])
   func markedDoneOrSnoozedAfterItWasWithdrawn(order: [Install], field: FieldName) throws {
     var home = try Self.household()

@@ -45,6 +45,9 @@ extension RecordType {
       // The day that a repeating task's schedule gave the turn it is on, when someone moved that to
       // another. It counts only while it is as new as the date.
       .movedFrom: .mutable(.optional(.dateOrTime)),
+      // The start, due date, and other time to notify that the turn would have if nobody had moved it.
+      // They count only while they are as new as the date, and each only while as new as its own field.
+      .usual: .mutable(.optional(.object)),
       // When a repeating task was done, and what putting it back takes.
       .history: .mutable(.object),
       .photo: .mutable(.optional(.photo)),
@@ -70,6 +73,9 @@ extension RecordType {
     if record.pushed.string(.position).hasSuffix("0") { throw .outsideLimits }
     if record.pushed.value(.repeats) != .null, record.pushed.repeats == nil { throw .invalidValue }
     if record.pushed.integer(.movedFrom) != nil { throw .invalidValue }
+    if case .object(let members) = record.pushed.value(.usual), Turn.dates(in: members) == nil {
+      throw .invalidValue
+    }
     if let history = record.pushed.fields[.history], History(history.value) == nil {
       throw .invalidValue
     }
@@ -88,6 +94,7 @@ extension FieldName {
   public static let due: FieldName = "due"
   public static let repeats: FieldName = "repeats"
   public static let movedFrom: FieldName = "movedFrom"
+  public static let usual: FieldName = "usual"
   public static let history: FieldName = "history"
   public static let photo: FieldName = "photo"
   public static let completedAt: FieldName = "completedAt"

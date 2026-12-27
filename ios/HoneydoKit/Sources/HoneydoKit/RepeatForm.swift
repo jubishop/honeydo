@@ -21,7 +21,7 @@ extension TaskFormModel {
     set {
       guard newValue != repeats else { return }
       leftRules[repeats] = draft.repeats
-      if repeats == .onSchedule { leftDay = draft.scheduledDay }
+      if repeats == .onSchedule { leftTurn = draft.turn }
       guard newValue != .never else {
         draft.repeats = nil
         return
@@ -29,8 +29,8 @@ extension TaskFormModel {
       if draft.turn.date == nil { hasDueDate = true }
       if let rule = leftRules[newValue] {
         draft.repeats = rule
-        // A date chosen meanwhile moved the turn that the schedule gave.
-        if newValue == .onSchedule { draft.scheduledDay = leftDay }
+        // Dates chosen meanwhile are changes to the turn that the schedule gave.
+        if newValue == .onSchedule { draft.turn = rule.changed(leftTurn, to: draft.turn) }
         return
       }
       draft.repeats = RepeatRule(
@@ -189,6 +189,6 @@ extension TaskFormModel {
   // What the rule comes to, such as "Due every Tuesday and Friday.", or nil for a task that doesn't
   // repeat.
   public var repeatSummary: String? {
-    draft.repeats?.summary(of: draft.turn, in: household.calendar)
+    draft.repeats?.summary(of: draft.turn(over: original), in: household.calendar)
   }
 }

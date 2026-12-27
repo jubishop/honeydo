@@ -11,6 +11,30 @@ private let zone = "America/Los_Angeles"
 // Nil for what isn't a date, which no task here is due on.
 private func on(_ text: String) -> Due? { Day(text).map(Due.day) }
 
+// An hour of the day on it.
+private func at(_ text: String, _ clock: Double) -> Due? {
+  Day(text).map { Due(at: $0.start(in: losAngeles) + clock * hour) }
+}
+
+// A turn of trash due on this Tuesday, at an hour if it has one, which starts on the Sunday before and
+// reminds on Monday at noon.
+private func trashTurn(_ tuesday: String, at clock: Double? = nil) -> Turn {
+  guard let day = Day(tuesday) else { return Turn() }
+  return Turn(
+    start: .day(day.adding(days: -2)),
+    due: clock.map { at(tuesday, $0) } ?? .day(day),
+    notifyAt: at(day.adding(days: -1).text, 12)?.time
+  )
+}
+
+extension FakeTime {
+  // Goes on to 9:00 AM on a day.
+  fileprivate func go(to text: String) {
+    guard let day = Day(text) else { return }
+    advance(by: day.start(in: losAngeles).timeIntervalSince(now) + 9 * hour)
+  }
+}
+
 private func weekly(
   _ days: Set<Int>,
   every: Int = 1,
@@ -42,6 +66,22 @@ extension Household {
     draft.repeats = rule
     draft.notifyAt = notifyAt?.milliseconds
     try add(draft)
+  }
+
+  fileprivate func addTrash(_ turn: Turn, _ rule: RepeatRule) throws {
+    try addRepeating(
+      "Trash",
+      rule,
+      start: turn.start,
+      due: turn.due,
+      notifyAt: turn.notifyAt.map(Date.init(milliseconds:))
+    )
+  }
+
+  // The dates of the turn that a task is on.
+  fileprivate func dates(_ title: String) throws -> Turn {
+    let task = try task(title)
+    return Turn(start: task.start, due: task.due, notifyAt: task.notifyAt)
   }
 
   fileprivate func check(_ title: String, _ completed: Bool = true) throws {
@@ -315,30 +355,239 @@ struct RepeatTests {
     }
   }
 
-  // Each new date takes along the day that the turn stands for, until the turn is back on it.
+  // Each new date takes along the day that the turn stands for, until the turn is back on it, and the
+  // start of later turns, until that is the same.
   @Test func aMovedTurnsDayGoesWithItsDate() throws {
     try withHousehold { household, _ in
       try household.addRepeating("Trash", trash, start: on("2026-12-27"), due: on("2026-12-29"))
-      func expect(_ fields: Set<FieldName>, movedFrom: String?) throws {
+      func expect(
+        _ fields: Set<FieldName>,
+        movedFrom: String?,
+        start: String? = nil
+      ) throws {
         #expect(try household.record("Trash").latestFields == fields)
-        #expect(try household.task("Trash").movedFrom?.text == movedFrom)
+        let task = try household.task("Trash")
+        #expect(task.movedFrom?.text == movedFrom)
+        #expect(task.usual[.start] == start.map(FieldValue.string))
       }
-      let dated: Set<FieldName> = [.due, .movedFrom, .snoozedUntil]
+      let dated: Set<FieldName> = [.due, .movedFrom, .usual, .snoozedUntil]
       try household.edit("Trash") { $0.due = on("2026-12-28") }
-      try expect(dated, movedFrom: "2026-12-29")
+      try expect(dated, movedFrom: "2026-12-29", start: "2026-12-27")
       try household.edit("Trash") { $0.start = on("2026-12-26") }
-      try expect([.start, .position, .snoozedUntil], movedFrom: "2026-12-29")
+      // Two days before the date, as later turns still have it.
+      let started: Set<FieldName> = [.start, .position, .snoozedUntil, .usual]
+      try expect(started, movedFrom: "2026-12-29", start: "2026-12-27")
       try household.edit("Trash") { $0.due = on("2026-12-30") }
-      try expect(dated, movedFrom: "2026-12-29")
+      try expect(dated, movedFrom: "2026-12-29", start: "2026-12-27")
       try household.edit("Trash") { $0.due = on("2026-12-29") }
-      try expect(dated, movedFrom: nil)
+      try expect(dated, movedFrom: nil, start: "2026-12-27")
       // With no due date, it is on the day it starts.
       try household.edit("Trash") { $0.due = nil }
-      try expect(dated, movedFrom: "2026-12-29")
+      try expect(dated, movedFrom: "2026-12-29", start: "2026-12-29")
       #expect(try household.nextDay(of: household.task("Trash")) == "Tue, Jan 5")
       try household.edit("Trash") { $0.repeats = nil }
-      try expect([.repeats, .movedFrom], movedFrom: nil)
+      try expect([.repeats, .movedFrom, .usual], movedFrom: nil)
       #expect(try household.record("Trash").value(.movedFrom) == .null)
+    }
+  }
+
+  // Trash of Tuesday, December 29, moved to the day before, two days after, or past the next one, with its
+  // start and reminder left alone.
+  @Test(
+    arguments: [
+      ("2026-12-28", "2027-01-05"), ("2026-12-31", "2027-01-05"), ("2027-01-06", "2027-01-12"),
+    ],
+    RepeatRule.Missed.allCases
+  )
+  func aMovedTurnLeavesTheOtherDatesOfLaterOnes(
+    days: (to: String, next: String),
+    missed: RepeatRule.Missed
+  ) throws {
+    try withHousehold { household, time in
+      let next = trashTurn(days.next)
+      var moved = trashTurn("2026-12-29")
+      try household.addTrash(moved, weekly([3], missed))
+      moved.due = on(days.to)
+      try household.edit("Trash") { $0.due = moved.due }
+      time.go(to: days.to)
+      // Put back, it is moved again.
+      for _ in 1...2 {
+        #expect(try household.dates("Trash") == moved)
+        try household.check("Trash")
+        #expect(try household.dates("Trash") == next)
+        try household.check("Trash", false)
+      }
+      try household.deleteTurn(household.task("Trash").id)
+      #expect(try household.dates("Trash") == next)
+    }
+  }
+
+  // Nobody did it by Sunday, when the next one starts.
+  @Test(arguments: ["2026-12-28", "2026-12-31"])
+  func aMovedTurnThatPassesLeavesTheOtherDatesOfLaterOnes(to: String) throws {
+    try withHousehold { household, time in
+      try household.addTrash(trashTurn("2026-12-29"), weekly([3], .move))
+      try household.edit("Trash") { $0.due = on(to) }
+      time.go(to: "2027-01-03")
+      #expect(try household.dates("Trash") == trashTurn("2027-01-05"))
+      time.go(to: "2027-01-10")
+      #expect(try household.dates("Trash") == trashTurn("2027-01-12"))
+    }
+  }
+
+  // Trash due at 5:00 PM is moved to Monday at noon, and starts and reminds sooner for that.
+  @Test func whatChangesAlongWithTheDayIsForThatTurnAlone() throws {
+    try withHousehold { household, time in
+      try household.addTrash(trashTurn("2026-12-29", at: 17), trash)
+      let moved = Turn(
+        start: on("2026-12-26"),
+        due: at("2026-12-28", 12),
+        notifyAt: at("2026-12-27", 18)?.time
+      )
+      try household.edit("Trash") { draft in
+        // Whichever of them changes first.
+        draft.start = moved.start
+        draft.due = moved.due
+        draft.notifyAt = moved.notifyAt
+      }
+      time.go(to: "2026-12-28")
+      for _ in 1...2 {
+        #expect(try household.dates("Trash") == moved)
+        try household.check("Trash")
+        #expect(try household.dates("Trash") == trashTurn("2027-01-05", at: 17))
+        try household.check("Trash", false)
+      }
+      // Back on its own day, it still has the others that it was given.
+      try household.edit("Trash") { $0.due = at("2026-12-29", 12) }
+      try household.check("Trash")
+      #expect(try household.dates("Trash") == trashTurn("2027-01-05", at: 17))
+    }
+  }
+
+  // The same with a start and a reminder that only that turn has, or only the others.
+  @Test func whatIsAddedOrRemovedAlongWithTheDayIsForThatTurnAlone() throws {
+    try withHousehold { household, _ in
+      let (usual, plain) = (trashTurn("2026-12-29"), Turn(due: on("2026-12-29")))
+      let next = trashTurn("2027-01-05")
+      for (before, during, after) in [
+        (plain, usual, Turn(due: next.due)), (usual, plain, next),
+      ] {
+        try household.addTrash(before, trash)
+        try household.edit("Trash") { draft in
+          draft.due = on("2026-12-28")
+          draft.start = during.start
+          draft.notifyAt = during.notifyAt
+        }
+        try household.check("Trash")
+        #expect(try household.dates("Trash") == after)
+        try household.delete(household.task("Trash").id)
+      }
+    }
+  }
+
+  // Trash of Tuesday at 5:00 PM is moved to Monday at noon, and one more thing changes in another edit.
+  @Test(
+    arguments: [
+      // Another hour of the same day.
+      (Turn(notifyAt: at("2026-12-28", 9)?.time), Turn(notifyAt: at("2027-01-04", 9)?.time)),
+      // The day before the date.
+      (Turn(notifyAt: at("2026-12-27", 18)?.time), Turn(notifyAt: at("2027-01-04", 18)?.time)),
+      (Turn(start: on("2026-12-25")), Turn(start: on("2027-01-02"))),
+      (Turn(start: at("2026-12-27", 8)), Turn(start: at("2027-01-03", 8))),
+      (Turn(due: at("2026-12-28", 15)), Turn(due: at("2027-01-05", 15))),
+    ]
+  )
+  func whatChangesOnItsOwnOnAMovedTurnIsForLaterTurnsToo(change: Turn, later: Turn) throws {
+    try withHousehold { household, time in
+      try household.addTrash(trashTurn("2026-12-29", at: 17), trash)
+      try household.edit("Trash") { $0.due = at("2026-12-28", 12) }
+      time.advance(by: hour)
+      try household.edit("Trash") { draft in
+        if let start = change.start { draft.start = start }
+        if let due = change.due { draft.due = due }
+        if let time = change.notifyAt { draft.notifyAt = time }
+      }
+      time.go(to: "2026-12-28")
+      try household.check("Trash")
+      let usual = trashTurn("2027-01-05", at: 17)
+      let next = Turn(
+        start: later.start ?? usual.start,
+        due: later.due ?? usual.due,
+        notifyAt: later.notifyAt ?? usual.notifyAt
+      )
+      #expect(try household.dates("Trash") == next)
+    }
+  }
+
+  // So does a start or reminder that comes or goes.
+  @Test func whatIsAddedOrRemovedOnItsOwnIsForLaterTurnsToo() throws {
+    try withHousehold { household, _ in
+      let plain = Turn(due: on("2026-12-29"))
+      for (before, after) in [(plain, trashTurn("2026-12-28")), (trashTurn("2026-12-29"), plain)] {
+        try household.addTrash(before, trash)
+        try household.edit("Trash") { $0.due = on("2026-12-28") }
+        try household.edit("Trash") { draft in
+          draft.start = after.start
+          draft.notifyAt = after.notifyAt
+        }
+        try household.check("Trash")
+        let isPlain = after == plain
+        let next = trashTurn("2027-01-05")
+        #expect(try household.dates("Trash") == (isPlain ? Turn(due: next.due) : next))
+        try household.delete(household.task("Trash").id)
+      }
+    }
+  }
+
+  // Assigning a task back clears its reminder for good, though its date changes too.
+  @Test func assigningAMovedTurnBackClearsTheReminderOfLaterOnes() throws {
+    try withHousehold { household, _ in
+      let turn = trashTurn("2026-12-29")
+      try household.receiveAssigned(
+        "Trash",
+        turn.values.merging([.repeats: trash.value]) { $1 }
+      )
+      try household.edit("Trash") { draft in
+        draft.due = on("2026-12-28")
+        draft.list = .second
+      }
+      let next = try household.task("Trash").repeats?
+        .next(after: household.task("Trash").turn, doneAt: noon)
+      #expect(next == Turn(start: on("2027-01-03"), due: on("2027-01-05")))
+    }
+  }
+
+  // Trash moved from Tuesday to Monday goes to every 2 weeks, on Tuesdays as before or on Mondays. Later
+  // turns start and remind as long before the date as they usually do.
+  @Test func anotherScheduleKeepsTheOtherDatesOfLaterTurns() throws {
+    try withHousehold { household, _ in
+      for (weekday, next) in [(3, "2027-01-12"), (2, "2027-01-11")] {
+        try household.addTrash(trashTurn("2026-12-29"), trash)
+        try household.edit("Trash") { $0.due = on("2026-12-28") }
+        try household.edit("Trash") { $0.repeats = weekly([weekday], every: 2) }
+        try household.check("Trash")
+        #expect(try household.dates("Trash") == trashTurn(next))
+        try household.delete(household.task("Trash").id)
+      }
+    }
+  }
+
+  // With the day left alone, a time, start, or reminder that changes does for later turns too.
+  @Test func whatChangesOnItsOwnIsForLaterTurnsToo() throws {
+    try withHousehold { household, _ in
+      try household.addTrash(trashTurn("2026-12-29", at: 17), trash)
+      try household.edit("Trash") { draft in
+        draft.due = at("2026-12-29", 18)
+        draft.start = on("2026-12-26")
+      }
+      try household.edit("Trash") { $0.notifyAt = at("2026-12-28", 20)?.time }
+      try household.check("Trash")
+      let next = Turn(
+        start: on("2027-01-02"),
+        due: at("2027-01-05", 18),
+        notifyAt: at("2027-01-04", 20)?.time
+      )
+      #expect(try household.dates("Trash") == next)
     }
   }
 
@@ -704,6 +953,61 @@ struct RepeatFormTests {
         #expect(task.movedFrom?.text == "2026-12-29")
         #expect(household.nextDay(of: task) == label("2027-01-05"))
       }
+    }
+  }
+
+  // The words follow what later turns do, not the turn that moves, and the start and reminder that the
+  // form had before then are later ones' too, but not those that a turn gets along with its date.
+  @Test func theFormTellsLaterTurnsFromTheOneThatMoves() throws {
+    try withHousehold { household, time in
+      let usual = trashTurn("2026-12-29")
+      let new = form(household)
+      new.draft.title = "Trash"
+      new.draft.due = usual.due
+      new.draft.start = usual.start
+      new.repeats = .onSchedule
+      new.draft.notifyAt = usual.notifyAt
+      let summary = "Due every Tuesday. Starts 2 days before."
+      #expect(new.repeatSummary == summary)
+      new.dueDate = noon + 72 * hour
+      #expect(new.repeatSummary == summary)
+      new.save()
+      time.go(to: "2026-12-28")
+      try household.check("Trash")
+      #expect(try household.dates("Trash") == trashTurn("2027-01-05"))
+
+      let edited = form(household, try household.task("Trash"))
+      edited.startDate = noon + 6 * 24 * hour
+      #expect(edited.repeatSummary == "Due every Tuesday. Starts 5 days before.")
+      edited.dueDate = noon + 10 * 24 * hour
+      #expect(edited.repeatSummary == summary)
+      // As it was when the form opened, whatever changed in between.
+      edited.dueDate = noon + 11 * 24 * hour
+      edited.startDate = noon + 9 * 24 * hour
+      #expect(edited.draft.turn == trashTurn("2027-01-05") && !edited.hasChanges)
+    }
+  }
+
+  // Picking other days moves the date from the day that the turn stands for, with the rest.
+  @Test func pickingDaysForAMovedTurnKeepsTheOtherDatesOfLaterOnes() throws {
+    try withHousehold { household, _ in
+      try household.addTrash(trashTurn("2026-12-29"), trash)
+      try household.edit("Trash") { $0.due = on("2026-12-28") }
+      let form = form(household, try household.task("Trash"))
+      #expect(!form.hasChanges)
+      form.toggle(weekday: 4)
+      form.toggle(weekday: 3)
+      form.save()
+      #expect(
+        try household.dates("Trash")
+          == Turn(
+            start: on("2026-12-28"),
+            due: on("2026-12-30"),
+            notifyAt: at("2026-12-29", 12)?.time
+          )
+      )
+      let task = try household.task("Trash")
+      #expect(task.movedFrom == nil && task.usual.isEmpty)
     }
   }
 

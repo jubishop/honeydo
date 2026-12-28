@@ -29,13 +29,24 @@ struct ItemHistoryTests {
     #expect(ItemHistory(ItemHistory().value) == ItemHistory())
   }
 
-  // Both phones can work out one that nobody finished.
-  @Test func keepsOneOfAMissedTurn() throws {
-    let day = try #require(Day("2026-12-25"))
+  // Each text checks off one item, and only the missed turn of that day changes.
+  @Test(
+    arguments: [
+      (["Read"], [1, 4]), (["Floss"], [1]), (["Floss", "Floss"], [1, 2]),
+      (["Walk", "Read", "Tea"], [1, 3, 4]), ([], [1]),
+    ] as [([String], Set<Int>)]
+  )
+  func checksOffMoreOfAMissedTurn(texts: [String], checked: Set<Int>) throws {
+    let (day, next) = (try #require(Day("2026-12-25")), try #require(Day("2026-12-26")))
+    let items = ["Rest", "Floss", "Floss", "Walk", "Read"]
     var history = ItemHistory()
-    history.add(.missed(day), Self.items(["Floss", "Read"], [0, 1]))
-    history.add(.missed(day), Self.items(["Floss", "Read"], [1]))
-    #expect(history.turns.map(\.items) == [Self.items(["Floss", "Read"], [0, 1])])
+    history.add(.done(time(1)), Self.items(items, [0]))
+    history.add(.missed(day), Self.items(items, [1]))
+    history.check(texts, onMissed: day)
+    history.check(texts, onMissed: next)
+    #expect(history.keys == [.done(time(1)), .missed(day)])
+    #expect(history.turns.map(\.items) == [Self.items(items, [0]), Self.items(items, checked)])
+    #expect(history.countChecked == 1 + checked.count)
   }
 
   @Test func takesOutATurnThatWasDone() throws {

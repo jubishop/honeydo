@@ -75,14 +75,32 @@ extension SyncRecord {
   func itemHistory(at now: Date) -> ItemHistory? {
     guard var history = itemHistory else { return nil }
     guard items(.checklist).values.contains(where: { $0.bool(.done) }) else { return history }
+    let written = Set(history.keys)
     var start = 0
     for turn in repeats?.missed(from: writtenTurn, by: now) ?? [] {
       guard let end = turn.ends?.milliseconds else { break }
       let checked = checkedItems(from: start, to: end)
-      if !checked.isEmpty { history.add(.missed(turn.day), checklist(checked: checked)) }
       start = end
+      if checked.isEmpty { continue }
+      if written.contains(.missed(turn.day)) {
+        // Some of these can have come from the other phone since it was written.
+        history.check(texts(of: checked, before: end), onMissed: turn.day)
+      } else {
+        history.add(.missed(turn.day), checklist(checked: checked))
+      }
     }
     return history
+  }
+
+  // The texts of these items, without those reworded since a time, which had another then.
+  private func texts(of checked: Set<UUID>, before end: Int) -> [String] {
+    items(.checklist)
+      .compactMap { id, item in
+        guard checked.contains(id), let text = item.fields[.text], text.clock.time < end else {
+          return nil
+        }
+        return item.string(.text)
+      }
   }
 }
 
@@ -90,10 +108,10 @@ extension Household {
   // Writes what was checked off for the turns missed by a time, before an edit changes the items or checks
   // that tell of it. The write is only just later than the one it adds to, so it loses to any made since
   // that this phone hasn't heard of, such as when the other person checks off the task. When both phones
-  // add to the same one, the write with more turns is the later.
+  // add to the same one, the write that knows of more checks is the later.
   func keepMissedTurns(of record: SyncRecord, by time: Date, in edit: inout RecordEdit) {
     guard let held = record.itemHistory, let history = record.itemHistory(at: time) else { return }
-    let added = history.keys.count - held.keys.count
+    let added = history.countChecked - held.countChecked
     guard added > 0 else { return }
     let last = record.fields[.itemHistory]?.clock ?? edit.zero
     let clock = SyncClock(time: last.time, counter: last.counter + added, phone: edit.phone)

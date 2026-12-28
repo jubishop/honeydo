@@ -255,8 +255,41 @@ struct ChecklistTests {
     }
   }
 
+  // Ann's phone writes the missed turn before it hears of what Ben checked off for it. His check still
+  // counts, whether or not his phone wrote the turn too, and whichever phone's ID is the greater.
+  @Test(arguments: ["check", "add", "reword"], [false, true])
+  func aCheckThatComesLateCountsForTheMissedTurn(change: String, bothWrite: Bool) async throws {
+    for isBenFirst in [false, true] {
+      try await withPhones { server, ann, ben, other in
+        let (early, late) = isBenFirst ? (ben, ann) : (ann, ben)
+        try Self.addRepeating(by: ann, missed: .move)
+        #expect(try await server.settle(ann, ben, other) == [])
+        early.time.set(10)
+        try early.check("Passports", of: "Pack")
+        #expect(try await server.settle(ann, ben, other) == [])
+        late.time.set(20)
+        try late.check("Towels", of: "Pack")
+
+        for phone in [ann, ben, other] { phone.time.set(Self.dayLater) }
+        switch change {
+        case "check": try early.check("Chargers", of: "Pack")
+        case "add": try early.edit("Pack") { $0.add("Hats") }
+        default: try early.edit("Pack") { $0.reword("Chargers", to: "Cables") }
+        }
+        let missed = "missed, Passports *, Chargers, Towels"
+        #expect(try early.history("Pack") == [missed] && late.history("Pack") == ["\(missed) *"])
+        late.time.set(Self.dayLater + 10)
+        if bothWrite { try late.check("Towels", of: "Pack") }
+        #expect(try await server.settle(early, late, other) == [])
+        for phone in [ann, ben, other] {
+          #expect(try phone.history("Pack") == ["\(missed) *"])
+        }
+      }
+    }
+  }
+
   // Ann's phone writes the first missed turn, and Ben's, a day later, both that and the next. Whichever
-  // phone's ID is the greater, his stays.
+  // phone's ID is the greater, his stays, along with what she checked off for the next.
   @Test func thePhoneThatKnowsOfMoreMissedTurnsKeepsThemAll() async throws {
     for isBenFirst in [false, true] {
       try await withPhones { server, ann, ben, other in
@@ -278,7 +311,7 @@ struct ChecklistTests {
           phone.time.set(2 * Self.dayLater + 10)
           #expect(
             try phone.history("Pack") == [
-              "missed, Passports, Chargers *, Towels", "missed, Passports *, Chargers, Towels",
+              "missed, Passports, Chargers *, Towels *", "missed, Passports *, Chargers, Towels",
             ]
           )
         }

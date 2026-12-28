@@ -42,36 +42,60 @@ public struct ItemHistory: Hashable, Sendable {
   public var keys: [Key] { entries.map(\.key) }
 
   // The items that each turn had, in the order the turns were added.
-  public var turns: [(key: Key, items: [Item])] {
-    entries.map { entry in
-      let digits = entry.checked.compactMap(\.hexDigitValue)
-      let items = lists[entry.list].enumerated()
-        .map { place, text in
-          Item(text: texts[text], isChecked: digits[place / 4] >> (place % 4) & 1 == 1)
-        }
-      return (entry.key, items)
+  public var turns: [(key: Key, items: [Item])] { entries.map { ($0.key, items(of: $0)) } }
+
+  // How many items were checked off, in all the turns together.
+  public var countChecked: Int {
+    entries.reduce(0) { count, entry in
+      entry.checked.compactMap(\.hexDigitValue).reduce(count) { $0 + $1.nonzeroBitCount }
     }
   }
 
-  // Adds a turn. A missed one that is here already stays as it is, since what its checks tell of it only
-  // gets less.
+  // Adds a turn that isn't here yet.
   public mutating func add(_ key: Key, _ items: [Item]) {
-    if case .missed = key, keys.contains(key) { return }
     let list = items.map { Self.place(of: $0.text, in: &texts) }
-    let checked = stride(from: 0, to: items.count, by: 4)
-      .map { start in
-        let digit = items[start...].prefix(4).enumerated()
-          .reduce(0) { $0 | ($1.element.isChecked ? 1 << $1.offset : 0) }
-        return String(digit, radix: 16)
-      }
-    entries.append(
-      Entry(key: key, list: Self.place(of: list, in: &lists), checked: checked.joined())
-    )
+    let checked = Self.digits(items.map(\.isChecked))
+    entries.append(Entry(key: key, list: Self.place(of: list, in: &lists), checked: checked))
+  }
+
+  // Checks off the items with these texts in a missed turn that is here already. Two of its items can
+  // have the same text, and one that is checked off already is taken to be the one meant.
+  public mutating func check(_ texts: [String], onMissed day: Day) {
+    guard let index = entries.firstIndex(where: { $0.key == .missed(day) }) else { return }
+    let items = items(of: entries[index])
+    var rest = texts
+    func take(_ item: Item) -> Bool {
+      guard let place = rest.firstIndex(of: item.text) else { return false }
+      rest.remove(at: place)
+      return true
+    }
+    for item in items where item.isChecked { _ = take(item) }
+    let checked = Self.digits(items.map { $0.isChecked || take($0) })
+    entries[index] = Entry(key: .missed(day), list: entries[index].list, checked: checked)
   }
 
   // Takes out the turn that was done at a time.
   public mutating func removeDone(at time: Int) {
     if let index = entries.lastIndex(where: { $0.key == .done(time) }) { entries.remove(at: index) }
+  }
+
+  private func items(of entry: Entry) -> [Item] {
+    let digits = entry.checked.compactMap(\.hexDigitValue)
+    return lists[entry.list].enumerated()
+      .map { place, text in
+        Item(text: texts[text], isChecked: digits[place / 4] >> (place % 4) & 1 == 1)
+      }
+  }
+
+  // An entry's digits for whether each of its items was checked off.
+  private static func digits(_ checked: [Bool]) -> String {
+    stride(from: 0, to: checked.count, by: 4)
+      .map { start in
+        let digit = checked[start...].prefix(4).enumerated()
+          .reduce(0) { $0 | ($1.element ? 1 << $1.offset : 0) }
+        return String(digit, radix: 16)
+      }
+      .joined()
   }
 
   private static func place<Element: Equatable>(

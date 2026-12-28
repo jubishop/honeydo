@@ -299,7 +299,8 @@ itself. An item's ID is random, and its fields are:
 - **An edit that writes that turn's dates** would make the older checks count
   again, so it also writes `done: false` for every item, on a clock of the moment
   that the turn took over. That undoes every older check, one that the other phone
-  sends later included, and no check made since.
+  sends later included, and no check made since. An item that the phone hasn't
+  heard of by then keeps its check, as when checking off the task.
 - **Putting back a turn that has made way since** restores none of its checks. It
   unchecks every item as of when the turn that took over did, and writes
   `done: true` again for those checked for that one, some of which can be from
@@ -335,12 +336,13 @@ them, is there once:
   1 MiB push limit.
 - **A turn that made way** wrote nothing, so each phone works out its entry from the
   checks, by when each was made and which turn the task was on then. The first edit
-  that would lose those checks, or change the items, writes the entry with it. An
-  entry of the same day that is already there stays.
+  that would lose those checks, or change the items, writes the entry with it.
+- **A check that reaches the phone after that** still counts for the entry, by its
+  item's text, unless the item was reworded, removed, or checked again meanwhile.
 - **That write is on the clock of the `itemHistory` it adds to,** with its counter
-  higher by the turns added. Both phones may write it, and the one with more turns
-  stays. A check-off that the phone hadn't heard of always wins over it, and so
-  keeps its items.
+  higher by the checks added. Both phones may write it, and the one that knows of
+  more checks stays. A check-off that the phone hadn't heard of always wins over it,
+  and so keeps its items.
 - **`history` decides which times there are.** An entry for another time, such as
   one that an older build put back, doesn't show, and a time without an entry, such
   as one that an older build added, shows without items.

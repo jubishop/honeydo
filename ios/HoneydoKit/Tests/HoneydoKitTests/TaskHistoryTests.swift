@@ -120,6 +120,20 @@ struct TaskHistoryTests {
     }
   }
 
+  // Its check still tells of the turn that made way, under a text that another item had then.
+  @Test func anItemThatTakesTheTextOfAnotherChangesNoEarlierEntry() throws {
+    try withHousehold { household, time in
+      try household.addRoutine("Floss", "Read")
+      try household.check("Read")
+      time.advance(by: 24 * hour)
+      try household.edit("Routine") { draft in
+        draft.checklist.removeFirst()
+        draft.checklist[0].text = "Floss"
+      }
+      #expect(try household.history() == ["25 missed, Floss, Read *"])
+    }
+  }
+
   // Each day's checks are its own, and a day with none isn't listed.
   @Test func everyMissedTurnListsItsOwnItems() throws {
     try withHousehold { household, time in

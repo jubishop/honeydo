@@ -538,7 +538,7 @@ struct ChecklistFormTests {
   }
 
   // Each drag leaves SwiftUI no row to move, and leaves the keyboard's where it is.
-  @Test func aDragReplacesTheItemsRowOrThoseItPassed() throws {
+  @Test func aDragReplacesTheRowsItPassedOrItsOwn() throws {
     try withHousehold { household, _ in
       try household.addPacking("One", "Two", "Three", "Four")
       let form = form(household, try household.task("Pack"))
@@ -549,9 +549,10 @@ struct ChecklistFormTests {
         #expect(Set(form.checklist.map(\.row)).count == rows.count)
         return form.checklist.filter { rows.contains($0.row) }.map(\.text)
       }
-      #expect(kept(typingIn: nil) == ["One", "Two", "Four"])
-      #expect(kept(typingIn: "One") == ["Three", "One", "Four"])
-      #expect(kept(typingIn: "One") == ["One", "Four"])
+      #expect(kept(typingIn: nil) == ["Three", "Four"])
+      #expect(kept(typingIn: "Two") == ["Two", "Four"])
+      // This one passes the row being typed in.
+      #expect(kept(typingIn: "Two") == ["Two", "Three", "Four"])
       #expect(form.checklist.map(\.text) == ["One", "Two", "Three", "Four"])
       // Those that end where they began replace nothing.
       let rows = form.checklist.map(\.row)

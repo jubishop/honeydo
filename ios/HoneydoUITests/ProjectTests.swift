@@ -178,7 +178,10 @@ final class RepeatingProjectTests: XCTestCase {
   // The form picks from rows here, since it has no menus at this size.
   @MainActor
   func testShowsAProjectInTheLargestText() throws {
-    let app = XCUIApplication.honeydo(server: "sample-projects", largestText: true)
+    let app = XCUIApplication.honeydo(
+      server: "sample-projects",
+      textSize: .accessibilityExtraExtraExtraLarge
+    )
     app.choose("Alex")
     app.show("Sam's")
     XCTAssertTrue(app.task("Beach trip").waitForExistence(timeout: 10))

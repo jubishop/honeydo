@@ -535,6 +535,12 @@ Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
     the last switches there. While any of that row shows, the smallest text size moves
     it off the screen, and the check then records it as clipped every time but
     reports it only sometimes, often naming no element (2026-12-27).
+- **VoiceOver's first start:** in a Simulator that booted lately, VoiceOver waits as it
+  starts for the voice service, `axassetsd`, which needs under a second of CPU time
+  but runs at background priority. On a busy Mac that took up to nine minutes, during
+  which each move fails, and starting VoiceOver again didn't help. So
+  `VoiceOverTests.swift` keeps trying its first move for 15 minutes, and gives each
+  test 25 (2026-12-28).
 - **Double taps for VoiceOver:** now and then a Simulator loses them, up to 14 in a
   row over a minute, even when a test first waits 3 seconds. The app gets the first
   tap's raw touch as well as VoiceOver's press, so a button dims but passes over the

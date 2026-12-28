@@ -11,7 +11,8 @@ extension TaskFormModel {
 
   public func setChecked(_ item: TaskDraft.Item, _ checked: Bool) {
     guard let task, checks[item.id] != nil else {
-      update(item.id) { $0.isChecked = checked }
+      guard let index = draft.checklist.firstIndex(where: { $0.id == item.id }) else { return }
+      draft.checklist[index].isChecked = checked
       return
     }
     do {
@@ -22,47 +23,52 @@ extension TaskFormModel {
     }
   }
 
-  public func text(of id: UUID) -> String {
-    draft.checklist.first { $0.id == id }?.text ?? ""
+  // The text in a row, and what the person types there.
+  public func text(inRow row: UUID) -> String {
+    draft.checklist.first { $0.row == row }?.text ?? ""
   }
 
-  public func setText(of id: UUID, to text: String) { update(id) { $0.text = text } }
-
-  private func update(_ id: UUID, _ change: (inout TaskDraft.Item) -> Void) {
-    guard let index = draft.checklist.firstIndex(where: { $0.id == id }) else { return }
-    change(&draft.checklist[index])
+  public func setText(inRow row: UUID, to text: String) {
+    guard let index = draft.checklist.firstIndex(where: { $0.row == row }) else { return }
+    draft.checklist[index].text = text
   }
 
   public var canAddItem: Bool { room > 0 }
 
   private var room: Int { max(0, SyncLimits.checklist - draft.checklist.count) }
 
-  // Adds an empty item at the end, unless one is there already, and returns the one to type in.
+  // Adds an empty item at the end, unless one is there already, and returns the row to type in.
   public func addItem() -> UUID? {
-    if let last = draft.checklist.last, last.isEmpty { return last.id }
+    if let last = draft.checklist.last, last.isEmpty { return last.row }
     guard canAddItem else { return nil }
     let item = TaskDraft.Item()
     draft.checklist.append(item)
-    return item.id
+    return item.row
   }
 
-  // Makes an item of each line that was typed or pasted into one, as many as there is room for, and
-  // returns the item to go on typing in. Return starts the next, but ends typing in an empty one.
-  public func splitLines(of id: UUID) -> UUID? {
-    guard let index = draft.checklist.firstIndex(where: { $0.id == id }) else { return nil }
-    let text = draft.checklist[index].text
-    var lines = text.split(whereSeparator: \.isNewline).map { TaskDraft.Item(text: String($0)) }
-      .filter { !$0.isEmpty }
+  // Makes an item of each line that a row holds up to the cursor once Return or a paste changed it, as many
+  // as there is room for. The last of them goes on with the rest, which followed the cursor. Return starts
+  // the next, but ends typing in an empty one. The last item takes the row, which keeps the keyboard, since
+  // moving that to another row would lose the letters typed meanwhile. Returns whether to go on typing.
+  public func splitLines(_ text: String, before rest: String = "", inRow row: UUID) -> Bool {
+    guard let index = draft.checklist.firstIndex(where: { $0.row == row }) else { return false }
+    let all = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+      .map { TaskDraft.Item(text: String($0)) }
+    var lines = all.filter { !$0.isEmpty }
     guard !lines.isEmpty else {
-      draft.checklist[index].text = ""
-      return nil
+      draft.checklist[index].text = rest
+      return !draft.checklist[index].isEmpty
     }
-    draft.checklist[index].text = lines.removeFirst().text
-    let startsNext = text.last?.isNewline == true
+    let startsNext = all.last?.isEmpty == true
     if startsNext { lines.append(TaskDraft.Item()) }
-    let added = lines.prefix(room)
-    draft.checklist.insert(contentsOf: added, at: index + 1)
-    return added.last?.id ?? (startsNext ? nil : id)
+    lines = Array(lines.prefix(room + 1))
+    lines[lines.count - 1].text += rest
+    draft.checklist[index].text = lines.removeFirst().text
+    guard !lines.isEmpty else { return !startsNext }
+    draft.checklist[index].row = UUID()
+    lines[lines.count - 1].row = row
+    draft.checklist.insert(contentsOf: lines, at: index + 1)
+    return true
   }
 
   public func removeItem(_ id: UUID) { draft.checklist.removeAll { $0.id == id } }

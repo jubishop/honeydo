@@ -1,5 +1,6 @@
 import HoneydoKit
 import SwiftUI
+import UIKit
 
 // How many of a task's items are checked off, on its row, which unfolds them.
 struct ChecklistCount: View {
@@ -58,14 +59,14 @@ struct ChecklistItemRow: View {
 // The form's checklist, whose items a long press on the handle picks up to drag.
 struct ChecklistSection: View {
   let model: TaskFormModel
-  // Scrolls an item's row into view.
+  // Scrolls a row into view.
   let reveal: (UUID) -> Void
-  // The item whose text the person is typing.
+  // The row that the person is typing in.
   @FocusState private var typed: UUID?
 
   var body: some View {
     Section {
-      ForEach(model.checklist) { row($0) }
+      ForEach(model.checklist, id: \.row) { row($0) }
         // A form never reports what is dropped in a `reorderable()`.
         .onMove { model.moveItem(at: $0, to: $1) }
       if model.canAddItem {
@@ -103,17 +104,26 @@ struct ChecklistSection: View {
         "Item",
         // `item` is as the row was last drawn, which would take back what was typed since.
         text: Binding(
-          get: { model.text(of: item.id) },
-          set: { model.setText(of: item.id, to: $0) }
+          get: { model.text(inRow: item.row) },
+          set: { model.setText(inRow: item.row, to: $0) }
         ),
         axis: .vertical
       )
       .foregroundStyle(isChecked ? .muted : .primary)
       .submitLabel(.next)
-      .focused($typed, equals: item.id)
-      .onChange(of: item.text) { _, text in
-        guard text.contains(where: \.isNewline) else { return }
-        typed = model.splitLines(of: item.id)
+      .focused($typed, equals: item.row)
+      // This comes with the key itself. `onChange` comes later, when changing the text would mix up the
+      // letters typed since. Every row hears of every field, and text can be dropped on one besides the one
+      // being typed in, so each row knows its own by the text. No other item holds a line break.
+      .onReceive(
+        NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)
+      ) { change in
+        guard let field = change.object as? UITextView, field.text.contains(where: \.isNewline),
+          field.text == model.text(inRow: item.row)
+        else { return }
+        let (text, rest) = field.atCursor
+        if !model.splitLines(text, before: rest, inRow: item.row) { typed = nil }
+        field.keep(model.text(inRow: item.row), before: rest)
       }
       .accessibilityLabel("Item")
       .accessibilityActions {
@@ -129,7 +139,11 @@ struct ChecklistSection: View {
     }
     // A text that wraps while it is typed would grow beneath the keyboard.
     .onGeometryChange(for: CGFloat.self, of: \.size.height) { _ in
-      if typed == item.id { reveal(item.id) }
+      if typed == item.row { reveal(item.row) }
+    }
+    // So would one that Return moves down, once the list has the item it left above.
+    .onChange(of: model.checklist.count) { old, new in
+      if new > old, typed == item.row { reveal(item.row) }
     }
     // The buttons' height already sets the rows apart.
     .listRowInsets(.vertical, 4)
@@ -137,6 +151,34 @@ struct ChecklistSection: View {
       Button("Remove", systemImage: "trash", role: .destructive) { model.removeItem(item.id) }
         .tint(.red)
     }
+  }
+}
+
+extension UITextView {
+  // What it holds up to the cursor, which comes after what was just typed or pasted, and the rest, which
+  // is never more than one line.
+  fileprivate var atCursor: (text: String, rest: String) {
+    let all = text as NSString
+    let newline = all.rangeOfCharacter(from: .newlines, options: .backwards)
+    let start = newline.location == NSNotFound ? 0 : newline.upperBound
+    let place = max(start, selectedRange.upperBound)
+    return (all.substring(to: place), all.substring(from: place))
+  }
+
+  // Keeps only the last line, which ends in `rest`, once those before it are items of their own. It
+  // changes the text as typing does, which SwiftUI's field follows at once. Undo can't bring them back.
+  fileprivate func keep(_ line: String, before rest: String) {
+    guard let all = textRange(from: beginningOfDocument, to: endOfDocument) else { return }
+    replace(all, withText: line)
+    undoManager?.removeAllActions()
+    putCursor(before: rest)
+    // Once this returns, a paste puts the cursor back where it began.
+    Task { putCursor(before: rest) }
+  }
+
+  private func putCursor(before rest: String) {
+    guard let place = position(from: endOfDocument, offset: -rest.utf16.count) else { return }
+    selectedTextRange = textRange(from: place, to: place)
   }
 }
 

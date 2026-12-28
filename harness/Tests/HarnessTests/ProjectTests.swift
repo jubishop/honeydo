@@ -304,6 +304,48 @@ struct ProjectTests {
       annSees: ["Dishes", "Trip [Book]"]
     ),
     Race(
+      testDescription: "Taken and hidden before the other person puts it into a project",
+      actions: [
+        .ann(at: 10) { ann, _ in
+          try ann.edit("Gift") { ($0.list, $0.isPrivate) = (.owner, true) }
+        },
+        .ben(at: 20) { ben, _ in try ben.put("Gift", in: "Trip") },
+      ],
+      anns: ["Gift", "Garden [Dig]"],
+      bens: ["Dishes", "Trip [Book]"],
+      benSees: ["Garden [Dig]"]
+    ),
+    Race(
+      testDescription: "Taken and hidden after the other person puts it into a project",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.put("Gift", in: "Trip") },
+        .ann(at: 20) { ann, _ in
+          try ann.edit("Gift") { ($0.list, $0.isPrivate) = (.owner, true) }
+        },
+      ],
+      anns: ["Gift", "Garden [Dig]"],
+      bens: ["Dishes", "Trip [Book]"],
+      benSees: ["Garden [Dig]"]
+    ),
+    Race(
+      testDescription: "Hidden before another phone of its person puts it into a project",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.edit("Gift") { $0.isPrivate = true } },
+        .bensOther(at: 20) { ben, _ in try ben.put("Gift", in: "Trip") },
+      ],
+      bens: ["Gift", "Dishes", "Trip [Book]"],
+      annSees: ["Dishes", "Trip [Book]"]
+    ),
+    Race(
+      testDescription: "Hidden after another phone of its person puts it into a project",
+      actions: [
+        .bensOther(at: 10) { ben, _ in try ben.put("Gift", in: "Trip") },
+        .ben(at: 20) { ben, _ in try ben.edit("Gift") { $0.isPrivate = true } },
+      ],
+      bens: ["Gift", "Dishes", "Trip [Book]"],
+      annSees: ["Dishes", "Trip [Book]"]
+    ),
+    Race(
       testDescription: "Completed while the other person puts it into a project",
       actions: [
         .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
@@ -404,6 +446,54 @@ struct ProjectTests {
       try await settle(server, isBenFirst ? [ben, ann, other] : [ann, ben, other])
       #expect(try ann.records().isEmpty)
       for phone in [ben, other] { #expect(try phone.shown(.second) == ["Trip [Book, Tent]"]) }
+    }
+  }
+
+  // Ann puts a task into Ben's project as he hides that, so his phone hides the task too. His other phone, which
+  // hasn't heard, hides the task by itself, which doesn't show it to Ann again.
+  @Test func aTaskHiddenOnBothPhonesStaysHidden() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addProject("Trip", "Book", to: .second)
+      ben.time.set(1)
+      try ben.add("Gift", to: .second)
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(10)
+      try ann.put("Gift", in: "Trip")
+      ben.time.set(20)
+      try ben.edit("Trip") { $0.isPrivate = true }
+      other.time.set(30)
+      try other.edit("Gift") { $0.isPrivate = true }
+
+      for phone in [ann, ben] { #expect(await phone.sync() == .synced) }
+      try ben.household.settleProjects()
+      #expect(await ben.sync() == .synced)
+      #expect(try await server.feed(of: ann).records.isEmpty)
+      #expect(await other.sync() == .synced)
+      #expect(try await server.feed(of: ann).records.isEmpty)
+      try await settle(server, [ann, ben, other])
+      for phone in [ben, other] { #expect(try phone.shown(.second) == ["Trip [Book, Gift]"]) }
+    }
+  }
+
+  // Ben hides a project on one phone, and on the other, which hasn't heard, puts its task into another that is
+  // hidden. Neither shows it to Ann again, even until a phone of his settles it.
+  @Test(arguments: [true, false])
+  func aTaskHiddenWithTwoProjectsStaysHidden(isHiddenFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addProject("Trip", "Book", to: .second)
+      try ben.addProject("Surprise", "Cake", to: .second, isPrivate: true)
+      #expect(try await server.settle(ben, ann, other) == [])
+      ben.time.set(isHiddenFirst ? 10 : 20)
+      try ben.edit("Trip") { $0.isPrivate = true }
+      other.time.set(isHiddenFirst ? 20 : 10)
+      try other.put("Book", in: "Surprise")
+
+      for phone in isHiddenFirst ? [ben, other] : [other, ben] {
+        #expect(await phone.sync() == .synced)
+      }
+      #expect(try await server.feed(of: ann).records.isEmpty)
+      try await settle(server, [ann, ben, other])
+      #expect(try ann.records().isEmpty)
     }
   }
 

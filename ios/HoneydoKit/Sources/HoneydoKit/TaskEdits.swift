@@ -332,9 +332,8 @@ extension Household {
         saved.list == draft.list
       {
         values[.markedPrivate] = .bool(draft.isPrivate)
-        // The mark on one that the person moved to their list counts only along with their name.
-        if record.fields[.assignedBy] != nil, saved.assignedBy == nil {
-          values[.assignedBy] = .id(edit.member)
+        if saved.assignedBy == nil {
+          values.merge(record.mark(draft.isPrivate, by: edit.member)) { $1 }
         }
         copy(of: held, movedTo: nil, isPrivate: draft.isPrivate, in: &edit)
       }

@@ -20,7 +20,7 @@ extension SyncRecord {
   // Whoever assigned the task to the person whose list it is on, or nil for one of that person's own,
   // which they may have moved there themselves.
   public var assigner: UUID? {
-    guard let assigner = id(.assignedBy), assigner != id(.list) else { return nil }
+    guard let assigner = id(.assignedBy), assigner != id(.list), !isHiddenOnList else { return nil }
     return assigner
   }
 
@@ -32,7 +32,17 @@ extension SyncRecord {
   // the person whose list it was on, made meanwhile, never hides it from that person.
   public var isPrivate: Bool {
     guard bool(.markedPrivate), assigner == nil else { return false }
-    return fields[.assignedBy].map { $0.clock == fields[.markedPrivate]?.clock } ?? true
+    return isHiddenOnList
+      || fields[.assignedBy].map { $0.clock == fields[.markedPrivate]?.clock } ?? true
+  }
+
+  // Whether the write that chose the list hid the task there too, after any name in `assignedBy`. Only the
+  // person whose list it is does both, so the mark is theirs, and the name is from a move before that.
+  private var isHiddenOnList: Bool {
+    guard bool(.markedPrivate), let choice = fields[.list]?.clock,
+      choice == fields[.markedPrivate]?.clock
+    else { return false }
+    return fields[.assignedBy].map { $0.clock < choice } ?? true
   }
 }
 

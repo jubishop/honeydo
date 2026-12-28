@@ -125,7 +125,9 @@ Times are in milliseconds since the Unix epoch.
   an assigned task never is, whichever edits meet, and neither person can make one
   so. When `assignedBy` names its person, `private` counts only if one edit wrote
   both. So a mark that the other person made while it was still on their list
-  never hides it from them.
+  never hides it from them. An edit that wrote `private` along with `list` hides it
+  too, whomever an older `assignedBy` names, since only the person whose list it is
+  writes both. The name is then from a move before that, and no longer counts.
 - **`completedBy` counts** only while it has the same clock as `completedAt`, or as
   `history` on a repeating task that isn't completed. A build from before it writes
   those alone, which leaves the task's last completion to nobody.
@@ -157,7 +159,7 @@ through a merge.
 | Delete one turn of it | What checking it off writes, but `history`, `completedBy`, and in `itemHistory`, that turn |
 | Delete | `deleted: true`; `deletedBy`: oneself |
 | Put a deleted task back | `deleted: false`. The task returns to its old place |
-| Add to a project, or put into one | `project`; a `position` at its end; `private` as the project has it, if either is private, as making it private writes it; for a task that was on the other list, what moving it writes too; and `null` for each date, `repeats`, and `snoozedUntil` that it had |
+| Add to a project, or put into one | `project`; a `position` at its end; `private` as the project has it, if either is private, as making it private writes it; `list` too, if the project is private; for a task that was on the other list, what moving it writes too; and `null` for each date, `repeats`, and `snoozedUntil` that it had |
 | Take out of a project onto a list | `project: null`; `list`, a `position` on top, and `private` and `assignedBy`, as moving it writes them; and its dates as the form shows them |
 | Move, hide, or show a project | What a task writes, and on every task in it, the same `private`, and if it moved, `list` and `assignedBy`, with `notifyNow` and `notifyWhenDone` off |
 | Check off a repeating project, put it back, or delete one turn of it | What a repeating task writes, and on every task in it, `completedAt`, `done` for every item, and `turnChecks`, as [its turns](#projects--2026-12-28) say |
@@ -382,7 +384,9 @@ project's `list` and `private`, and in `assignedBy`, who assigned it.
 
 - **Going into a project** writes `project` and, if the task or the project is
   private, `private` at once. So a task that goes into a private project reaches the
-  other phone as a removal and nothing more.
+  other phone as a removal and nothing more. It writes `list` with it, or the mark
+  would no longer count once it met an earlier move by the other person, whose phone
+  was offline too.
 - **Moving, hiding, or showing a project** writes the copies of every task in it,
   those that can still be [put back](#deleted-tasks--2026-12-26) included.
 - **`assignedBy` goes along** only when `list` does, or when the task already has it.
@@ -469,7 +473,7 @@ each task in it and the `done` of each of their items:
 
 A task that one person takes out of a project while the other moves the project
 goes to the list that the later of them picked. One put into two projects goes into
-the one picked last. One that its person hides while the other puts it into a project
+the one picked last, unless the other person took it and hid it first. One that its person hides while the other puts it into a project
 on the same list stays hidden, on the list, whichever was later. So does one that its
 person hides on one phone and puts into a project that both see on another.
 

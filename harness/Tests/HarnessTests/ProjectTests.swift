@@ -497,6 +497,36 @@ struct ProjectTests {
     }
   }
 
+  // Ben puts a task into a hidden project after Ann, whose phone is offline too, moves it or the project that it
+  // was in. It goes there, and she hears nothing of what he then writes on it.
+  @Test(arguments: ["its project", "it onto her list", "it into her project"], [false, true])
+  func aTaskPutLastIntoAHiddenProjectGoesThere(annMoves: String, isBenFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.addProject("Garden", "Dig", to: .owner)
+      try ben.addProject("Trip", "Book", to: .second)
+      try ben.addProject("Surprise", "Cake", to: .second, isPrivate: true)
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(10)
+      switch annMoves {
+      case "its project": try ann.edit("Trip") { $0.list = .owner }
+      case "it onto her list": try ann.put("Book", in: nil, on: .owner)
+      default: try ann.put("Book", in: "Garden")
+      }
+      ben.time.set(20)
+      try ben.put("Book", in: "Surprise")
+      try ben.edit("Book") { $0.note = "For her birthday" }
+
+      for phone in isBenFirst ? [ben, ann] : [ann, ben] { #expect(await phone.sync() == .synced) }
+      let heard = try await server.feed(of: ann).records.map { $0.string(.title) }
+      #expect(!heard.contains("Book"))
+      try await settle(server, [ann, ben, other])
+      #expect(try !ann.records().contains { $0.string(.title) == "Book" })
+      for phone in [ben, other] {
+        #expect(try phone.shown(.second).contains("Surprise [Cake, Book]"))
+      }
+    }
+  }
+
   // Whatever Ben does with it and its tasks, Ann's phone hears of nothing, not even that something changed.
   @Test func aPrivateProjectNeverReachesTheOtherPhone() async throws {
     try await withPhones { server, ann, ben, other in

@@ -76,6 +76,9 @@ extension Household {
         if isPrivate || held.record.isPrivate {
           values.merge(held.record.mark(isPrivate, by: list.id)) { $1 }
         }
+        // With its list, so the mark counts though the other person, whose phone was offline too, moved it or
+        // its last project to theirs before.
+        if isPrivate { values[.list] = .id(list.id) }
       } else if isPrivate {
         throw Failure.missingProject
       }

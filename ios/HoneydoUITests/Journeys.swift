@@ -55,8 +55,15 @@ extension XCUIApplication {
   @MainActor
   func listChoice(_ name: String) -> XCUIElement { navigationBars.buttons[listTitle(name)] }
 
-  // What the title and its menu call a list, which the form calls "Mine" or, for one, "Sam's".
-  private func listTitle(_ name: String) -> String { name == "Mine" ? "My List" : "\(name) List" }
+  // What the title and its menu call a list, which the form calls "Mine", "Sam's", or "Alex's".
+  private func listTitle(_ name: String) -> String {
+    switch name {
+    case "Mine": "My List"
+    case "Sam's": "Her List"
+    case "Alex's": "His List"
+    default: preconditionFailure("No list is called \(name)")
+    }
+  }
 
   // Switches to a list from the title's menu, which has a check on the one that shows.
   @MainActor

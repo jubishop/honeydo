@@ -96,9 +96,9 @@ final class VoiceOverTests: XCTestCase {
     let voiceOver = try startVoiceOver()
     let heard = try voiceOver.moveForward(to: "My List")
     XCTAssertEqual(heard.last?.contains("Pop up button"), true, "\(heard)")
-    let other = app.collectionViews.buttons["Sam's List"]
+    let other = app.collectionViews.buttons["Her List"]
     app.listChoice("Mine").doubleTap(until: other, \.exists, is: true)
-    _ = try voiceOver.moveForward(to: "Sam's List")
+    _ = try voiceOver.moveForward(to: "Her List")
     other.doubleTap(until: app.listChoice("Sam's"), \.exists, is: true)
     app.waitForTasks(["Book the dentist"])
   }

@@ -61,17 +61,21 @@ vanish unnoticed.
 ### The other list behind the title — 2026-12-27
 
 **Decision:** The top of the screen names only the list that shows, "My List" or,
-for the other person's, "Sam's List". A tap on that title opens a menu of the two,
-with a check on the one that shows. Settings stays one tap away, on the gear.
+for the other person's, "Her List" on the owner's phone and "His List" on the
+second person's (2026-12-28). A tap on that title opens a menu of the two, with a
+check on the one that shows. Settings stays one tap away, on the gear. Everywhere
+else keeps the name, such as "Sam's" in the task form's List menu.
 
 **Why:** The owner looks at their own list nearly all the time, so the other
 person's shouldn't always take up the middle of the bar, as it did in a control
-that showed both.
+that showed both. The owner found a title with a name in it, "Sam's List", too long.
 
 **Rejected:** a corner menu holding the other list and Settings, which the agent
 recommended because it hides the switch further; a row for the other list at the
 end of one's own; and that corner menu with every button moved to the bottom, the
-only one that would have left room for more tasks.
+only one that would have left room for more tasks. On 2026-12-28, also "Hers" and
+"His" in the form's List menu, which the agent recommended so that both menus
+speak the same way.
 
 ### Either person can change any task — 2026-12-26
 

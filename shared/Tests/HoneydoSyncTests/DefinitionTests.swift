@@ -27,7 +27,7 @@ struct DefinitionTests {
       "title": .string(""), "note": .string(""), "list": .null, "assignedBy": .null,
       "private": .bool(false), "position": .string(""), "start": .null, "due": .null,
       "repeats": .null, "movedFrom": .null, "usual": .null, "history": .object([:]),
-      "checklist": .items([:]), "photo": .null,
+      "itemHistory": .object([:]), "checklist": .items([:]), "photo": .null,
       "completedAt": .null, "completedBy": .null, "notifyWhenStarts": .bool(false),
       "notifyWhenDue": .bool(false), "notifyAt": .null,
       "notifyNow": .bool(false), "notifyWhenDone": .bool(false), "snoozedUntil": .null,

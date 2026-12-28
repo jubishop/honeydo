@@ -44,7 +44,7 @@ struct PrivacyTests {
     }
   }
 
-  // Nor do the turns of one that repeats, or when he did them.
+  // Nor do the turns of one that repeats, or when he did them and what he checked off.
   @Test func aPrivateRepeatingTaskNeverReachesTheOtherPhone() async throws {
     try await withPhones { server, ann, ben, other in
       try ben.add("Rake", to: .second)
@@ -59,9 +59,17 @@ struct PrivacyTests {
               .schedule(.any, missed: .every),
               zone: "America/Los_Angeles"
             )
+            $0.checklist = [TaskDraft.Item(text: "Wrap it")]
           }
         },
-        { try ben.complete("Gift") },
+        {
+          let gift = try ben.task("Gift")
+          try ben.household.setChecked(#require(gift.checklist.first).id, of: gift.id, true)
+        },
+        {
+          try ben.complete("Gift")
+          #expect(try ben.task("Gift").history(in: .phone).map(\.countLabel) == ["1 of 1"])
+        },
         { try ben.household.setCompleted(ben.task("Gift").id, false) },
         { try ben.household.deleteTurn(ben.task("Gift").id) },
         { try ben.edit("Gift") { $0.repeats?.every = 3 } },

@@ -136,7 +136,10 @@ struct RepeatTests {
       time.advance(by: 100 * hour)
       try household.check("Trash")
       #expect(try household.completed(.owner) == ["Trash", "Dishes"])
-      #expect(try household.task("Trash").datesDone == [noon + 101 * hour, noon])
+      #expect(
+        try household.task("Trash").history(in: losAngeles).map(\.date)
+          == [noon + 101 * hour, noon]
+      )
       #expect(try household.task("Dishes").timesDone.isEmpty)
     }
   }
@@ -977,7 +980,7 @@ struct RepeatFormTests {
       try household.check("Trash")
 
       let again = form(household, try household.task("Trash"))
-      #expect(again.task?.datesDone == [noon])
+      #expect(again.history.map(\.date) == [noon] && again.history.map(\.countLabel) == [nil])
       #expect(
         again.deletion?.message.hasPrefix("Deleting this one moves it to Fri, Jan 8. ") == true
       )

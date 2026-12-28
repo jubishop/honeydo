@@ -39,20 +39,29 @@ struct ChecklistItemRow: View {
     Button {
       check(!item.isChecked)
     } label: {
-      HStack(alignment: .firstTextBaseline, spacing: 12) {
-        CheckCircle(isChecked: item.isChecked)
-        Text(item.text)
-          .multilineTextAlignment(.leading)
-          .foregroundStyle(item.isChecked ? .muted : .primary)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .frame(minHeight: 44)
-      .contentShape(.rect)
+      ChecklistItemLabel(text: item.text, isChecked: item.isChecked).contentShape(.rect)
     }
     .buttonStyle(.borderless)
     .accessibilityIdentifier("checklist item")
     .accessibilityLabel(item.text)
     .accessibilityValue(item.isChecked ? "Checked" : "Not checked")
+  }
+}
+
+// An item's text beside a circle that shows whether it is checked off.
+struct ChecklistItemLabel: View {
+  let text: String
+  let isChecked: Bool
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      CheckCircle(isChecked: isChecked)
+      Text(text)
+        .multilineTextAlignment(.leading)
+        .foregroundStyle(isChecked ? .muted : .primary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .frame(minHeight: 44)
   }
 }
 

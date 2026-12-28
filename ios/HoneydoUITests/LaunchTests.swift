@@ -6,7 +6,7 @@ final class LaunchTests: XCTestCase {
   }
 
   // A new phone asks which of the two people uses it, once. After the choice, the app opens to that
-  // person's own list, and a control at the top switches to the other's.
+  // person's own list, and its title's menu switches to the other's.
   @MainActor
   func testAsksWhoUsesThePhoneAtFirstLaunchOnlyThenOpensTheirList() throws {
     let app = XCUIApplication.honeydo(server: "sample-tasks")
@@ -17,7 +17,6 @@ final class LaunchTests: XCTestCase {
     )
     try app.performHoneydoAudit()
     app.choose("Sam")
-    XCTAssertTrue(app.listChoice("Mine").isSelected)
     app.waitForTasks(["Book the dentist"])
     app.show("Alex's")
     app.waitForTasks(["Pick up the cake"])
@@ -26,7 +25,6 @@ final class LaunchTests: XCTestCase {
     app.terminate()
     let again = XCUIApplication.honeydo(fresh: false, server: "sample-tasks")
     XCTAssertTrue(again.listChoice("Mine").waitForExistence(timeout: 10))
-    XCTAssertTrue(again.listChoice("Mine").isSelected)
     again.waitForTasks(["Book the dentist"])
   }
 

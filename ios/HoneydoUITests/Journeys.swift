@@ -47,14 +47,26 @@ extension XCUIApplication {
     XCTAssertTrue(listChoice("Mine").waitForExistence(timeout: 10))
   }
 
-  // One of the two lists in the control at the top, "Mine" or the other person's.
+  // The title while "Mine" or the other person's list shows, which opens the menu of both.
   @MainActor
-  func listChoice(_ name: String) -> XCUIElement { navigationBars.buttons[name] }
+  func listChoice(_ name: String) -> XCUIElement { navigationBars.buttons[listTitle(name)] }
 
+  // What the title and its menu call a list, which the form calls "Mine" or, for one, "Sam's".
+  private func listTitle(_ name: String) -> String { name == "Mine" ? "My List" : "\(name) List" }
+
+  // Switches to a list from the title's menu, which has a check on the one that shows.
   @MainActor
   func show(_ list: String) {
-    listChoice(list).tap()
-    XCTAssertTrue(listChoice(list).wait(for: \.isSelected, toEqual: true, timeout: 10))
+    let title = navigationBars.buttons.matching(NSPredicate(format: "label ENDSWITH ' List'"))
+      .firstMatch
+    let shown = title.label
+    title.tap()
+    let choice = collectionViews.buttons[listTitle(list)]
+    XCTAssertTrue(choice.waitForExistence(timeout: 10))
+    XCTAssertTrue(collectionViews.buttons[shown].isSelected)
+    XCTAssertFalse(choice.isSelected)
+    choice.tap()
+    XCTAssertTrue(listChoice(list).waitForExistence(timeout: 10))
   }
 
   // A task's row, whose value reads when it is due or, until then, starts, who did it and who assigned

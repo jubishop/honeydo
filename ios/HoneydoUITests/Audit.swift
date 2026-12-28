@@ -15,6 +15,9 @@ extension XCUIApplication {
   // It passes over the Dynamic Type of a form's List label too: large text replaces that picker with
   // rows, whose label is another element, so the check no longer finds the one it began with.
   //
+  // And it passes over that of the lists' title, which the navigation bar stops enlarging past the
+  // xxLarge text size, as it does its own titles.
+  //
   // It passes over the contrast of what has scrolled beneath the navigation bar, which blurs it, or
   // partly off the screen.
   //
@@ -80,11 +83,19 @@ extension XCUIApplication {
     guard let element = issue.element else { return false }
     switch issue.auditType {
     case .dynamicType:
-      return (pushedOff.contains(element.label) || element.label == "List")
-        && issue.compactDescription.contains("partially unsupported")
+      return issue.compactDescription.contains("partially unsupported")
+        && (pushedOff.contains(element.label) || element.label == "List" || isListTitle(element))
     case .contrast: return !showsAll(of: element)
     default: return false
     }
+  }
+
+  // Whether this is the title of the lists, not something below their bar with the same label.
+  @MainActor
+  private func isListTitle(_ element: XCUIElement) -> Bool {
+    guard ["My List", "Alex's List", "Sam's List"].contains(element.label) else { return false }
+    let bar = navigationBars[element.label]
+    return bar.exists && bar.frame.contains(element.frame)
   }
 
   @MainActor

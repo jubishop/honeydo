@@ -236,10 +236,12 @@ extension XCUIApplication {
   }
 
   // The top of the keyboard, whose word suggestions sit above the frame of its keys, or without one,
-  // the bottom of the screen.
+  // the bottom of the screen. Once a test has typed with `typeKey`, as on a hardware keyboard, the
+  // Simulator can keep the one on screen below it, for later tests too, with only its keys.
   @MainActor
   var uncoveredBottom: CGFloat {
-    keyboards.firstMatch.exists ? otherElements["inputView"].frame.minY : frame.maxY
+    let keyboard = otherElements["inputView"]
+    return keyboards.firstMatch.exists && keyboard.exists ? keyboard.frame.minY : frame.maxY
   }
 
   // One of the form's switches, in view.

@@ -286,6 +286,24 @@ struct ProjectTests {
       bens: ["Gift", "Dishes", "Trip [Maps, Book, Tent, Snacks]"]
     ),
     Race(
+      testDescription: "Hidden before the other person puts it into a project",
+      actions: [
+        .ben(at: 10) { ben, _ in try ben.edit("Gift") { $0.isPrivate = true } },
+        .ann(at: 20) { ann, _ in try ann.put("Gift", in: "Trip") },
+      ],
+      bens: ["Gift", "Dishes", "Trip [Book]"],
+      annSees: ["Dishes", "Trip [Book]"]
+    ),
+    Race(
+      testDescription: "Hidden after the other person puts it into a project",
+      actions: [
+        .ann(at: 10) { ann, _ in try ann.put("Gift", in: "Trip") },
+        .ben(at: 20) { ben, _ in try ben.edit("Gift") { $0.isPrivate = true } },
+      ],
+      bens: ["Gift", "Dishes", "Trip [Book]"],
+      annSees: ["Dishes", "Trip [Book]"]
+    ),
+    Race(
       testDescription: "Completed while the other person puts it into a project",
       actions: [
         .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
@@ -361,6 +379,29 @@ struct ProjectTests {
       #expect(try ann.records().map { $0.string(.title) } == ["Tent"])
       try ben.household.settleProjects()
       for phone in [ben, ann, other] { #expect(await phone.sync() == .synced) }
+      #expect(try ann.records().isEmpty)
+      for phone in [ben, other] { #expect(try phone.shown(.second) == ["Trip [Book, Tent]"]) }
+    }
+  }
+
+  // Ann's phone gives a task its project's list again only after Ben, whose phone is offline, took the project
+  // back and hid it. What he did stands, since nobody asked for what her phone wrote.
+  @Test(arguments: [false, true])
+  func aCopyWrittenAgainNeverUndoesALaterMove(isBenFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addProject("Trip", "Book", to: .second)
+      #expect(try await server.settle(ben, ann, other) == [])
+      other.time.set(10)
+      try other.add("Tent", in: "Trip")
+      ann.time.set(20)
+      try ann.edit("Trip") { $0.list = .owner }
+      #expect(try await server.settle(other, ann, ben) == [])
+
+      ben.time.set(30)
+      try ben.edit("Trip") { ($0.list, $0.isPrivate) = (.second, true) }
+      ann.time.set(40)
+      try ann.household.settleProjects()
+      try await settle(server, isBenFirst ? [ben, ann, other] : [ann, ben, other])
       #expect(try ann.records().isEmpty)
       for phone in [ben, other] { #expect(try phone.shown(.second) == ["Trip [Book, Tent]"]) }
     }

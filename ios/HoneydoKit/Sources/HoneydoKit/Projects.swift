@@ -24,8 +24,11 @@ extension SyncRecord {
       return assigner != nil || id(.list) == person.id ? .list : .nowhere
     }
     if project.deleted { return project.tasksDeletedAlong.contains(id) ? .nowhere : .list }
+    if isPrivate == project.isPrivate { return .project }
+    // A visible one of the same person's is hidden with it. One that they hid themselves, as while the other
+    // person put it into a project that both see, stays hidden, and so out of it.
     let isOwn = assigner == nil && id(.list) == project.id(.list)
-    return project.isPrivate && !isPrivate && !isOwn ? .list : .project
+    return project.isPrivate && isOwn ? .project : .list
   }
 }
 
@@ -125,7 +128,9 @@ extension Household {
       }
   }
 
-  // Gives those tasks the copies that their projects have.
+  // Gives those tasks the copies that their projects have. No person asked for that, so each write is only
+  // just later than the copy that it replaces. It loses to any that someone made since and this phone hasn't
+  // heard of, such as when they hid the project.
   func settleProjects() throws {
     try store.edit(byPerson: false) { edit in
       for id in try unsettledProjects(in: edit.db) {
@@ -134,16 +139,16 @@ extension Household {
         }
         let isPrivate = project.record.isPrivate
         for task in project.allTasks where task.differs(from: project.record) {
+          var values: [FieldName: FieldValue] = [
+            .markedPrivate: .bool(isPrivate), .assignedBy: .id(list.id),
+          ]
           if task.id(.list) != list.id {
             let mover = project.record.assigner ?? list.id
-            edit.write(.task, task.id, Self.copy(on: list, by: mover, isPrivate: isPrivate))
-          } else {
-            edit.write(
-              .task,
-              task.id,
-              [.markedPrivate: .bool(isPrivate), .assignedBy: .id(list.id)]
-            )
+            values = Self.copy(on: list, by: mover, isPrivate: isPrivate)
           }
+          let last = values.keys.compactMap { task.fields[$0]?.clock }.max() ?? edit.zero
+          let clock = SyncClock(time: last.time, counter: last.counter + 1, phone: edit.phone)
+          edit.write(.task, task.id, values, clock: clock)
         }
       }
     }

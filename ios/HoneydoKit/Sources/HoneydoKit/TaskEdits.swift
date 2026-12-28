@@ -177,6 +177,8 @@ public struct TaskDraft: Equatable, Sendable {
       // Each date turns off the switch that needs it.
       draft.repeats = nil
       draft.turn = Turn()
+      // The project says that, whatever the form's switch did while a list was picked.
+      draft.isPrivate = original.isPrivate
     }
     draft.checklist = isProject ? [] : checklist.filter { !$0.isEmpty }
     for index in draft.checklist.indices {

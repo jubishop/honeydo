@@ -414,15 +414,22 @@ struct ProjectMergeTests {
         #expect(try household.store.read(Outbox.summary).pendingEdits == 0)
       }
     }
-    for (project, task) in [(hidden, [:]), ([:], hidden)] {
-      try withHousehold { household, _ in
-        try Self.receive(Self.garden, Self.garden(on: .owner, project), by: household)
-        try Self.receive(Self.dig, Self.dig(on: .owner, task), by: household)
-        #expect(try household.task("Dig").isPrivate == !project.isEmpty)
-        try household.settleProjects()
-        #expect(try household.copy("Dig") == (Person.owner.id, nil, !project.isEmpty))
-        #expect(try household.store.read(household.unsettledProjects).isEmpty)
-      }
+    // Hidden by Alex, on another phone.
+    try withHousehold { household, _ in
+      try Self.receive(Self.garden, Self.garden(on: .owner, hidden), by: household)
+      try Self.receive(Self.dig, Self.dig(on: .owner), by: household)
+      #expect(try household.task("Dig").isPrivate)
+      try household.settleProjects()
+      #expect(try household.copy("Dig") == (Person.owner.id, nil, true))
+      #expect(try household.store.read(household.unsettledProjects).isEmpty)
+    }
+    // One that Alex hid stays hidden, and so on the list beside the project that Sam sees.
+    try withHousehold { household, _ in
+      try Self.receive(Self.garden, Self.garden(on: .owner), by: household)
+      try Self.receive(Self.dig, Self.dig(on: .owner, hidden), by: household)
+      #expect(try household.open(.owner).sorted() == ["Dig", "Garden"])
+      #expect(try household.task("Dig").isPrivate)
+      #expect(try household.store.read(household.unsettledProjects).isEmpty)
     }
     // One that Sam assigned stays visible, and so on the list beside the project that Alex hid.
     try withHousehold { household, _ in
@@ -756,6 +763,27 @@ struct ProjectModelTests {
       form.save()
       let dishes = try household.task("Dishes")
       #expect(dishes.project?.title == "Garden" && dishes.due == nil && !dishes.isPrivate)
+    }
+  }
+
+  // While a list is picked, the form offers Private, which says nothing of the task once it stays in its
+  // project after all.
+  @Test func aTaskThatStaysInItsProjectKeepsThatsMark() throws {
+    for isPrivate in [true, false] {
+      try withHousehold { household, _ in
+        try household.addProject("Garden", "Dig", isPrivate: isPrivate)
+        let before = try household.record("Dig")
+        let model = opened(household)
+        model.open(try household.task("Dig"))
+        let form = try #require(model.form)
+        form.place = .list(.owner)
+        #expect(form.canBePrivate && form.draft.isPrivate == isPrivate)
+        form.draft.isPrivate = !isPrivate
+        form.place = .project(try household.task("Garden").id)
+        #expect(!form.hasChanges)
+        form.save()
+        #expect(try household.record("Dig") == before)
+      }
     }
   }
 

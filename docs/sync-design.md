@@ -390,6 +390,11 @@ project's `list` and `private`, and in `assignedBy`, who assigned it.
   as when the other person moved the project meanwhile, shows the task as the project
   is, and writes the copies again. That write turns off "Right now", so it notifies
   nobody.
+- **Copies written again never show anyone more,** since no person asked for them. A
+  task that its person hid isn't in a project that both see, so nothing makes it
+  visible. And each such write is only just later than the copies it replaces, so it
+  loses to whatever someone did since that the phone hasn't heard of, such as hiding
+  the project.
 - **A project holds up to 200 tasks,** those that can still be put back included. Two
   phones can each add that many apart, and the project with all of them still fits
   in one push of 500 records. The server can't count them, since it checks a record
@@ -402,6 +407,7 @@ phones agree, whichever of them holds the project:
 | --- | --- |
 | Is there | In it |
 | Is private, and the task is visible, from the other person or on their list | On its own `list` |
+| Is visible, and the task is private | On its own `list`, still hidden |
 | Was deleted, along with the task | Nowhere, until someone puts the project back |
 | Was deleted by someone who didn't have the task yet | On its own `list` |
 | Isn't on this phone, and the task is on its person's list or was assigned | On its own `list` |
@@ -452,6 +458,7 @@ each task in it and the `done` of each of their items:
 | Moved to the other list | The task is in it there |
 | Hidden, and the task is its person's own | In it, and hidden. If the other phone got the task first, it shows it nowhere, and drops it once a phone of the project's person has synced |
 | Hidden, and the other person added the task | On the list of the project's person, visible to both, since an assigned task is never private |
+| Shown to both, on another phone of the person who added the task while it was hidden | On their list, still hidden |
 | Moved to the other list and hidden there | On the list that the project was on |
 | Completed | In it, still to do. The project stays in Completed, and its count says that a task is left |
 | Checked off, when it repeats | In it, for the next turn |
@@ -459,7 +466,8 @@ each task in it and the `done` of each of their items:
 
 A task that one person takes out of a project while the other moves the project
 goes to the list that the later of them picked. One put into two projects goes into
-the one picked last.
+the one picked last. One that its person hides while the other puts it into a project
+on the same list stays hidden, on the list, whichever was later.
 
 **Rejected:**
 

@@ -77,10 +77,10 @@ final class VoiceOverTests: XCTestCase {
 }
 
 extension XCUIElement {
-  // Double taps this for VoiceOver until another element's property reads as it then should. Some
-  // double taps do nothing, however long the test waits first: the app gets the first tap's raw touch
-  // too, so a button passes over VoiceOver's press, and then the raw touch is cancelled. Nothing tells
-  // of it but what didn't change.
+  // Double taps this for VoiceOver until another element's property reads as it then should. Now and
+  // then a Simulator loses double taps, up to 14 in a row over a minute: the app gets the first tap's
+  // raw touch too, so a button passes over VoiceOver's press, and then the raw touch is cancelled.
+  // Nothing tells of it but what didn't change.
   @MainActor
   fileprivate func doubleTap<Value: Equatable>(
     until other: XCUIElement,
@@ -88,11 +88,12 @@ extension XCUIElement {
     is value: Value,
     line: UInt = #line
   ) {
-    for _ in 0..<5 {
+    let deadline = Date.now + 180
+    repeat {
       doubleTap()
       if other.wait(for: property, toEqual: value, timeout: 10) { return }
-    }
-    XCTFail("Five double taps changed nothing.", line: line)
+    } while Date.now < deadline
+    XCTFail("Double taps changed nothing for three minutes.", line: line)
   }
 }
 

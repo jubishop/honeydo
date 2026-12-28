@@ -130,6 +130,24 @@ final class ChecklistFormTests: XCTestCase {
     app.waitUntilAboveTheKeyboard(item)
   }
 
+  // The item is taller than what shows above the keyboard, so scrolling to its end would hide the cursor.
+  @MainActor
+  func testTypingAtTheStartOfATallItemKeepsItInSight() {
+    let app = XCUIApplication.honeydo(largestText: true)
+    app.choose("Alex")
+    app.startTask("Pack\n")
+    app.addItems(["Sunscreen, the big bottle from the cabinet in the hall, and the small one"])
+    for _ in 0..<4 where !app.textFields["Title"].isHittable { app.swipeDown() }
+    app.textFields["Title"].tap()
+    app.scroll(app.staticTexts["Checklist"], to: 180)
+    let item = app.textFields["Item"]
+    item.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0))
+      .withOffset(CGVector(dx: 0, dy: 30)).tap()
+    app.typeText("s")
+    XCTAssertTrue(item.text.hasPrefix("Sunscreens,"), item.text)
+    XCTAssertGreaterThan(item.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+  }
+
   @MainActor
   func testShowsAChecklistInTheLargestText() throws {
     let app = XCUIApplication.honeydo(server: "sample-tasks", largestText: true)

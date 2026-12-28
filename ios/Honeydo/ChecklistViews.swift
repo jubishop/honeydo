@@ -72,6 +72,7 @@ struct ChecklistSection: View {
   let reveal: (UUID) -> Void
   // The row that the person is typing in.
   @FocusState private var typed: UUID?
+  @Environment(\.dynamicTypeSize) private var typeSize
   private static let addButton = UUID()
 
   var body: some View {
@@ -156,11 +157,12 @@ struct ChecklistSection: View {
     .onChange(of: model.checklist.count) { old, new in
       if new > old { keepAboveKeyboard(item) }
     }
-    // iOS itself scrolls no further than the text.
+    // iOS itself scrolls no further than the cursor. In the largest text sizes, an item can be taller than
+    // what shows above the keyboard, and scrolling to its end could take the cursor out of sight.
     .onReceive(
       NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)
     ) { _ in
-      withAnimation { keepAboveKeyboard(item) }
+      if !typeSize.isAccessibilitySize { withAnimation { keepAboveKeyboard(item) } }
     }
     // The buttons' height already sets the rows apart.
     .listRowInsets(.vertical, 4)
@@ -175,7 +177,7 @@ struct ChecklistSection: View {
   private func keepAboveKeyboard(_ item: TaskDraft.Item) {
     guard typed == item.row else { return }
     let isLast = model.canAddItem && item.row == model.checklist.last?.row
-    reveal(isLast ? Self.addButton : item.row)
+    reveal(isLast && !typeSize.isAccessibilitySize ? Self.addButton : item.row)
   }
 }
 

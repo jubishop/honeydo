@@ -318,7 +318,10 @@ and what each action writes.
   keyboard, and 0 of 2 in a plain SwiftUI form. A margin below the form's content
   didn't help. A row that close to the edge for another reason still needs the form
   scrolled first (iOS 27.3 Simulator, 2026-12-28, for
-  [jubishop/honeydo#87](https://github.com/jubishop/honeydo/issues/87)).
+  [jubishop/honeydo#87](https://github.com/jubishop/honeydo/issues/87)). So does the
+  last item at an accessibility text size, where the form leaves Add Item alone: an
+  item can be taller there than what shows above the keyboard, and scrolling to its
+  end hid the cursor of someone typing at its start.
 - **`Position`** gives items their keys, as it does tasks.
 
 ## Photos

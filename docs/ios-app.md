@@ -468,3 +468,9 @@ Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
     the last switches there. While any of that row shows, the smallest text size moves
     it off the screen, and the check then records it as clipped every time but
     reports it only sometimes, often naming no element (2026-12-27).
+- **The first double tap after VoiceOver starts:** about one in 15 does nothing, in
+  the iOS 27.3 Simulator, however long a test waits before it. The app gets the
+  first tap's raw touch as well as VoiceOver's press, so a button passes over the
+  press, and iOS then cancels the raw touch. None of 122 later double taps did this.
+  So `VoiceOverTests.swift` repeats its first one if the button hasn't changed
+  (2026-12-27).

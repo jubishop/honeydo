@@ -54,6 +54,10 @@ final class VoiceOverTests: XCTestCase {
     var heard = try voiceOver.moveForward(to: count.label)
     XCTAssertEqual(heard.last?.contains("1 of 2 done, collapsed"), true, "\(heard)")
     count.doubleTap()
+    // About one in 15 of the first double taps after VoiceOver starts does nothing, however long the
+    // test waits first: the app gets the first tap's raw touch too, so the button passes over
+    // VoiceOver's press, and then the raw touch is cancelled. Nothing tells of it but the button.
+    if !count.wait(for: \.text, toEqual: "1 of 2 done, expanded", timeout: 10) { count.doubleTap() }
     XCTAssertTrue(count.wait(for: \.text, toEqual: "1 of 2 done, expanded", timeout: 10))
     heard = try voiceOver.moveForward(to: "Order seeds")
     XCTAssertTrue(heard.contains { $0.contains("Measure the beds Checked") }, "\(heard)")

@@ -301,6 +301,15 @@ and what each action writes.
   meanwhile. The field's text changes as the key arrives, since a change in
   SwiftUI's next update mixed up letters typed before it (2026-12-27, for
   [jubishop/honeydo#66](https://github.com/jubishop/honeydo/issues/66)).
+- **A drag** gives new rows to the items that the dragged one passed, so SwiftUI
+  replaces those instead of moving any. The row being typed in stays, for the
+  keyboard to, so an item that passes it takes a new row instead, which fades in.
+  Before, SwiftUI at times gave each row the text of the item now at that row's old
+  place, though UIKit had moved the rows right and the form's data was right. That
+  was 9 of 160 drags in UI tests on a busy Mac, and 3 of about 100 with animations
+  on. A plain SwiftUI form with none of Honeydo's code does it too. The lists of
+  tasks, whose rows hold no fields, never did it in 185 drags (2026-12-28, for
+  [jubishop/honeydo#83](https://github.com/jubishop/honeydo/issues/83)).
 - **`Position`** gives items their keys, as it does tasks.
 
 ## Photos

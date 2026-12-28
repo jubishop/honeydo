@@ -77,7 +77,7 @@ struct ChecklistSection: View {
     Section {
       ForEach(model.checklist, id: \.row) { row($0) }
         // A form never reports what is dropped in a `reorderable()`.
-        .onMove { model.moveItem(at: $0, to: $1) }
+        .onMove { model.moveItem(at: $0, to: $1, typingIn: typed) }
       if model.canAddItem {
         Button {
           typed = model.addItem()

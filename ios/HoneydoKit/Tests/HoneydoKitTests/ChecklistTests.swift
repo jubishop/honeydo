@@ -636,13 +636,40 @@ struct ChecklistFormTests {
         (1, 1, ["One", "Two", "Three"]),
         (1, 2, ["One", "Two", "Three"]), (2, 1, ["One", "Three", "Two"]),
       ] {
-        form.moveItem(at: [from], to: to)
+        form.moveItem(at: [from], to: to, typingIn: nil)
         #expect(form.checklist.map(\.text) == order, "\(from) to \(to)")
       }
       try form.removeItem(item("One").id)
       #expect(form.hasChanges)
       form.save()
       #expect(try household.packing() == ["Three", "Two"])
+    }
+  }
+
+  // Each drag leaves SwiftUI no row to move, and leaves the keyboard's where it is.
+  @Test func aDragReplacesTheRowsItPassedOrItsOwn() throws {
+    try withHousehold { household, _ in
+      try household.addPacking("One", "Two", "Three", "Four")
+      let form = form(household, try household.task("Pack"))
+      // Which rows a drag of the third item to the top leaves, by their text.
+      @MainActor func kept(typingIn typed: String?) -> [String] {
+        let rows = form.checklist.map(\.row)
+        form.moveItem(at: [2], to: 0, typingIn: form.checklist.first { $0.text == typed }?.row)
+        #expect(Set(form.checklist.map(\.row)).count == rows.count)
+        return form.checklist.filter { rows.contains($0.row) }.map(\.text)
+      }
+      #expect(kept(typingIn: nil) == ["Three", "Four"])
+      #expect(kept(typingIn: "Two") == ["Two", "Four"])
+      // This one passes the row being typed in.
+      #expect(kept(typingIn: "Two") == ["Two", "Three", "Four"])
+      #expect(form.checklist.map(\.text) == ["One", "Two", "Three", "Four"])
+      // Those that end where they began replace nothing.
+      let rows = form.checklist.map(\.row)
+      for (from, to) in [(1, 1), (1, 2), (3, 4), (4, 0)] {
+        form.moveItem(at: [from], to: to, typingIn: nil)
+      }
+      #expect(form.checklist.map(\.row) == rows)
+      #expect(!form.hasChanges)
     }
   }
 

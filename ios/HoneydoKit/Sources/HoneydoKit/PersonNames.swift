@@ -70,6 +70,16 @@ public struct Viewer: Hashable, Sendable {
   var lists: [PersonChoice] {
     [person, person.other].map { PersonChoice(person: $0, label: label(of: $0)) }
   }
+
+  // What a list's own title calls it.
+  func title(of list: Person) -> String {
+    list == person ? "My List" : "\(names[list])'s List"
+  }
+
+  // The two lists by title, their own first.
+  var titles: [PersonChoice] {
+    [person, person.other].map { PersonChoice(person: $0, label: title(of: $0)) }
+  }
 }
 
 extension Person {

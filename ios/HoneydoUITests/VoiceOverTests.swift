@@ -67,6 +67,22 @@ final class VoiceOverTests: XCTestCase {
     XCTAssertEqual(actions, ["Remove", "Move Up", "Move to Top"])
   }
 
+  // The title says which list shows and that it opens a menu, where a double tap switches lists.
+  @MainActor
+  func testSwitchesListsFromTheTitle() throws {
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
+    app.choose("Alex")
+
+    let voiceOver = try startVoiceOver()
+    let heard = try voiceOver.moveForward(to: "My List")
+    XCTAssertEqual(heard.last?.localizedCaseInsensitiveContains("menu"), true, "\(heard)")
+    let other = app.collectionViews.buttons["Sam's List"]
+    app.listChoice("Mine").doubleTap(until: other, \.exists, is: true)
+    _ = try voiceOver.moveForward(to: "Sam's List")
+    other.doubleTap(until: app.listChoice("Sam's"), \.exists, is: true)
+    app.waitForTasks(["Book the dentist"])
+  }
+
   @MainActor
   private func startVoiceOver() throws -> XCUIVoiceOverService {
     let voiceOver = XCUIDevice.shared.voiceOverService

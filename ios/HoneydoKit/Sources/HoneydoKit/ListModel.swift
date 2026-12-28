@@ -125,8 +125,11 @@ public final class ListModel {
     }
   }
 
-  // Whose lists the control at the top offers, the person's own first.
-  public var choices: [PersonChoice] { viewer.lists }
+  // What the title calls the list that shows.
+  public var title: String { viewer.title(of: person) }
+
+  // Both lists, as the title's menu offers them, the person's own first.
+  public var titles: [PersonChoice] { viewer.titles }
 
   // The list that shows, or nil while it loads.
   public var list: TaskList? {

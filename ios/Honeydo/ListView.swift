@@ -2,7 +2,7 @@ import HoneydoKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-// One person's list, which a control at the top switches between the two people's: its open tasks,
+// One person's list, whose title opens a menu that switches between the two people's: its open tasks,
 // which a long press picks up to drag, and collapsed groups of those that are still to start, those that
 // are completed, and those deleted lately.
 struct ListView: View {
@@ -27,19 +27,19 @@ struct ListView: View {
   var body: some View {
     NavigationStack {
       content
-        .navigationTitle("Honeydo")
+        .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleMenu {
+          Picker("List", selection: $model.person) {
+            ForEach(model.titles) { choice in
+              Text(choice.label).tag(choice.person)
+            }
+          }
+          .pickerStyle(.inline)
+        }
         .toolbar {
           ToolbarItem(placement: .topBarLeading) {
             Button("Settings", systemImage: "gear", action: openSettings)
-          }
-          ToolbarItem(placement: .principal) {
-            Picker("List", selection: $model.person) {
-              ForEach(model.choices) { choice in
-                Text(choice.label).tag(choice.person)
-              }
-            }
-            .pickerStyle(.segmented)
           }
           ToolbarItemGroup(placement: .topBarTrailing) {
             Button("Sort by Due Date", systemImage: "arrow.up.arrow.down") { model.sortByDue() }

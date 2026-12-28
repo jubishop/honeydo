@@ -44,10 +44,12 @@ The [product brief](product-brief.md) decides what each person can do with a
 task. The agent chose how on 2026-12-26, for
 [jubishop/honeydo#9](https://github.com/jubishop/honeydo/issues/9):
 
-- **The lists:** the app opens to the person's own list, and a control at the top
-  switches to the other person's, which has the same circles, swipes, dragging,
-  and sort button (agent, for
+- **The lists:** the app opens to the person's own list. The other person's has the
+  same circles, swipes, dragging, and sort button (agent, for
   [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48)).
+- **The title** at the top names the list that shows, and a tap on it opens a menu
+  of both, with a check on that one, as the owner
+  [decided](product-brief.md#the-other-list-behind-the-title--2026-12-27).
 - **A tap** opens a task's form, whoever's it is. A swipe deletes a task, as does
   a button in the form. Both ask first, in the words of HoneydoKit's
   `DeletionQuestion`. For a repeating one, they ask whether only this turn goes,

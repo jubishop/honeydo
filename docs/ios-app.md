@@ -480,3 +480,6 @@ Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
   press, and iOS then cancels the raw touch. A two-tap `tap(withNumberOfTaps:)` is
   lost the same way. Send them with `doubleTap(until:_:is:)` in
   `VoiceOverTests.swift`, which repeats one that changed nothing (2026-12-27).
+  - In about one launch of ten, repeating one on a text field doesn't help until
+    VoiceOver starts again, so `testEditsANoteThatOffersItsLinks` starts it again
+    (2026-12-27).

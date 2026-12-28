@@ -67,6 +67,34 @@ final class VoiceOverTests: XCTestCase {
     XCTAssertEqual(actions, ["Remove", "Move Up", "Move to Top"])
   }
 
+  // A double tap edits the note, though VoiceOver taps its start, where a web address is. A hosted test
+  // covers its actions, since a swipe to hear them can open a menu that it begins on in the form.
+  @MainActor
+  func testEditsANoteThatOffersItsLinks() throws {
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
+    app.choose("Alex")
+    app.show("Sam's")
+    app.buttons["Completed (1)"].tap()
+    app.edit("Return the drill")
+
+    let voiceOver = try startVoiceOver()
+    let heard = try voiceOver.moveForward(to: "Note")
+    XCTAssertEqual(heard.last?.contains("Before noon"), true, "\(heard)")
+    XCTAssertEqual(heard.last?.contains("Actions available"), true, "\(heard)")
+    app.note.doubleTap()
+    // In about one launch of ten, no double tap on a text field does anything, SwiftUI's own included,
+    // until VoiceOver starts again, sometimes twice.
+    let keyboard = app.keyboards.firstMatch
+    for _ in 0..<4 where !keyboard.waitForExistence(timeout: 5) {
+      try voiceOver.disable()
+      try voiceOver.enable()
+      _ = try voiceOver.moveForward(to: "Note")
+      app.note.doubleTap()
+    }
+    XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.state, .runningForeground)
+  }
+
   @MainActor
   private func startVoiceOver() throws -> XCUIVoiceOverService {
     let voiceOver = XCUIDevice.shared.voiceOverService

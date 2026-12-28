@@ -81,6 +81,26 @@ final class ChecklistFormTests: XCTestCase {
     XCTAssertEqual(app.items, ["Buy soil", "Measure the beds"])
   }
 
+  // iOS scrolls the form while an item is held close above the keyboard, which leaves nowhere to drop it.
+  @MainActor
+  func testDragsAnItemBelowTheOneBeingTypedIn() {
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
+    app.choose("Alex")
+    app.show("Sam's")
+    app.buttons["Upcoming (1)"].tap()
+    app.edit("Plan the garden")
+    app.addItems(["Buy soil"])
+    app.dragItem("Measure the beds", onto: "Buy soil")
+    app.waitForItemFields(["Order seeds", "Buy soil", "Measure the beds"])
+    app.dragItem("Measure the beds", onto: "Order seeds")
+    app.waitForItemFields(["Measure the beds", "Order seeds", "Buy soil"])
+    // The next item takes the place just above the keyboard.
+    app.typeText("\nWater")
+    app.waitForItemFields(["Measure the beds", "Order seeds", "Buy soil", "Water"])
+    app.dragItem("Order seeds", onto: "Water")
+    app.waitForItemFields(["Measure the beds", "Buy soil", "Water", "Order seeds"])
+  }
+
   // The keyboard is in an item out of sight, which only a new item scrolls back to.
   @MainActor
   func testRemovingAnItemLeavesTheFormInPlace() {

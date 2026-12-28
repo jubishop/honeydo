@@ -72,6 +72,7 @@ struct ChecklistSection: View {
   let reveal: (UUID) -> Void
   // The row that the person is typing in.
   @FocusState private var typed: UUID?
+  private static let addButton = UUID()
 
   var body: some View {
     Section {
@@ -88,6 +89,7 @@ struct ChecklistSection: View {
             Text("Add Item")
           }
         }
+        .id(Self.addButton)
       }
     } header: {
       Text("Checklist").foregroundStyle(.muted)
@@ -148,11 +150,17 @@ struct ChecklistSection: View {
     }
     // A text that wraps while it is typed would grow beneath the keyboard.
     .onGeometryChange(for: CGFloat.self, of: \.size.height) { _ in
-      if typed == item.row { reveal(item.row) }
+      keepAboveKeyboard(item)
     }
     // So would one that Return moves down, once the list has the item it left above.
     .onChange(of: model.checklist.count) { old, new in
-      if new > old, typed == item.row { reveal(item.row) }
+      if new > old { keepAboveKeyboard(item) }
+    }
+    // iOS itself scrolls no further than the text.
+    .onReceive(
+      NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)
+    ) { _ in
+      withAnimation { keepAboveKeyboard(item) }
     }
     // The buttons' height already sets the rows apart.
     .listRowInsets(.vertical, 4)
@@ -160,6 +168,14 @@ struct ChecklistSection: View {
       Button("Remove", systemImage: "trash", role: .destructive) { model.removeItem(item.id) }
         .tint(.red)
     }
+  }
+
+  // Scrolls to the item being typed in, and for the last one to Add Item beneath it. iOS scrolls the form
+  // while an item is held near the keyboard, so one dragged to the end would have nowhere to drop.
+  private func keepAboveKeyboard(_ item: TaskDraft.Item) {
+    guard typed == item.row else { return }
+    let isLast = model.canAddItem && item.row == model.checklist.last?.row
+    reveal(isLast ? Self.addButton : item.row)
   }
 }
 

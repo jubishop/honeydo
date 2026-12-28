@@ -11,21 +11,28 @@ public struct ChecklistItem: Identifiable, Hashable, Sendable {
 }
 
 extension SyncRecord {
-  // A task's checklist in its order, without an item whose text is still to come.
-  var checklist: [ChecklistItem] {
-    items(.checklist)
+  // A task's checklist in its order at a time, without an item whose text is still to come.
+  func checklist(at now: Date) -> [ChecklistItem] {
+    let checked = checkedItems(at: now) ?? []
+    return items(.checklist)
       .filter { $0.value.fields[.text] != nil }
       .sorted {
         ($0.value.string(.position), $0.key.uuidString)
           < ($1.value.string(.position), $1.key.uuidString)
       }
-      .map { ChecklistItem(id: $0, text: $1.string(.text), isChecked: $1.bool(.done)) }
+      .map { ChecklistItem(id: $0, text: $1.string(.text), isChecked: checked.contains($0)) }
   }
 
-  // Its items that are checked off, or nil when it has none.
-  var checkedItems: Set<UUID>? {
+  // Its items that are checked off for the turn it is on at a time, or nil when it has none. A missed
+  // turn makes way with no write to uncheck them, so a check from before then no longer counts.
+  func checkedItems(at now: Date) -> Set<UUID>? {
     let items = items(.checklist)
-    return items.isEmpty ? nil : Set(items.filter { $0.value.bool(.done) }.keys)
+    guard !items.isEmpty else { return nil }
+    var checked = items.filter { $0.value.bool(.done) }
+    if !checked.isEmpty, let start = tookOver(at: now)?.milliseconds {
+      checked = checked.filter { ($0.value.fields[.done]?.clock.time ?? 0) >= start }
+    }
+    return Set(checked.keys)
   }
 }
 
@@ -34,8 +41,8 @@ extension Household {
   func setChecked(_ item: UUID, of id: UUID, _ checked: Bool) throws {
     try store.edit { edit in
       let record = try held(id, in: edit).record
-      guard let held = record.items(.checklist)[item] else { throw Failure.missingItem }
-      guard held.bool(.done) != checked else { return }
+      guard record.items(.checklist)[item] != nil else { throw Failure.missingItem }
+      guard record.checkedItems(at: now)?.contains(item) != checked else { return }
       edit.write(.task, id, .checklist, item: item, [.done: .bool(checked)])
     }
   }
@@ -46,6 +53,16 @@ extension Household {
     for item in record.items(.checklist).keys {
       let isChecked = FieldValue.bool(checked.contains(item))
       edit.write(.task, record.id, .checklist, item: item, [.done: isChecked])
+    }
+  }
+
+  // Unchecks a task's items as of when the turn it is on took over from a missed one, for an edit that
+  // writes that turn's dates. Every check from before then goes, even one that this phone hasn't heard of,
+  // and those made since stay.
+  func uncheck(_ record: SyncRecord, asOf start: Date, in edit: inout RecordEdit) {
+    let clock = SyncClock(time: start.milliseconds, counter: 0, phone: edit.phone)
+    for item in record.items(.checklist).keys {
+      edit.write(.task, record.id, .checklist, item: item, [.done: .bool(false)], clock: clock)
     }
   }
 

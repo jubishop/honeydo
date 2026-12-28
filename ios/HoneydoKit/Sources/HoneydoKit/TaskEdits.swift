@@ -223,11 +223,12 @@ extension Household {
       var values: [FieldName: FieldValue] = [:]
       // The dates of a missed turn that made way for the next are written nowhere, so an edit that
       // bears on any of them writes them all.
-      if saved.turn != record.writtenTurn,
+      if let start = record.tookOver(at: now),
         draft.turn != original.turn || draft.repeats != original.repeats
           || draft.list != original.list
       {
         values = saved.turn.values
+        uncheck(record, asOf: start, in: &edit)
       }
       if draft.repeats != original.repeats { values[.repeats] = draft.repeats?.value ?? .null }
       // The day that a turn was moved from counts only while it is as new as the date, so each new date
@@ -305,7 +306,7 @@ extension Household {
           let person = Person(id: edit.member)
           try checkOff(record, by: rule, at: edit.now, completer: person, in: &edit)
         } else {
-          putBack(record, in: &edit)
+          putBack(record, by: rule, in: &edit)
         }
         return
       }

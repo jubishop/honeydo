@@ -333,16 +333,108 @@ struct ChecklistTests {
     }
   }
 
-  // The turn that nobody did makes way with no edit, so its checks stay.
-  @Test func aMissedTurnThatMovesKeepsItsChecks() throws {
-    let rule = RepeatRule(every: 1, .schedule(.any, missed: .move), zone: "America/Los_Angeles")
+  private static let daily = RepeatRule(
+    every: 1,
+    .schedule(.any, missed: .move),
+    zone: "America/Los_Angeles"
+  )
+
+  // It makes way with no edit, and only the checks made since then count.
+  @Test(arguments: [false, true])
+  func theTurnAfterAMissedOneStartsUnchecked(hasOnlyAStart: Bool) throws {
+    try withHousehold { household, time in
+      try household.addPacking("Passports", "Chargers", repeats: Self.daily)
+      if hasOnlyAStart {
+        try household.edit("Pack") { ($0.start, $0.due) = (.day(Day(noon, in: losAngeles)), nil) }
+      }
+      try household.check("Passports")
+      #expect(try household.packing() == ["Passports *", "Chargers"])
+      let turn = try household.task("Pack").turn
+      time.advance(by: 24 * hour)
+      #expect(try household.task("Pack").turn != turn)
+      #expect(try household.packing() == ["Passports", "Chargers"])
+      #expect(try household.task("Pack").checklistLabel == "0 of 2")
+
+      try household.check("Passports")
+      try household.check("Chargers")
+      try household.check("Chargers", false)
+      #expect(try household.packing() == ["Passports *", "Chargers"])
+      time.advance(by: 24 * hour)
+      #expect(try household.packing() == ["Passports", "Chargers"])
+      #expect(try household.task("Pack").timesDone.isEmpty)
+    }
+  }
+
+  // The turn that they were made for is still to do.
+  @Test(arguments: [RepeatRule.Missed.keep, .every])
+  func aMissedTurnThatStaysKeepsItsChecks(missed: RepeatRule.Missed) throws {
+    var rule = Self.daily
+    rule.basis = .schedule(.any, missed: missed)
     try withHousehold { household, time in
       try household.addPacking("Passports", "Chargers", repeats: rule)
       try household.check("Passports")
-      let due = try household.task("Pack").due
       time.advance(by: 24 * hour)
-      #expect(try household.task("Pack").due != due)
       #expect(try household.packing() == ["Passports *", "Chargers"])
+    }
+  }
+
+  @Test func checksMadeBeforeATurnStartsStayForIt() throws {
+    try withHousehold { household, time in
+      try household.addPacking("Passports", "Chargers", repeats: Self.daily)
+      try household.setCompleted(household.task("Pack").id, true)
+      try household.check("Passports")
+      time.advance(by: 24 * hour)
+      #expect(try household.packing() == ["Passports *", "Chargers"])
+      time.advance(by: 24 * hour)
+      #expect(try household.packing() == ["Passports", "Chargers"])
+    }
+  }
+
+  // Each writes the dates of the turn that the form shows, after which the checks of the missed one would
+  // count again.
+  @Test(arguments: ["date", "repeat", "no repeat", "list"])
+  func anEditToAMovedTurnLeavesOnlyItsChecks(change: String) throws {
+    try withHousehold { household, time in
+      try household.addPacking("Passports", "Chargers", "Towels", repeats: Self.daily)
+      try household.check("Passports")
+      try household.check("Towels")
+      time.advance(by: 24 * hour)
+      try household.check("Chargers")
+      try household.edit("Pack") { draft in
+        switch change {
+        case "date": draft.due = .day(Day(noon + 72 * hour, in: losAngeles))
+        case "repeat": draft.repeats?.every = 2
+        case "no repeat": draft.repeats = nil
+        default: draft.list = .second
+        }
+        draft.list("Passports", "Chargers", "Hats")
+      }
+      #expect(try household.packing() == ["Passports", "Chargers *", "Hats"])
+    }
+  }
+
+  @Test func puttingBackRestoresOnlyTheChecksOfThatTurn() throws {
+    try withHousehold { household, time in
+      try household.addPacking("Passports", "Chargers", "Towels", repeats: Self.daily)
+      let id = try household.task("Pack").id
+      try household.check("Passports")
+      time.advance(by: 24 * hour)
+      try household.check("Chargers")
+      for _ in 0..<2 {
+        try household.setCompleted(id, true)
+        #expect(try household.packing() == ["Passports", "Chargers", "Towels"])
+        try household.setCompleted(id, false)
+        #expect(try household.packing() == ["Passports", "Chargers *", "Towels"])
+      }
+
+      // Put back the day after, it is one more missed turn that made way, and the checks are of the next.
+      try household.setCompleted(id, true)
+      try household.check("Passports")
+      time.advance(by: 24 * hour)
+      try household.check("Towels")
+      try household.setCompleted(id, false)
+      #expect(try household.task("Pack").timesDone.isEmpty)
+      #expect(try household.packing() == ["Passports *", "Chargers", "Towels *"])
     }
   }
 }
@@ -454,6 +546,23 @@ struct ChecklistFormTests {
       form.setText(of: passports.id, to: "Both passports")
       form.save()
       #expect(try household.packing() == ["Both passports *"])
+    }
+  }
+
+  @Test func theFormUnchecksTheItemsAsAMissedTurnMakesWay() throws {
+    let rule = RepeatRule(every: 1, .schedule(.any, missed: .move), zone: "America/Los_Angeles")
+    try withHousehold { household, time in
+      try household.addPacking("Passports", "Chargers", repeats: rule)
+      let model = opened(household)
+      try model.open(household.task("Pack"))
+      let form = try #require(model.form)
+      form.setChecked(form.checklist[0], true)
+      time.advance(by: 24 * hour)
+      model.timeChanged()
+      #expect(form.checklist.map(form.isChecked) == [false, false])
+      form.setChecked(form.checklist[0], true)
+      #expect(form.checklist.map(form.isChecked) == [true, false])
+      #expect(try household.packing() == ["Passports *", "Chargers"])
     }
   }
 

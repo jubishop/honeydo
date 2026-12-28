@@ -138,11 +138,9 @@ struct ChecklistTests {
 
   private static let first = minute(60)
   private static let second = minute(60 + 24 * 60)
-  private static let daily = RepeatRule(
-    every: 1,
-    .schedule(.any, missed: .every),
-    zone: "America/Los_Angeles"
-  )
+  private static func daily(_ missed: RepeatRule.Missed) -> RepeatRule {
+    RepeatRule(every: 1, .schedule(.any, missed: missed), zone: "America/Los_Angeles")
+  }
 
   // Those made before Ben checked the task off were for the turn he did, though his phone hadn't heard of
   // them. One made after is for the next.
@@ -171,6 +169,44 @@ struct ChecklistTests {
       for phone in order {
         #expect(try phone.task("Pack").due == Due(at: Self.first))
         #expect(try phone.items("Pack") == ["Passports", "Chargers *", "Towels"])
+      }
+    }
+  }
+
+  // Ann edits the turn that took over at midnight, before her phone hears of what Ben checked off on
+  // either day. Only what each of them checked since then stays.
+  @Test(arguments: ["date", "repeat", "list"], [false, true])
+  func theTurnAfterAMissedOneKeepsOnlyItsChecks(change: String, isBenFirst: Bool) async throws {
+    let dayLater = 24 * 3600
+    try await withPhones { server, ann, ben, other in
+      try Self.addRepeating(by: ann, missed: .move)
+      try ann.edit("Pack") { $0.add("Hats") }
+      ann.time.set(10)
+      try ann.check("Passports", of: "Pack")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(20)
+      try ben.check("Towels", of: "Pack")
+      #expect(try ben.items("Pack") == ["Passports *", "Chargers", "Towels *", "Hats"])
+
+      for phone in [ann, ben, other] { phone.time.set(dayLater) }
+      let none = ["Passports", "Chargers", "Towels", "Hats"]
+      for phone in [ann, ben, other] { #expect(try phone.items("Pack") == none) }
+      try ben.check("Chargers", of: "Pack")
+      ann.time.set(dayLater + 10)
+      try ann.check("Hats", of: "Pack")
+      try ann.edit("Pack") { draft in
+        switch change {
+        case "date": draft.due = Due(at: Self.second + 24 * 3600)
+        case "repeat": draft.repeats?.every = 2
+        default: draft.list = .owner
+        }
+      }
+      #expect(try ann.items("Pack") == ["Passports", "Chargers", "Towels", "Hats *"])
+      let order = isBenFirst ? [ben, ann, other] : [ann, ben, other]
+      #expect(try await server.settle(order[0], order[1], order[2]) == [])
+      for phone in order {
+        #expect(try phone.items("Pack") == ["Passports", "Chargers *", "Towels", "Hats *"])
+        #expect(try phone.task("Pack").timesDone.isEmpty)
       }
     }
   }
@@ -237,9 +273,12 @@ struct ChecklistTests {
     }
   }
 
-  private static func addRepeating(by ann: TestPhone) throws {
+  private static func addRepeating(
+    by ann: TestPhone,
+    missed: RepeatRule.Missed = .every
+  ) throws {
     try ann.add("Pack", to: .second, due: Due(at: first)) { draft in
-      draft.repeats = daily
+      draft.repeats = daily(missed)
       draft.add("Passports", "Chargers", "Towels")
     }
   }

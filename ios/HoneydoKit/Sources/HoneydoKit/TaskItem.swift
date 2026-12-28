@@ -98,7 +98,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     repeats = rule
     countToDo = rule?.countToDo(from: written, at: now) ?? 1
     nextTurn = rule?.nextChange(from: written, after: now)
-    checklist = record.checklist
+    checklist = record.checklist(at: now)
     let address = record.string(.photo)
     photo = photos.contains(address) ? .held(address) : nil
     completedAt = record.integer(.completedAt)

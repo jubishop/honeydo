@@ -172,6 +172,9 @@ the task. A task without items looks and works as if there were no checklists.
 - **Both people** can check off, write, reorder, and remove the items of any task
   they can see, as they can
   [change anything else on it](#either-person-can-change-any-task--2026-12-26).
+- **A missed turn** of a [repeating task](#repeating-tasks--2026-12-26) that moves
+  to its new date starts there with nothing checked, and doesn't count as done
+  (2026-12-27).
 
 The rest is the agent's. For the items:
 
@@ -202,11 +205,18 @@ With the rest of the app:
 - **Notifications and the badge** ignore items.
 - **For a [repeating task](#repeating-tasks--2026-12-26),** checking it off or
   deleting "This One" unchecks every item for the next turn, and putting it back
-  brings the checks back. A missed turn that moves to its new date keeps them. The
-  history has none, so Completed shows no checklist for the last time.
+  brings the checks back, unless another turn has taken over since. "Keep it
+  overdue" and "Do every one" keep the checks of a missed turn, which is still to
+  do. Items checked before their turn starts stay checked for it. The history has
+  no checks, so Completed shows no checklist for the last time.
 
 **Why:** Some tasks have parts worth tracking, such as packing for a trip, that
-don't each belong on the list.
+don't each belong on the list. A daily routine that nobody checked off should be a
+fresh one the next morning.
+
+**Rejected:** marking a missed turn done when its day ends, always or only if an
+item was checked, since the history could then no longer tell which turns were
+really done.
 
 ### Start dates and Upcoming — 2026-12-26
 
@@ -293,7 +303,8 @@ For missed turns:
 
 - **Move to the new date** happens when the next turn starts, or on the day it is
   due if it has no start date. If it starts before the missed one is due, the
-  task moves once the day that one is due is over.
+  task moves once the day that one is due is over. Its
+  [checklist](#checklists--2026-12-26) then starts unchecked.
 - **Notifications** come once for each turn, and "At another time" keeps its
   distance from the date. With "Keep it overdue", the dates that pass meanwhile
   notify nobody. With the other two, each one does. Done on one that comes before

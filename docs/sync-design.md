@@ -139,14 +139,14 @@ through a merge.
 | Assign, whether a new task or an open one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all five switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
 | Assign back | The same as assigning. The form starts with every switch off |
 | Move to one's own list | The same as assigning, with oneself in both `list` and `assignedBy`, `notifyNow` and `notifyWhenDone` off, and `private` as the form shows it |
-| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be. A new date for a scheduled turn also writes [`movedFrom` and `usual`](#repeating-tasks--2026-12-26), and a new `start` or `notifyAt` writes `usual` when the turn has one |
+| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be. A new date for a scheduled turn also writes [`movedFrom` and `usual`](#repeating-tasks--2026-12-26), and a new `start` or `notifyAt` writes `usual` when the turn has one. An edit that writes the dates of a turn that [took over from a missed one](#checklists--2026-12-26) also unchecks the items as of then |
 | Check off an item, or uncheck it | `done` of that item in `checklist` |
 | Save a changed checklist, in adding or editing a task | In `checklist`, each new item's `text` and `position`, with `done: true` if it is checked; each reworded item's `text`; each moved item's `position`; and the removal of each one taken out |
 | Make private, or visible again | `private`, and `assignedBy`: oneself, if one moved it to one's own list |
 | Complete | `completedAt`: now; `completedBy`: oneself |
 | Put back | `completedAt: null`. The task returns to its old place |
 | Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those that it or this turn has; `history` with the time added; `completedBy`: oneself; `completedAt: null`; `snoozedUntil: null`; `done: false` for every item of `checklist`; a `position` on top if the next start is ahead |
-| Put a repeating task back | `history` without its last time; the `start`, `due`, `notifyAt`, `movedFrom`, and `usual` from before that, and the `position` if checking it off moved it; `completedBy`: whoever did it the time before, if known; `snoozedUntil: null`; `done` for every item of `checklist`, as it was before that, if known |
+| Put a repeating task back | `history` without its last time; the `start`, `due`, `notifyAt`, `movedFrom`, and `usual` from before that, and the `position` if checking it off moved it; `completedBy`: whoever did it the time before, if known; `snoozedUntil: null`; `done` for every item of `checklist`, as it was before that, if known, unless [another turn has taken over](#checklists--2026-12-26) since |
 | Delete one turn of it | What checking it off writes, but `history` and `completedBy` |
 | Delete | `deleted: true`; `deletedBy`: oneself |
 | Put a deleted task back | `deleted: false`. The task returns to its old place |
@@ -291,6 +291,17 @@ itself. An item's ID is random, and its fields are:
 - **For the next turn,** checking off a repeating task writes `done: false` for
   every item, those already unchecked included. So a check that the other phone
   made earlier, and sends later, doesn't stay for the next turn.
+- **When a missed turn moves,** nothing is written. While the task is on a later
+  turn than its dates were last written for, a check counts only if the clock of
+  its `done` is no earlier than when that turn took over, which the phones work out
+  as they do the turn.
+- **An edit that writes that turn's dates** would make the older checks count
+  again, so it also writes `done: false` for every item, on a clock of the moment
+  that the turn took over. That undoes every older check, one that the other phone
+  sends later included, and no check made since.
+- **Putting back a turn that has made way since** restores none of its checks, and
+  writes `done: true` again for the items checked for the turn that took over, some
+  of which can be from before it did.
 - **A build from before checklists** syncs, and leaves them alone. An updated phone
   gets those of the tasks it already held. When such a build checks off a
   repeating task, its items stay as they are, and the checks kept for earlier

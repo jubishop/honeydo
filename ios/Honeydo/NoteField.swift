@@ -30,7 +30,8 @@ private struct NoteEditor: UIViewRepresentable {
   func updateUIView(_ view: NoteTextView, context: Context) {
     context.coordinator.text = $text
     view.open = open
-    view.editsOnAnyTap = context.environment.accessibilityVoiceOverEnabled
+    // VoiceOver edits the note by a tap on its start, link or not, and opens links by their actions.
+    view.linkTap.isEnabled = !context.environment.accessibilityVoiceOverEnabled
     view.show(text)
   }
 
@@ -73,9 +74,8 @@ private struct NoteEditor: UIViewRepresentable {
 // puts the cursor there. While they do, it is all text.
 final class NoteTextView: UITextView {
   var open: (NoteLink) -> Void = { _ in }
-  // Whether a tap on a link edits the text too, as VoiceOver's has to. It taps the note's start, link or
-  // not, and offers the links as actions.
-  var editsOnAnyTap = false
+  // Off, a tap on a link edits the text too.
+  let linkTap = UITapGestureRecognizer()
   private var links: [NoteLink] = []
   private let linkTaps = LinkTaps()
   private let placeholder = UILabel()
@@ -95,9 +95,9 @@ final class NoteTextView: UITextView {
     placeholder.adjustsFontForContentSizeCategory = true
     placeholder.textColor = .placeholderText
     addSubview(placeholder)
-    let tap = UITapGestureRecognizer(target: self, action: #selector(openLink))
-    tap.delegate = linkTaps
-    addGestureRecognizer(tap)
+    linkTap.addTarget(self, action: #selector(openLink))
+    linkTap.delegate = linkTaps
+    addGestureRecognizer(linkTap)
   }
 
   @available(*, unavailable)
@@ -185,8 +185,7 @@ private final class LinkTaps: NSObject, UIGestureRecognizerDelegate {
   private(set) var link: NoteLink?
 
   func gestureRecognizer(_ tap: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-    guard let note = tap.view as? NoteTextView, !note.editsOnAnyTap,
-      let link = note.link(at: touch.location(in: note))
+    guard let note = tap.view as? NoteTextView, let link = note.link(at: touch.location(in: note))
     else { return false }
     self.link = link
     return true

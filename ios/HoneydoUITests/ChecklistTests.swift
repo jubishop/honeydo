@@ -130,27 +130,33 @@ final class ChecklistFormTests: XCTestCase {
     app.waitUntilAboveTheKeyboard(item)
   }
 
-  // The item is taller than what shows above the keyboard, so scrolling to its end would hide the cursor.
+  // On a smaller iPhone, scrolling to the end of an item this long, or to Add Item, would hide the cursor.
   @MainActor
-  func testTypingAtTheStartOfATallItemKeepsItInSight() {
-    let app = XCUIApplication.honeydo(largestText: true)
+  func testTypingAtTheStartOfALongItemKeepsItInSight() {
+    let app = XCUIApplication.honeydo(textSize: .extraExtraExtraLarge)
     app.choose("Alex")
     app.startTask("Pack\n")
-    app.addItems(["Sunscreen, the big bottle from the cabinet in the hall, and the small one"])
+    let long = Array(repeating: "Sunscreen for the car", count: 8).joined(separator: ", ")
+    app.addItems([long])
     for _ in 0..<4 where !app.textFields["Title"].isHittable { app.swipeDown() }
     app.textFields["Title"].tap()
-    app.scroll(app.staticTexts["Checklist"], to: 180)
+    app.scroll(app.staticTexts["Checklist"], to: 320)
     let item = app.textFields["Item"]
+    let top = item.frame.minY
+    XCTAssertGreaterThan(item.frame.maxY, app.uncoveredBottom)
     item.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0))
-      .withOffset(CGVector(dx: 0, dy: 30)).tap()
+      .withOffset(CGVector(dx: 0, dy: 20)).tap()
     app.typeText("s")
-    XCTAssertTrue(item.text.hasPrefix("Sunscreens,"), item.text)
-    XCTAssertGreaterThan(item.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+    app.waitForItemFields(["Sunscreens" + long.dropFirst("Sunscreen".count)])
+    XCTAssertGreaterThan(item.frame.minY, top - 2)
   }
 
   @MainActor
   func testShowsAChecklistInTheLargestText() throws {
-    let app = XCUIApplication.honeydo(server: "sample-tasks", largestText: true)
+    let app = XCUIApplication.honeydo(
+      server: "sample-tasks",
+      textSize: .accessibilityExtraExtraExtraLarge
+    )
     app.choose("Alex")
     app.show("Sam's")
     app.buttons["Upcoming (1)"].tap()

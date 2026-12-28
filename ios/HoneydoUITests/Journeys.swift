@@ -10,7 +10,7 @@ extension XCUIApplication {
   // note is a web address, an email address, and "Before noon", each on a line of its own.
   // Feedback goes nowhere. iOS asks nothing about notifications, which are "allowed" or "denied".
   // `tapped` is the ID of a task whose notification launches the app. `locked` launches it as before
-  // the phone's first unlock after a restart. `largestText` launches it at the largest text size.
+  // the phone's first unlock after a restart. `textSize` launches it at that text size.
   @MainActor
   static func honeydo(
     fresh: Bool = true,
@@ -19,13 +19,11 @@ extension XCUIApplication {
     notifications: String = "allowed",
     tapped: String? = nil,
     locked: Bool = false,
-    largestText: Bool = false
+    textSize: UIContentSizeCategory? = nil
   ) -> XCUIApplication {
     let app = XCUIApplication()
-    if largestText {
-      app.launchArguments = [
-        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
-      ]
+    if let textSize {
+      app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize.rawValue]
     }
     if fresh { app.launchEnvironment["HONEYDO_FRESH_DATA"] = "1" }
     app.launchEnvironment["HONEYDO_FAKE_SERVER"] = server

@@ -307,8 +307,8 @@ and what each action writes.
   Before, SwiftUI at times gave each row the text of the item now at that row's old
   place, though UIKit had moved the rows right and the form's data was right. That
   was 9 of 160 drags in UI tests on a busy Mac, and 3 of about 100 with animations
-  on. The lists of tasks, whose rows hold no fields, never did it in 183 drags
-  (2026-12-28, for
+  on. A plain SwiftUI form with none of Honeydo's code does it too. The lists of
+  tasks, whose rows hold no fields, never did it in 185 drags (2026-12-28, for
   [jubishop/honeydo#83](https://github.com/jubishop/honeydo/issues/83)).
 - **`Position`** gives items their keys, as it does tasks.
 

@@ -21,7 +21,7 @@ public struct TaskDraft: Equatable, Sendable {
   // An item of the checklist.
   public struct Item: Identifiable, Equatable, Sendable {
     public let id: UUID
-    // The form's row that shows it, which Return passes on to the next item.
+    // The form's row that shows it. Return passes it on to the next item, and a drag can replace it.
     public internal(set) var row: UUID
     public var text: String
     // Whether it was checked off before it was saved. One that is saved already is checked off at once,

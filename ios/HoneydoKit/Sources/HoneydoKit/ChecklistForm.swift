@@ -46,26 +46,28 @@ extension TaskFormModel {
     return item.row
   }
 
-  // Makes an item of each line of what a row holds once Return or a paste changed it, as many as there is
-  // room for. Return starts the next, but ends typing in an empty one. The last of them takes the row, which
-  // keeps the keyboard, since moving that to another row would lose the letters typed meanwhile. Returns
-  // whether to go on typing.
-  public func splitLines(_ text: String, inRow row: UUID) -> Bool {
+  // Makes an item of each line that a row holds up to the cursor once Return or a paste changed it, as many
+  // as there is room for. The last of them goes on with the rest, which followed the cursor. Return starts
+  // the next, but ends typing in an empty one. The last item takes the row, which keeps the keyboard, since
+  // moving that to another row would lose the letters typed meanwhile. Returns whether to go on typing.
+  public func splitLines(_ text: String, before rest: String = "", inRow row: UUID) -> Bool {
     guard let index = draft.checklist.firstIndex(where: { $0.row == row }) else { return false }
-    var lines = text.split(whereSeparator: \.isNewline).map { TaskDraft.Item(text: String($0)) }
-      .filter { !$0.isEmpty }
+    let all = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+      .map { TaskDraft.Item(text: String($0)) }
+    var lines = all.filter { !$0.isEmpty }
     guard !lines.isEmpty else {
-      draft.checklist[index].text = ""
-      return false
+      draft.checklist[index].text = rest
+      return !draft.checklist[index].isEmpty
     }
-    draft.checklist[index].text = lines.removeFirst().text
-    let startsNext = text.last?.isNewline == true
+    let startsNext = all.last?.isEmpty == true
     if startsNext { lines.append(TaskDraft.Item()) }
-    var added = Array(lines.prefix(room))
-    guard !added.isEmpty else { return !startsNext }
+    lines = Array(lines.prefix(room + 1))
+    lines[lines.count - 1].text += rest
+    draft.checklist[index].text = lines.removeFirst().text
+    guard !lines.isEmpty else { return !startsNext }
     draft.checklist[index].row = UUID()
-    added[added.count - 1].row = row
-    draft.checklist.insert(contentsOf: added, at: index + 1)
+    lines[lines.count - 1].row = row
+    draft.checklist.insert(contentsOf: lines, at: index + 1)
     return true
   }
 

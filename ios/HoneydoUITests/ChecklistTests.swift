@@ -141,6 +141,25 @@ final class ChecklistTypingTests: XCTestCase {
     for _ in 0..<6 { app.typeKey("z", modifierFlags: .command) }
     app.waitForItemFields(["Passports ", "Chargers"])
   }
+
+  // The cursor stays after what was pasted, whatever the item held before or after it.
+  @MainActor
+  func testTypingGoesOnAfterAPaste() {
+    UIPasteboard.general.string = "Chargers\nTowels"
+    let app = XCUIApplication.honeydo()
+    app.choose("Alex")
+    app.startTask("Pack for the beach\n")
+    app.addItems(["Big hats"])
+    app.typeKey(.leftArrow, modifierFlags: .option)
+    app.typeKey("v", modifierFlags: .command)
+    app.typeText("and ")
+    app.waitForItemFields(["Big Chargers", "Towels and hats"])
+    app.typeKey(.rightArrow, modifierFlags: .command)
+    app.typeText("\n")
+    app.typeKey("v", modifierFlags: .command)
+    app.typeText("\nShirts")
+    app.waitForItemFields(["Big Chargers", "Towels and hats", "Chargers", "Towels", "Shirts"])
+  }
 }
 
 extension XCUIApplication {

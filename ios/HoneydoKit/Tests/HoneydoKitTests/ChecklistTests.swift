@@ -374,6 +374,25 @@ struct ChecklistFormTests {
     }
   }
 
+  // What follows the cursor goes along to the next item, though it is only a space.
+  @Test func returnWithinAnItemTakesTheRestToTheNext() throws {
+    try withHousehold { household, _ in
+      let form = form(household)
+      let row = try #require(form.addItem())
+      #expect(form.splitLines("Passports\n", before: " ", inRow: row))
+      #expect(form.checklist.map(\.text) == ["Passports", " "])
+      #expect(form.splitLines("Chargers \n", before: "Towels", inRow: row))
+      #expect(form.checklist.map(\.text) == ["Passports", "Chargers ", "Towels"])
+      // Before the whole item, it starts nothing.
+      #expect(form.splitLines("\n", before: "Towels", inRow: row))
+      #expect(form.splitLines("One\nTwo ", before: "Towels", inRow: row))
+      #expect(form.splitLines("Three\n ", before: "Two Towels", inRow: row))
+      let texts = ["Passports", "Chargers ", "One", "Three", "Two Towels"]
+      #expect(form.checklist.map(\.text) == texts)
+      #expect(form.checklist.last?.row == row)
+    }
+  }
+
   // A saved item stays the one that Return ends, though the next takes its row.
   @Test func returnInASavedItemLeavesItAsItWas() throws {
     try withHousehold { household, _ in
@@ -413,6 +432,10 @@ struct ChecklistFormTests {
       // Return has nothing to start.
       #expect(!form.splitLines("98\n", inRow: row))
       #expect(form.checklist.last?.text == "98")
+      // Nor does it, or a paste, take what follows the cursor.
+      #expect(!form.splitLines("9\n", before: "8", inRow: row))
+      #expect(form.splitLines("9\n10", before: "8", inRow: row))
+      #expect(form.checklist.count == 100 && form.checklist.last?.text == "98")
       form.draft.title = "Pack"
       form.save()
       #expect(try household.task("Pack").checklistLabel == "0 of 100")

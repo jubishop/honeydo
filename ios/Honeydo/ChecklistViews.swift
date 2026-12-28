@@ -117,11 +117,11 @@ struct ChecklistSection: View {
       .onReceive(
         NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)
       ) { change in
-        guard typed == item.row, let field = change.object as? UITextView,
-          field.text.contains(where: \.isNewline)
-        else { return }
-        if !model.splitLines(field.text, inRow: item.row) { typed = nil }
-        field.keep(model.text(inRow: item.row))
+        guard typed == item.row, let field = change.object as? UITextView else { return }
+        let (text, rest) = field.atCursor
+        guard text.contains(where: \.isNewline) else { return }
+        if !model.splitLines(text, before: rest, inRow: item.row) { typed = nil }
+        field.keep(model.text(inRow: item.row), before: rest)
       }
       .accessibilityLabel("Item")
       .accessibilityActions {
@@ -153,19 +153,30 @@ struct ChecklistSection: View {
 }
 
 extension UITextView {
-  // Keeps only the rest of what was typed, once the lines before it are items of their own. It changes the
-  // text as typing does, which SwiftUI's field follows at once. The cursor stays before what followed it,
-  // and undo can't bring the lines back.
-  fileprivate func keep(_ rest: String) {
-    guard let all = textRange(from: beginningOfDocument, to: endOfDocument),
-      let cursor = selectedTextRange?.end
-    else { return }
-    let following = offset(from: cursor, to: endOfDocument)
-    replace(all, withText: rest)
-    if let place = position(from: endOfDocument, offset: -following) {
-      selectedTextRange = textRange(from: place, to: place)
-    }
+  // What it holds up to the cursor, which comes after what was just typed or pasted, and the rest, which
+  // is never more than one line.
+  fileprivate var atCursor: (text: String, rest: String) {
+    let all = text as NSString
+    let newline = all.rangeOfCharacter(from: .newlines, options: .backwards)
+    let start = newline.location == NSNotFound ? 0 : newline.upperBound
+    let place = max(start, selectedRange.upperBound)
+    return (all.substring(to: place), all.substring(from: place))
+  }
+
+  // Keeps only the last line, which ends in `rest`, once those before it are items of their own. It
+  // changes the text as typing does, which SwiftUI's field follows at once. Undo can't bring them back.
+  fileprivate func keep(_ line: String, before rest: String) {
+    guard let all = textRange(from: beginningOfDocument, to: endOfDocument) else { return }
+    replace(all, withText: line)
     undoManager?.removeAllActions()
+    putCursor(before: rest)
+    // Once this returns, a paste puts the cursor back where it began.
+    Task { putCursor(before: rest) }
+  }
+
+  private func putCursor(before rest: String) {
+    guard let place = position(from: endOfDocument, offset: -rest.utf16.count) else { return }
+    selectedTextRange = textRange(from: place, to: place)
   }
 }
 

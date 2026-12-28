@@ -299,9 +299,10 @@ and what each action writes.
   replaces those instead of moving any. The row being typed in stays, for the
   keyboard to, so an item that passes it takes a new row instead, which fades in.
   Before, SwiftUI at times gave each row the text of the item now at that row's old
-  place, though UIKit had moved the rows right and the form's data was right. That was 9 of 160 drags in UI tests on a busy Mac, and 3 of about 100 with
-  animations on. The lists of tasks, whose rows hold no fields, never did it in 183
-  drags (2026-12-28, for
+  place, though UIKit had moved the rows right and the form's data was right. That
+  was 9 of 160 drags in UI tests on a busy Mac, and 3 of about 100 with animations
+  on. The lists of tasks, whose rows hold no fields, never did it in 183 drags
+  (2026-12-28, for
   [jubishop/honeydo#83](https://github.com/jubishop/honeydo/issues/83)).
 - **`Position`** gives items their keys, as it does tasks.
 

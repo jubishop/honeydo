@@ -310,6 +310,19 @@ and what each action writes.
   on. A plain SwiftUI form with none of Honeydo's code does it too. The lists of
   tasks, whose rows hold no fields, never did it in 185 drags (2026-12-28, for
   [jubishop/honeydo#83](https://github.com/jubishop/honeydo/issues/83)).
+- **While the last item is typed in,** the form shows Add Item between it and the
+  keyboard. iOS alone puts the field just above the keyboard, and UIKit scrolls a
+  list while a dragged item is held within about 54 points of its visible bottom. So
+  the form slid away under an item dragged to the end, to rows that refuse a drop:
+  0 of 8 such drags worked, whether the last item, another, or the title had the
+  keyboard, and 0 of 2 in a plain SwiftUI form. A margin below the form's content
+  didn't help. A row that close to the edge for another reason still needs the form
+  scrolled first (iOS 27.3 Simulator, 2026-12-28, for
+  [jubishop/honeydo#87](https://github.com/jubishop/honeydo/issues/87)). So does a last
+  item over half as tall as its row is wide, for which the form leaves Add Item alone:
+  both might not fit above the keyboard, and scrolling to Add Item hid the cursor of
+  someone typing at the item's start, as on an iPhone SE at the largest ordinary text
+  size.
 - **`Position`** gives items their keys, as it does tasks.
 
 ## Photos

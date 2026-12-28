@@ -81,6 +81,26 @@ final class ChecklistFormTests: XCTestCase {
     XCTAssertEqual(app.items, ["Buy soil", "Measure the beds"])
   }
 
+  // iOS scrolls the form while an item is held close above the keyboard, which leaves nowhere to drop it.
+  @MainActor
+  func testDragsAnItemBelowTheOneBeingTypedIn() {
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
+    app.choose("Alex")
+    app.show("Sam's")
+    app.buttons["Upcoming (1)"].tap()
+    app.edit("Plan the garden")
+    app.addItems(["Buy soil"])
+    app.dragItem("Measure the beds", onto: "Buy soil")
+    app.waitForItemFields(["Order seeds", "Buy soil", "Measure the beds"])
+    app.dragItem("Measure the beds", onto: "Order seeds")
+    app.waitForItemFields(["Measure the beds", "Order seeds", "Buy soil"])
+    // The next item takes the place just above the keyboard.
+    app.typeText("\nWater")
+    app.waitForItemFields(["Measure the beds", "Order seeds", "Buy soil", "Water"])
+    app.dragItem("Order seeds", onto: "Water")
+    app.waitForItemFields(["Measure the beds", "Buy soil", "Water", "Order seeds"])
+  }
+
   // The keyboard is in an item out of sight, which only a new item scrolls back to.
   @MainActor
   func testRemovingAnItemLeavesTheFormInPlace() {
@@ -110,9 +130,33 @@ final class ChecklistFormTests: XCTestCase {
     app.waitUntilAboveTheKeyboard(item)
   }
 
+  // On a smaller iPhone, scrolling to the end of an item this long, or to Add Item, would hide the cursor.
+  @MainActor
+  func testTypingAtTheStartOfALongItemKeepsItInSight() {
+    let app = XCUIApplication.honeydo(textSize: .extraExtraExtraLarge)
+    app.choose("Alex")
+    app.startTask("Pack\n")
+    let long = Array(repeating: "Sunscreen for the car", count: 8).joined(separator: ", ")
+    app.addItems([long])
+    for _ in 0..<4 where !app.textFields["Title"].isHittable { app.swipeDown() }
+    app.textFields["Title"].tap()
+    app.scroll(app.staticTexts["Checklist"], to: 320)
+    let item = app.textFields["Item"]
+    let top = item.frame.minY
+    XCTAssertGreaterThan(item.frame.maxY, app.uncoveredBottom)
+    item.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0))
+      .withOffset(CGVector(dx: 0, dy: 20)).tap()
+    app.typeText("s")
+    app.waitForItemFields(["Sunscreens" + long.dropFirst("Sunscreen".count)])
+    XCTAssertGreaterThan(item.frame.minY, top - 2)
+  }
+
   @MainActor
   func testShowsAChecklistInTheLargestText() throws {
-    let app = XCUIApplication.honeydo(server: "sample-tasks", largestText: true)
+    let app = XCUIApplication.honeydo(
+      server: "sample-tasks",
+      textSize: .accessibilityExtraExtraExtraLarge
+    )
     app.choose("Alex")
     app.show("Sam's")
     app.buttons["Upcoming (1)"].tap()

@@ -162,7 +162,10 @@ final class LargestTextTests: XCTestCase {
   // Each choice has a row of the form, where a menu's button would cut it short.
   @MainActor
   func testTheFormShowsEveryChoice() throws {
-    let app = XCUIApplication.honeydo(now: try XCTUnwrap(tuesdayNoon.date), largestText: true)
+    let app = XCUIApplication.honeydo(
+      now: try XCTUnwrap(tuesdayNoon.date),
+      textSize: .accessibilityExtraExtraExtraLarge
+    )
     app.choose("Alex")
     app.startTask("Change the filters")
     for list in ["Mine", "Sam's"] { app.pickRow(list) }

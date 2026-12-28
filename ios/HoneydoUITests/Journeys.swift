@@ -5,7 +5,8 @@ extension XCUIApplication {
   // Launches Honeydo Dev, on an empty database unless `fresh` is false, against a fake server, at a
   // fixed time when `now` is given. From "sample-tasks", Sam has assigned Alex "Pick up the cake", due
   // a day from now, and has "Book the dentist", "Return the drill", which Alex completed, and "Plan the
-  // garden", which starts in three days, on their own list. The first two have the same photo.
+  // garden", which starts in three days, on their own list. The first two have the same photo. The
+  // drill's note is a web address, an email address, and "Before noon", each on a line of its own.
   // Feedback goes nowhere. iOS asks nothing about notifications, which are "allowed" or "denied".
   // `tapped` is the ID of a task whose notification launches the app. `locked` launches it as before
   // the phone's first unlock after a restart. `largestText` launches it at the largest text size.
@@ -113,6 +114,17 @@ extension XCUIApplication {
     XCTAssertTrue(field.waitForExistence(timeout: 10))
     XCTAssertTrue(keyboards.firstMatch.waitForExistence(timeout: 10))
     field.typeText(title)
+  }
+
+  // The form's note.
+  @MainActor
+  var note: XCUIElement { textViews["Note"] }
+
+  // Taps a line of the note, the first being 0, at a point across its width.
+  @MainActor
+  func tapNote(line: Int, of lines: Int, across: CGFloat) {
+    let down = (CGFloat(line) + 0.5) / CGFloat(lines)
+    note.coordinate(withNormalizedOffset: CGVector(dx: across, dy: down)).tap()
   }
 
   // Taps the form's button that saves it, which closes the form.

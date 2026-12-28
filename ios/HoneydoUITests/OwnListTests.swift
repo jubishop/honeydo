@@ -25,12 +25,12 @@ final class OwnListTests: XCTestCase {
       "Delete Task",
     ])
     app.textFields["Title"].replaceText("Clean the back gutters")
-    app.textFields["Note"].tap()
-    app.textFields["Note"].typeText("The ladder is in the shed")
+    app.note.tap()
+    app.note.typeText("The ladder is in the shed")
     app.finishForm("Save")
     app.waitForTasks(["Clean the back gutters", "Wash the car"])
     app.edit("Clean the back gutters")
-    XCTAssertEqual(app.textFields["Note"].text, "The ladder is in the shed")
+    XCTAssertEqual(app.note.text, "The ladder is in the shed")
 
     app.delete("Clean the back gutters", inForm: true)
     app.waitForTasks(["Wash the car"])

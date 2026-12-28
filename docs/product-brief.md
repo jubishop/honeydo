@@ -156,7 +156,8 @@ one with no sorting.
 
 ### What a task holds — 2026-12-25
 
-**Decision:** A task has a title, and optionally a note, a
+**Decision:** A task has a title, and optionally a
+[note](#links-in-a-note--2026-12-27), a
 [start date](#start-dates-and-upcoming--2026-12-26) and a due date, each with or
 without a time, a [repeat](#repeating-tasks--2026-12-26),
 [notifications](#notifications-chosen-task-by-task--2026-12-25), a photo, and a
@@ -173,6 +174,23 @@ today (agent).
 from the extras the agent offered, and left out groups or tags. Repeating tasks,
 which the agent had recommended, waited until the owner asked for them on
 2026-12-26.
+
+### Links in a note — 2026-12-27
+
+**Decision:** Tapping a link in a task's note opens it. Tapping anywhere else in
+the note edits it.
+
+The rest is the agent's:
+
+- **A link** is a web address, with or without `https://`, or an email address. The
+  note stays plain text, with no Markdown and no other text standing for a link.
+- **While the note is being edited,** it is all text, and links work again once
+  editing ends.
+- **Only the note** has links, not titles or checklist items.
+- **Opening one** leaves the form as it was, unsaved changes included.
+
+**Why:** The owner wants links to work as they do in Things. Before, following one
+meant copying it out.
 
 ### Checklists — 2026-12-26
 

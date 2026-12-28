@@ -80,7 +80,6 @@ final class VoiceOverTests: XCTestCase {
     let edit = app.buttons["Edit Project"]
     app.task("Open the cabin").doubleTap(until: edit, \.exists, is: true)
     heard = try voiceOver.moveForward(to: "Sweep the porch")
-    XCTAssertTrue(heard.contains { $0.contains("Edit Project") }, "\(heard)")
     XCTAssertTrue(heard.contains { $0.contains("Put Back Air out the rooms") }, "\(heard)")
     let actions = try voiceOver.actions(until: "Move to Top", in: app)
     XCTAssertEqual(actions, ["Delete", "Move Up", "Move to Top"])

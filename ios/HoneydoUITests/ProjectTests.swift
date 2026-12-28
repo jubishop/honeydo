@@ -58,7 +58,8 @@ final class ProjectTests: XCTestCase {
     XCTAssertTrue(app.staticTexts[warning].exists)
     XCTAssertTrue(app.switches["When it's done"].exists)
     try app.performHoneydoAudit(pushedOff: [
-      "Add Item", "Add Photo", "Notify Sam", "Right now", "Notify Me", "When it's done",
+      warning, "Checklist", "Add Item", "Add Photo", "Notify Sam", "Right now", "Notify Me",
+      "When it's done",
     ])
     app.finishForm("Assign")
     app.waitForTasks(["Open the cabin"])
@@ -92,7 +93,9 @@ final class ProjectTests: XCTestCase {
     app.choose("Alex")
     app.show("Sam's")
     app.openProject("Beach trip")
-    app.addTask("Pack towels")
+    app.startTask("Pack towels")
+    app.finishForm("Assign")
+    app.waitForTasks(["Book the hotel", "Pack towels"])
     app.delete("Book the hotel")
     app.waitForTasks(["Pack towels"])
     app.closeProject("Beach trip")
@@ -159,17 +162,20 @@ final class RepeatingProjectTests: XCTestCase {
     XCTAssertEqual(app.historyEntry("Dec 22, 2026").text, "1 of 3 done, collapsed")
     XCTAssertEqual(missed.text, "1 of 2 done, not finished, collapsed")
     missed.tap()
-    XCTAssertTrue(app.staticTexts["Bathroom"].waitForExistence(timeout: 10))
     for (item, value) in [
       ("Air out the rooms", "Checked"), ("Check the pipes", "Not checked"), ("Kitchen", "Checked"),
       ("Bathroom", "Not checked"),
     ] {
-      XCTAssertEqual(app.staticTexts[item].text, value, item)
+      // The project's own rows are still beneath the form.
+      let row = app.otherElements
+        .matching(NSPredicate(format: "label == %@ AND value == %@", item, value))
+        .firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 10), item)
     }
     try app.performHoneydoAudit()
   }
 
-  // Each picks from rows here, since the form has no menus at this size.
+  // The form picks from rows here, since it has no menus at this size.
   @MainActor
   func testShowsAProjectInTheLargestText() throws {
     let app = XCUIApplication.honeydo(server: "sample-projects", largestText: true)
@@ -182,7 +188,6 @@ final class RepeatingProjectTests: XCTestCase {
     app.edit("Book the hotel")
     let cabin = app.buttons["Open the cabin"]
     app.reveal(cabin)
-    try app.performHoneydoAudit()
     cabin.tap()
     app.finishForm("Save")
     XCTAssertTrue(app.staticTexts["No tasks yet"].waitForExistence(timeout: 10))

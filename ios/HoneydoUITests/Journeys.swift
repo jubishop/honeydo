@@ -5,7 +5,8 @@ extension XCUIApplication {
   // Launches Honeydo Dev, on an empty database unless `fresh` is false, against a fake server, at a
   // fixed time when `now` is given. From "sample-tasks", Sam has assigned Alex "Pick up the cake", due
   // a day from now, and has "Book the dentist", "Return the drill", which Alex completed, and "Plan the
-  // garden", which starts in three days, on their own list. The first two have the same photo.
+  // garden", which starts in three days, on their own list. That one has a history, of a turn done five
+  // days ago and one left unfinished three days before. The first two have the same photo.
   // Feedback goes nowhere. iOS asks nothing about notifications, which are "allowed" or "denied".
   // `tapped` is the ID of a task whose notification launches the app. `locked` launches it as before
   // the phone's first unlock after a restart. `largestText` launches it at the largest text size.
@@ -165,6 +166,22 @@ extension XCUIApplication {
     descendants(matching: .any).matching(identifier: "deleted task")
       .matching(NSPredicate(format: "label == %@", title))
       .firstMatch
+  }
+
+  // Opens the history of "Plan the garden", of the sample tasks.
+  @MainActor
+  func openHistoryOfTheGarden() {
+    show("Sam's")
+    buttons["Upcoming (1)"].tap()
+    edit("Plan the garden")
+    buttons["History, Done 1 time"].tap()
+    XCTAssertTrue(navigationBars["Done 1 time"].waitForExistence(timeout: 10))
+  }
+
+  // An entry of a history that has items, by its day, whose value reads how many were checked off.
+  @MainActor
+  func historyEntry(_ day: String) -> XCUIElement {
+    buttons.matching(NSPredicate(format: "label BEGINSWITH %@", day)).firstMatch
   }
 
   // Opens a task's form from its row.

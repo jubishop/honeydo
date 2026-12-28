@@ -23,6 +23,25 @@ struct ValidationTests {
     .object(["done": .array(done), "undo": .array(undo)])
   }
 
+  // One of two texts and a list of both.
+  private static func itemHistory(
+    _ turns: [JSONValue],
+    lists: [JSONValue] = [.array([.integer(1), .integer(0)])]
+  ) -> JSONValue {
+    .object([
+      "texts": .array([.string("Floss"), .string("Stretch")]), "lists": .array(lists),
+      "turns": .array(turns),
+    ])
+  }
+
+  private static func turn(
+    _ key: JSONValue,
+    list: Int = 0,
+    checked: JSONValue = .string("1")
+  ) -> JSONValue {
+    .array([key, .integer(list), checked])
+  }
+
   // A checklist of one item with these fields.
   private static func checklist(_ fields: [String: JSONValue]) -> JSONValue {
     .object([
@@ -84,6 +103,8 @@ struct ValidationTests {
           ]
         )
       ),
+      ("itemHistory", itemHistory([])),
+      ("itemHistory", itemHistory([turn(.integer(5)), turn(.string("2026-12-25"))])),
       ("checklist", .object([:])),
       (
         "checklist",
@@ -144,6 +165,13 @@ struct ValidationTests {
       ("history", history([.integer(5)], [.object(["usual": .object(["due": .bool(true)])])])),
       ("history", history([.integer(5)], [.object(["completedBy": stranger])])),
       ("history", history([.integer(5)], [.object(["checked": .array([.integer(5)])])])),
+      ("itemHistory", .null), ("itemHistory", .object([:])),
+      ("itemHistory", itemHistory([turn(.string("Tuesday"))])),
+      ("itemHistory", itemHistory([turn(.integer(5), list: 1)])),
+      ("itemHistory", itemHistory([turn(.integer(5), checked: .string("11"))])),
+      ("itemHistory", itemHistory([turn(.integer(5), checked: .string("x"))])),
+      ("itemHistory", itemHistory([], lists: [.array([.integer(2)])])),
+      ("itemHistory", itemHistory([], lists: [.array([.array([.integer(0)])])])),
       ("checklist", .null), ("checklist", checklist(["done": .string("yes")])),
       ("completedBy", .null),
       ("photo", .string("photo.jpg")), ("completedAt", .bool(true)),

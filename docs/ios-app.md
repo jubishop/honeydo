@@ -86,7 +86,10 @@ task. The agent chose how on 2026-12-26, for
   tasks do. Its circle puts that back, and it has no swipe, since the task itself
   is in another group.
 - **History,** a row in the task's form, opens each time it was done, the latest
-  first.
+  first, and each turn left unfinished with something checked. A tap on an entry
+  with items unfolds them, as VoiceOver's double tap does. VoiceOver reads its day,
+  time, and count, and whether it was finished (agent, 2026-12-27, for
+  [jubishop/honeydo#78](https://github.com/jubishop/honeydo/issues/78)).
 - **Large text:** at the accessibility text sizes, the form's menus of choices, List
   and "If one is missed", become rows beneath their label, since a menu's button
   would cut a long choice short (agent, 2026-12-27, for
@@ -265,6 +268,9 @@ out every date.
   Repeat are about later turns.
 - **`AppModel`** checks off each of the person's repeating tasks that something else
   completed as an ordinary one, whenever the database gets one.
+- **`TaskHistory.swift`** makes the history's entries, and works out those of the
+  turns that made way for the next, which the
+  [sync design](sync-design.md#what-was-checked-off--2026-12-27) describes.
 - **`RepeatForm.swift`** holds what the form's Repeat section does, and
   `RepeatText.swift` its words.
 

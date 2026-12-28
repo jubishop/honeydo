@@ -52,7 +52,7 @@ struct TaskFormView: View {
             detail("List", model.listLabel)
           }
           if let assigner = model.assigner { detail("From", assigner) }
-          if let task = model.task { HistoryRow(task: task) }
+          HistoryRow(model: model)
         }
         ChecklistSection(model: model) { scroll.scrollTo($0) }
         TaskPhotoSection(model: model)

@@ -68,6 +68,29 @@ final class VoiceOverTests: XCTestCase {
   }
 
   @MainActor
+  func testReadsAndUnfoldsTheHistory() throws {
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
+    app.choose("Alex")
+    app.openHistoryOfTheGarden()
+    let missed = app.buttons.matching(NSPredicate(format: "value CONTAINS 'not finished'"))
+      .firstMatch
+    XCTAssertTrue(missed.waitForExistence(timeout: 10))
+
+    let voiceOver = try startVoiceOver()
+    var heard = try voiceOver.moveForward(to: missed.label)
+    XCTAssertTrue(heard.contains { $0.contains("2 of 3 done, collapsed") }, "\(heard)")
+    XCTAssertEqual(
+      heard.last?.contains("1 of 2 done, not finished, collapsed"),
+      true,
+      "\(heard)"
+    )
+    missed.doubleTap(until: missed, \.text, is: "1 of 2 done, not finished, expanded")
+    heard = try voiceOver.moveForward(to: "Weed")
+    XCTAssertTrue(heard.contains { $0.contains("Measure the beds Not checked") }, "\(heard)")
+    XCTAssertEqual(heard.last?.contains("Weed Checked"), true, "\(heard)")
+  }
+
+  @MainActor
   private func startVoiceOver() throws -> XCUIVoiceOverService {
     let voiceOver = XCUIDevice.shared.voiceOverService
     addTeardownBlock { @MainActor in try voiceOver.disable() }

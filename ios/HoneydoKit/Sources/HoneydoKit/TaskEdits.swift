@@ -228,6 +228,7 @@ extension Household {
           || draft.list != original.list
       {
         values = saved.turn.values
+        keepMissedTurns(of: record, by: now, in: &edit)
         uncheck(record, asOf: start, in: &edit)
       }
       if draft.repeats != original.repeats { values[.repeats] = draft.repeats?.value ?? .null }
@@ -292,6 +293,7 @@ extension Household {
         values[.usual] = draft.turn.values[.usual]
       }
       if !values.isEmpty { edit.write(.task, id, values) }
+      if draft.checklist != original.checklist { keepMissedTurns(of: record, by: now, in: &edit) }
       write(draft.checklist, over: original.checklist, to: record, in: &edit)
     }
   }

@@ -207,8 +207,9 @@ With the rest of the app:
   deleting "This One" unchecks every item for the next turn, and putting it back
   brings the checks back, unless another turn has taken over since. "Keep it
   overdue" and "Do every one" keep the checks of a missed turn, which is still to
-  do. Items checked before their turn starts stay checked for it. The history has
-  no checks, so Completed shows no checklist for the last time.
+  do. Items checked before their turn starts stay checked for it. What was checked
+  off each time is in the [history](#repeating-tasks--2026-12-26), and Completed
+  shows no checklist for the last time.
 
 **Why:** Some tasks have parts worth tracking, such as packing for a trip, that
 don't each belong on the list. A daily routine that nobody checked off should be a
@@ -259,6 +260,11 @@ months, or years. More than a year apart works, such as every 3 years.
 - **Checking it off** moves the task to its next dates and adds to its history.
   Completed shows only the last time it was done, and the task's details say how
   many times it was, and when.
+- **The history lists the checklist** as it was each time, the items checked off
+  and those that weren't (2026-12-27).
+- **A turn that made way** for the next with something checked is in the history as
+  not finished, such as "2 of 4 · Not finished", and doesn't add to the times done.
+  One with nothing checked isn't listed (2026-12-27).
 - **Deleting just this one** passes over a turn that wasn't done. There is no
   separate Skip.
 - **If one is missed** is an option on each scheduled task. On Tuesday, December
@@ -314,14 +320,19 @@ For missed turns:
 For completing and deleting:
 
 - **"When it's done"** tells the assigner each time the other person does it.
-- **Who did it** shows in Completed for the last time alone, and the history has
-  only the times.
+- **Who did it** shows in Completed for the last time alone, and the history
+  doesn't say.
+- **An entry of the history** with items shows its day, its time, and its count,
+  such as "3 of 4", and a tap unfolds them. One that wasn't finished shows the day
+  of its turn and no time. The items read as they did then, whatever is reworded,
+  moved, or removed later. Entries from before 2026-12-27, and those of a task
+  without a checklist, have only the day and time.
 - **On the list,** a task with no start date keeps its place when checked off. One
   whose start is still ahead goes to Upcoming, and returns on top.
 - **Putting it back** from Completed undoes the last completion: it takes the time
-  out of the history and restores the dates the task had and the checks on its
-  [checklist](#checklists--2026-12-26). The app remembers those of the last ten
-  times.
+  and its items out of the history and restores the dates the task had and the
+  checks on its [checklist](#checklists--2026-12-26). The app remembers those of
+  the last ten times.
 - **Deleting** asks "This One" or "All". This One moves the task on as checking it
   off would, with nothing in the history or to the assigner. All deletes the task
   with its history, and both

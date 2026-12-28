@@ -81,6 +81,9 @@ public final class TaskFormModel: Identifiable {
     draft.list == viewer.person && (original.list != viewer.person || task?.assignedBy == nil)
   }
 
+  // What became of the task's past turns, the latest first.
+  public var history: [HistoryEntry] { task?.history(in: household.calendar) ?? [] }
+
   public var otherName: String { viewer.names[viewer.person.other] }
 
   // The start date begins at tomorrow, since a task that starts today waits for nothing.

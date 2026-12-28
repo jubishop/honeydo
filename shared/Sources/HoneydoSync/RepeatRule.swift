@@ -153,11 +153,16 @@ extension RepeatRule {
     return stays(from: turn).first { $0.ends.map { $0 > now } ?? true }?.turn ?? turn
   }
 
-  // When the turn that a task is on at a time took over from one that nobody did, or nil while it is on
-  // the one that its dates were last written for.
+  // The turns that nobody did and that made way for the next by a time, from the one that a task's dates
+  // were last written for.
+  public func missed(from turn: Turn, by now: Date) -> [Stay] {
+    guard case .schedule(_, missed: .move) = basis else { return [] }
+    return stays(from: turn).prefix { $0.ends.map { $0 <= now } ?? false }
+  }
+
+  // When the turn that a task is on at a time took over from the last of those, or nil without any.
   public func tookOver(from turn: Turn, at now: Date) -> Date? {
-    guard case .schedule(_, missed: .move) = basis else { return nil }
-    return stays(from: turn).prefix { $0.ends.map { $0 <= now } ?? false }.last?.ends
+    missed(from: turn, by: now).last?.ends
   }
 
   // How many turns there are to do at a time.

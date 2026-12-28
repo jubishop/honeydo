@@ -13,8 +13,12 @@ public struct ChecklistItem: Identifiable, Hashable, Sendable {
 extension SyncRecord {
   // A task's checklist in its order at a time, without an item whose text is still to come.
   func checklist(at now: Date) -> [ChecklistItem] {
-    let checked = checkedItems(at: now) ?? []
-    return items(.checklist)
+    checklist(checked: checkedItems(at: now) ?? [])
+  }
+
+  // The same, with these of its items checked off.
+  func checklist(checked: Set<UUID>) -> [ChecklistItem] {
+    items(.checklist)
       .filter { $0.value.fields[.text] != nil }
       .sorted {
         ($0.value.string(.position), $0.key.uuidString)
@@ -26,12 +30,19 @@ extension SyncRecord {
   // Its items that are checked off for the turn it is on at a time, or nil when it has none. A missed
   // turn makes way with no write to uncheck them, so a check from before then no longer counts.
   func checkedItems(at now: Date) -> Set<UUID>? {
-    let items = items(.checklist)
-    guard !items.isEmpty else { return nil }
-    var checked = items.filter { $0.value.bool(.done) }
-    if !checked.isEmpty, let start = tookOver(at: now)?.milliseconds {
-      checked = checked.filter { ($0.value.fields[.done]?.clock.time ?? 0) >= start }
-    }
+    let checked = checkedItems(from: 0, to: .max)
+    guard !checked.isEmpty else { return items(.checklist).isEmpty ? nil : [] }
+    guard let start = tookOver(at: now)?.milliseconds else { return checked }
+    return checkedItems(from: start, to: .max)
+  }
+
+  // Its items that were last checked off at a time from `start` until `end`, and not unchecked since.
+  func checkedItems(from start: Int, to end: Int) -> Set<UUID> {
+    let checked = items(.checklist)
+      .filter { _, item in
+        guard item.bool(.done), let time = item.fields[.done]?.clock.time else { return false }
+        return time >= start && time < end
+      }
     return Set(checked.keys)
   }
 }
@@ -43,6 +54,7 @@ extension Household {
       let record = try held(id, in: edit).record
       guard record.items(.checklist)[item] != nil else { throw Failure.missingItem }
       guard record.checkedItems(at: now)?.contains(item) != checked else { return }
+      keepMissedTurns(of: record, by: now, in: &edit)
       edit.write(.task, id, .checklist, item: item, [.done: .bool(checked)])
     }
   }

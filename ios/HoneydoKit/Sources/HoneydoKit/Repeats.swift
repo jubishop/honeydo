@@ -22,6 +22,7 @@ extension Household {
     if values[.position] != nil, record.fields[.position] != nil {
       position = record.string(.position)
     }
+    let date = Date(milliseconds: time)
     var history = record.history
     history.add(
       time,
@@ -29,27 +30,37 @@ extension Household {
         turn: record.writtenTurn,
         position: position,
         completer: record.completer(in: .history),
-        checked: record.checkedItems(at: Date(milliseconds: time))
+        checked: record.checkedItems(at: date)
       )
     )
     values[.history] = history.value
+    let checklist = record.checklist(at: date)
+    if !checklist.isEmpty, var items = record.itemHistory(at: date) {
+      items.add(.done(time), checklist)
+      values[.itemHistory] = items.value
+    }
     if let completer { values[.completedBy] = .id(completer.id) }
     edit.write(.task, record.id, values)
   }
 
-  // Takes the last time that a repeating task was done out of its history, and gives it back the dates
-  // and checks it had then, unless that was too many times ago to know them.
+  // Takes the last time that a repeating task was done out of its history, with the items it had then, and
+  // gives it back the dates and checks of that turn, unless that was too many times ago to know them.
   func putBack(_ record: SyncRecord, by rule: RepeatRule, in edit: inout RecordEdit) {
     var history = record.history
-    guard let done = history.done.last.map(Date.init(milliseconds:)) else { return }
+    guard let done = history.done.last else { return }
     var values: [FieldName: FieldValue] = [.snoozedUntil: .null]
+    if var items = record.itemHistory(at: now) {
+      items.removeDone(at: done)
+      if items != record.itemHistory { values[.itemHistory] = items.value }
+    }
     if let undo = history.removeLast() {
       values.merge(undo.turn.values) { $1 }
       if let position = undo.position { values[.position] = .string(position) }
       if let completer = undo.completer { values[.completedBy] = .id(completer.id) }
-      if rule.current(undo.turn, at: done) != rule.current(undo.turn, at: now) {
+      if let start = rule.tookOver(from: undo.turn, at: now), start.milliseconds > done {
         // The one that was done has made way since, and the checks are of the turn that took over. Those
-        // made before it did would no longer count.
+        // made before it did would count for a turn before it.
+        uncheck(record, asOf: start, in: &edit)
         for item in record.checkedItems(at: now) ?? [] {
           edit.write(.task, record.id, .checklist, item: item, [.done: .bool(true)])
         }
@@ -80,10 +91,12 @@ extension Household {
     from told: PushTurn? = nil,
     in edit: inout RecordEdit
   ) throws -> [FieldName: FieldValue] {
+    let date = Date(milliseconds: time)
+    keepMissedTurns(of: record, by: date, in: &edit)
     check(only: [], of: record, in: &edit)
     let turn = rule.next(
       after: record.writtenTurn,
-      doneAt: Date(milliseconds: time),
+      doneAt: date,
       from: told?.day
     )
     // Each date that either turn has. One can be of the turn that was moved alone.

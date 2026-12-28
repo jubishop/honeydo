@@ -69,8 +69,8 @@ private struct NamingTransport: HTTPTransport {
 }
 
 // Made-up tasks by the second person: one assigned to the owner, and an open one, one that the owner
-// completed, and one that starts in three days, with a checklist, on their own list. The first two have
-// the same photo.
+// completed, and one that starts in three days, with a checklist, on their own list. That one repeated
+// before, and was done five days ago, and left unfinished eight days ago. The first two have the same photo.
 enum SampleTasks {
   static func records(at now: Int) -> [SyncRecord] {
     let hour = 3_600_000
@@ -102,6 +102,8 @@ enum SampleTasks {
         [
           .title: .string("Plan the garden"), .start: .integer(now + 72 * hour),
           .checklist: checklist(at: now - 2 * hour),
+          .history: history(at: now - 5 * 24 * hour).times.value,
+          .itemHistory: history(at: now - 5 * 24 * hour).items.value,
         ]
       ),
     ]
@@ -131,6 +133,25 @@ enum SampleTasks {
         return (id(UInt8(index + 10)), held)
       }
     return .items(Dictionary(uniqueKeysWithValues: items))
+  }
+
+  // Of a turn done at a time, and of one three days before it that nobody finished.
+  private static func history(at time: Int) -> (times: History, items: ItemHistory) {
+    var (times, items) = (History(), ItemHistory())
+    times.add(time, undo: History.Undo(turn: Turn()))
+    let missed = Date(milliseconds: time - 3 * 86_400_000)
+    items.add(
+      .missed(Day(missed, in: .phone)),
+      [.init(text: "Measure the beds", isChecked: false), .init(text: "Weed", isChecked: true)]
+    )
+    items.add(
+      .done(time),
+      [
+        .init(text: "Measure the beds", isChecked: true), .init(text: "Weed", isChecked: true),
+        .init(text: "Order seeds", isChecked: false),
+      ]
+    )
+    return (times, items)
   }
 
   private static func id(_ number: UInt8) -> UUID {

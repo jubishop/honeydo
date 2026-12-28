@@ -450,8 +450,8 @@ cover the Xcode and Simulator quirks both apps meet, such as why the commands
 above remove `SDKROOT`, the keyboard deadlock, and what the accessibility audits
 get wrong.
 
-Honeydo's own forms showed one more, in the iOS 27.3 Simulator on 2026-12-26
-([jubishop/honeydo#57](https://github.com/jubishop/honeydo/issues/57)):
+Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
+2026-12-26 ([jubishop/honeydo#57](https://github.com/jubishop/honeydo/issues/57)):
 
 - **Audits at every text size:** the clipped-text and Dynamic Type checks lay the
   screen out at each of the 12 text sizes, about 0.15 seconds apiece, and read it
@@ -474,5 +474,14 @@ Honeydo's own forms showed one more, in the iOS 27.3 Simulator on 2026-12-26
     so `scroll(_:to:)` in `Journeys.swift` drags the form to a set height before an
     audit, well within a range that the checks read right (2026-12-27).
   - A new task's form fails at every height that shows its last switch, "When it's
-    done". With Delete Task below that switch, the form of a task already on the list
-    reads right, so `AssignTests.swift` audits the last switches there (2026-12-27).
+    done". The form of a task already on the list reads right while Delete Task, the
+    row below that switch, is just below the screen, so `AssignTests.swift` audits
+    the last switches there. While any of that row shows, the smallest text size moves
+    it off the screen, and the check then records it as clipped every time but
+    reports it only sometimes, often naming no element (2026-12-27).
+- **Double taps for VoiceOver:** now and then a Simulator loses them, up to 14 in a
+  row over a minute, even when a test first waits 3 seconds. The app gets the first
+  tap's raw touch as well as VoiceOver's press, so a button dims but passes over the
+  press, and iOS then cancels the raw touch. A two-tap `tap(withNumberOfTaps:)` is
+  lost the same way. Send them with `doubleTap(until:_:is:)` in
+  `VoiceOverTests.swift`, which repeats one that changed nothing (2026-12-27).

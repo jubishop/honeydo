@@ -34,8 +34,10 @@ final class AssignTests: XCTestCase {
     app.addTask("Buy milk")
     app.edit("Buy milk")
     app.putOnList("Sam's")
-    // Only here can the audit read the last switches, since a new task's form ends with them.
-    app.scroll(app.switches["When it's done"], to: 790)
+    // Only here can the audit read the last switches, since a new task's form ends with them. This
+    // leaves Delete Task just below the screen. While any of its row shows, the audit's smallest text
+    // moves it off the screen, and the audit can call it clipped.
+    app.scroll(app.switches["When it's done"], to: 825)
     try app.performHoneydoAudit(pushedOff: [
       "At another time", "Right now", "Notify Me", "When it's done",
     ])

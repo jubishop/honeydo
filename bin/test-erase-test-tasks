@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Test bin/erase-test-tasks on a database with the tables that the sync server makes."""
+import json
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATION = ROOT / "Packages/AppSyncServer/Sources/AppSyncServer/Migration.swift"
+
+
+def tables():
+    """The statements that make the tables of an app whose feeds have a rule, from the server's source."""
+    source = MIGRATION.read_text().split("static let feedTables = [")[1]
+    return [long or short for long, short in re.findall(r'"""\n(.*?)"""|"(CREATE [^"]+)"', source, re.DOTALL)]
+
+
+class EraseTestTasks(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "honeydo.sqlite"
+        self.db = sqlite3.connect(self.path, isolation_level=None)
+        self.addCleanup(self.db.close)
+        self.db.execute("PRAGMA journal_mode = WAL")
+        for statement in tables():
+            self.db.execute(statement)
+        self.db.executemany("INSERT INTO feeds VALUES (?, ?, 0)", [("owner", "A"), ("second", "B")])
+        self.add("SHARED", "Honeydo check: own", deleted=True)
+        self.add("PRIVATE", "Honeydo check: private", deleted=True, feeds=["owner"])
+        self.add("OPEN", "Honeydo check: open", deleted=False)
+        self.add("REAL", "Water the plants", deleted=True)
+
+    def add(self, task, title, deleted, feeds=("owner", "second")):
+        fields = {"title": {"value": title}, "deleted": {"value": deleted}}
+        self.db.execute("INSERT INTO records VALUES ('task', ?, ?)", (task, json.dumps(fields)))
+        for feed in feeds:
+            self.db.execute("UPDATE feeds SET head = head + 1 WHERE name = ?", (feed,))
+            self.db.execute("INSERT INTO entries SELECT name, 'task', ?, head, 0 FROM feeds WHERE name = ?", (task, feed))
+
+    def run_on_server(self, *tasks):
+        return subprocess.run([sys.executable, "-I", "-", "--on-server", self.path, *tasks], capture_output=True,
+                              text=True, input=(ROOT / "bin/erase-test-tasks").read_text())
+
+    def state(self):
+        records = {task for (task,) in self.db.execute("SELECT id FROM records")}
+        entries = self.db.execute("SELECT feed, id, seq, removed FROM entries ORDER BY feed, seq").fetchall()
+        return records, entries, dict(self.db.execute("SELECT name, head FROM feeds"))
+
+    def test_lists_only_deleted_test_tasks(self):
+        before = self.state()
+        result = self.run_on_server()
+        self.assertEqual(result.stdout, "PRIVATE Honeydo check: private\nSHARED Honeydo check: own\n", result.stderr)
+        self.assertEqual(self.state(), before)
+
+    def test_puts_a_removal_in_each_feed_that_carried_an_erased_task(self):
+        result = self.run_on_server("SHARED", "PRIVATE")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        records, entries, heads = self.state()
+        self.assertEqual(records, {"OPEN", "REAL"})
+        self.assertEqual(entries, [
+            ("owner", "OPEN", 3, 0), ("owner", "REAL", 4, 0), ("owner", "SHARED", 5, 1), ("owner", "PRIVATE", 6, 1),
+            ("second", "OPEN", 2, 0), ("second", "REAL", 3, 0), ("second", "SHARED", 4, 1),
+        ])
+        self.assertEqual(heads, {"owner": 6, "second": 4})
+
+    def test_erases_nothing_when_a_task_is_not_a_deleted_test_task(self):
+        before = self.state()
+        for other in ("OPEN", "REAL", "MISSING"):
+            with self.subTest(other):
+                result = self.run_on_server("SHARED", other)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(other, result.stderr)
+                self.assertEqual(self.state(), before)
+
+
+if __name__ == "__main__":
+    unittest.main()

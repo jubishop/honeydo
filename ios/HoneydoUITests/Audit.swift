@@ -15,6 +15,9 @@ extension XCUIApplication {
   // It passes over the Dynamic Type of a form's List label too: large text replaces that picker with
   // rows, whose label is another element, so the check no longer finds the one it began with.
   //
+  // And it passes over that of the lists' title, which the navigation bar stops enlarging at the
+  // accessibility text sizes, as it does its own titles.
+  //
   // It passes over the contrast of what has scrolled beneath the navigation bar, which blurs it, or
   // partly off the screen.
   //
@@ -80,7 +83,8 @@ extension XCUIApplication {
     guard let element = issue.element else { return false }
     switch issue.auditType {
     case .dynamicType:
-      return (pushedOff.contains(element.label) || element.label == "List")
+      let passed = pushedOff.union(["List", "My List", "Alex's List", "Sam's List"])
+      return passed.contains(element.label)
         && issue.compactDescription.contains("partially unsupported")
     case .contrast: return !showsAll(of: element)
     default: return false

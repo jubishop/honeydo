@@ -29,18 +29,11 @@ struct ListView: View {
       content
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarTitleMenu {
-          Picker("List", selection: $model.person) {
-            ForEach(model.titles) { choice in
-              Text(choice.label).tag(choice.person)
-            }
-          }
-          .pickerStyle(.inline)
-        }
         .toolbar {
           ToolbarItem(placement: .topBarLeading) {
             Button("Settings", systemImage: "gear", action: openSettings)
           }
+          ToolbarItem(placement: .principal) { title }
           ToolbarItemGroup(placement: .topBarTrailing) {
             Button("Sort by Due Date", systemImage: "arrow.up.arrow.down") { model.sortByDue() }
               .disabled(!model.canSort)
@@ -62,6 +55,31 @@ struct ListView: View {
       tapped = nil
       model.open(task)
     }
+  }
+
+  // The name of the list that shows, which opens a menu of both. The bar's own title menu would make room
+  // for a long name by moving the buttons beside it into another menu, and often doesn't tell VoiceOver
+  // that it opens one.
+  private var title: some View {
+    Menu {
+      Picker("List", selection: $model.person) {
+        ForEach(model.titles) { choice in
+          Text(choice.label).tag(choice.person)
+        }
+      }
+      .pickerStyle(.inline)
+    } label: {
+      HStack(spacing: 4) {
+        Text(model.title).font(.headline).lineLimit(1)
+        Image(systemName: "chevron.down").font(.caption)
+      }
+      .padding(.horizontal, 14)
+      .frame(minHeight: 44)
+      .glassEffect(.regular.interactive(), in: .capsule)
+    }
+    // In the default style, a long name isn't cut short, and runs beneath the buttons beside it.
+    .menuStyle(.button)
+    .buttonStyle(.plain)
   }
 
   @ViewBuilder private var content: some View {

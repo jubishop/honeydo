@@ -49,7 +49,11 @@ task. The agent chose how on 2026-12-26, for
   [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48)).
 - **The title** at the top names the list that shows, and a tap on it opens a menu
   of both, with a check on that one, as the owner
-  [decided](product-brief.md#the-other-list-behind-the-title--2026-12-27).
+  [decided](product-brief.md#the-other-list-behind-the-title--2026-12-27). It is a
+  `Menu` of the app's own, which cuts a long name short: iOS's title menu instead
+  moves the buttons beside one into another menu, and often doesn't tell VoiceOver
+  that it opens a menu (agent, 2026-12-27, for
+  [jubishop/honeydo#81](https://github.com/jubishop/honeydo/issues/81)).
 - **A tap** opens a task's form, whoever's it is. A swipe deletes a task, as does
   a button in the form. Both ask first, in the words of HoneydoKit's
   `DeletionQuestion`. For a repeating one, they ask whether only this turn goes,

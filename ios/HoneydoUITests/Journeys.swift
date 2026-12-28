@@ -53,12 +53,17 @@ extension XCUIApplication {
   // What the title and its menu call a list, which the form calls "Mine" or, for one, "Sam's".
   private func listTitle(_ name: String) -> String { name == "Mine" ? "My List" : "\(name) List" }
 
-  // Switches to a list from the title's menu.
+  // Switches to a list from the title's menu, which has a check on the one that shows.
   @MainActor
   func show(_ list: String) {
-    navigationBars.buttons.matching(NSPredicate(format: "label ENDSWITH ' List'")).firstMatch.tap()
+    let title = navigationBars.buttons.matching(NSPredicate(format: "label ENDSWITH ' List'"))
+      .firstMatch
+    let shown = title.label
+    title.tap()
     let choice = collectionViews.buttons[listTitle(list)]
     XCTAssertTrue(choice.waitForExistence(timeout: 10))
+    XCTAssertTrue(collectionViews.buttons[shown].isSelected)
+    XCTAssertFalse(choice.isSelected)
     choice.tap()
     XCTAssertTrue(listChoice(list).waitForExistence(timeout: 10))
   }

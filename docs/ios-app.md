@@ -412,6 +412,11 @@ with made-up ones, so iOS never asks a UI test for permission.
 `HONEYDO_NOTIFICATION_TAP` launches the app as if from a tap on the notification
 of the task with that ID.
 
+The test plan sets the server and the notifications for the app that hosts
+`HoneydoAppTests` too. A hosted test that lasted about a second had iOS ask for
+permission, and the alert kept every later UI test on that Simulator from starting
+(2026-12-27).
+
 `HONEYDO_ANIMATIONS=0` turns UIKit's animations off, since XCTest can
 [lose count of them](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md#toolchain-notes)
 and then wait a minute at each step.

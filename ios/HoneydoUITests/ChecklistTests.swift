@@ -77,6 +77,21 @@ final class ChecklistFormTests: XCTestCase {
     XCTAssertEqual(app.items, ["Buy soil", "Measure the beds"])
   }
 
+  // The keyboard is in an item out of sight, which only a new item scrolls back to.
+  @MainActor
+  func testRemovingAnItemLeavesTheFormInPlace() {
+    let app = XCUIApplication.honeydo()
+    app.choose("Alex")
+    app.startTask("Pack for the beach\n")
+    app.addItems((1...16).map { "Thing \($0)" })
+    app.waitUntilAboveTheKeyboard("Thing 16")
+    for _ in 0..<4 where !app.itemField("Thing 1").isHittable { app.swipeDown() }
+    app.itemField("Thing 1").swipeLeft()
+    app.buttons["Remove"].tap()
+    XCTAssertTrue(app.itemField("Thing 1").waitForNonExistence(timeout: 10))
+    XCTAssertTrue(app.itemField("Thing 2").isHittable)
+  }
+
   // Each line of the note leaves less room above the keyboard for the item, which takes three.
   @MainActor
   func testAnItemThatWrapsStaysAboveTheKeyboard() {

@@ -9,6 +9,16 @@
     }
   ],
   "defaultOptions" : {
+    "environmentVariableEntries" : [
+      {
+        "key" : "HONEYDO_FAKE_SERVER",
+        "value" : "accepting"
+      },
+      {
+        "key" : "HONEYDO_NOTIFICATIONS",
+        "value" : "allowed"
+      }
+    ],
     "targetForVariableExpansion" : {
       "containerPath" : "container:Honeydo.xcodeproj",
       "identifier" : "7D000000000000000000000A",

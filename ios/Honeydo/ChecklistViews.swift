@@ -113,13 +113,15 @@ struct ChecklistSection: View {
       .submitLabel(.next)
       .focused($typed, equals: item.row)
       // This comes with the key itself. `onChange` comes later, when changing the text would mix up the
-      // letters typed since.
+      // letters typed since. Every row hears of every field, and text can be dropped on one besides the one
+      // being typed in, so each row knows its own by the text. No other item holds a line break.
       .onReceive(
         NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)
       ) { change in
-        guard typed == item.row, let field = change.object as? UITextView else { return }
+        guard let field = change.object as? UITextView, field.text.contains(where: \.isNewline),
+          field.text == model.text(inRow: item.row)
+        else { return }
         let (text, rest) = field.atCursor
-        guard text.contains(where: \.isNewline) else { return }
         if !model.splitLines(text, before: rest, inRow: item.row) { typed = nil }
         field.keep(model.text(inRow: item.row), before: rest)
       }
@@ -140,8 +142,8 @@ struct ChecklistSection: View {
       if typed == item.row { reveal(item.row) }
     }
     // So would one that Return moves down, once the list has the item it left above.
-    .onChange(of: model.checklist.count) {
-      if typed == item.row { reveal(item.row) }
+    .onChange(of: model.checklist.count) { old, new in
+      if new > old, typed == item.row { reveal(item.row) }
     }
     // The buttons' height already sets the rows apart.
     .listRowInsets(.vertical, 4)

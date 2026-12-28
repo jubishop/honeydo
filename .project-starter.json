@@ -209,6 +209,12 @@
       "sentryLabels": {}
     },
     "vps-service": {
+      "deploySkipPaths": [
+        "harness/",
+        "ios/",
+        "server/Tests/",
+        "shared/Tests/"
+      ],
       "service": "honeydo",
       "user": "honeydo",
       "repository": "jubishop/honeydo",

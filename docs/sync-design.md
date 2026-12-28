@@ -473,9 +473,10 @@ each task in it and the `done` of each of their items:
 
 A task that one person takes out of a project while the other moves the project
 goes to the list that the later of them picked. One put into two projects goes into
-the one picked last, unless the other person took it and hid it first. One that its person hides while the other puts it into a project
-on the same list stays hidden, on the list, whichever was later. So does one that its
-person hides on one phone and puts into a project that both see on another.
+the one picked last, unless the other person took it and hid it first. One that its
+person hides while the other puts it into a project on the same list stays hidden, on
+the list, whichever was later. So does one that its person hides on one phone and puts
+into a project that both see on another.
 
 **Rejected:**
 

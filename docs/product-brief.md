@@ -58,6 +58,21 @@ Deleting or assigning back a task doesn't by itself notify whoever assigned it
 deleting a task assigned to them, which the agent recommended so that one can't
 vanish unnoticed.
 
+### The other list behind the title — 2026-12-27
+
+**Decision:** The top of the screen names only the list that shows, "My List" or,
+for the other person's, "Sam's List". A tap on that title opens a menu of the two,
+with a check on the one that shows. Settings stays one tap away, on the gear.
+
+**Why:** The owner looks at their own list nearly all the time, so the other
+person's shouldn't always take up the middle of the bar, as it did in a control
+that showed both.
+
+**Rejected:** a corner menu holding the other list and Settings, which the agent
+recommended because it hides the switch further; a row for the other list at the
+end of one's own; and that corner menu with every button moved to the bottom, the
+only one that would have left room for more tasks.
+
 ### Either person can change any task — 2026-12-26
 
 **Decision:** Either person can do anything to any task they can see, whoever

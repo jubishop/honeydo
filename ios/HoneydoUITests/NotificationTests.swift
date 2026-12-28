@@ -18,7 +18,7 @@ final class NotificationTests: XCTestCase {
     XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 10))
     XCTAssertEqual(app.textFields["Title"].text, "Pick up the cake")
     app.navigationBars["Edit Task"].buttons["Cancel"].tap()
-    XCTAssertTrue(app.listChoice("Alex's").wait(for: \.isSelected, toEqual: true, timeout: 10))
+    XCTAssertTrue(app.listChoice("Alex's").waitForExistence(timeout: 10))
   }
 
   // Assigning a task offers every switch, and one of the person's own only those that remind them.

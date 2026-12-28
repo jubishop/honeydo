@@ -22,8 +22,9 @@ final class SettingsTests: XCTestCase {
     app.settingsChoice("Sam").tap()
     XCTAssertTrue(app.settingsChoice("Sam").wait(for: \.isSelected, toEqual: true, timeout: 10))
     app.closeSettings()
-    XCTAssertTrue(app.listChoice("Alex's").waitForExistence(timeout: 10))
     app.waitForTasks(["Book the dentist"])
+    app.show("Alex's")
+    app.waitForTasks(["Pick up the cake"])
   }
 
   @MainActor

@@ -13,10 +13,11 @@ struct ListModelTests {
       try household.receiveSams("Dentist")
       try household.receiveAssigned("Cake")
       let model = opened(household, by: .second)
-      #expect(model.choices.map(\.label) == ["Mine", "Alex's"])
-      #expect(model.person == .second)
+      #expect(model.titles.map(\.label) == ["My List", "Alex's List"])
+      #expect(model.person == .second && model.title == "My List")
       #expect(model.list?.open.map(\.title) == ["Dentist"])
       model.person = .owner
+      #expect(model.title == "Alex's List")
       #expect(model.list?.open.map(\.title) == ["Cake"])
       #expect(try model.assigner(of: household.task("Cake")) == "you")
       #expect(try model.assigner(of: household.task("Dentist")) == nil)

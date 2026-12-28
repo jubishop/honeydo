@@ -1,5 +1,26 @@
 import XCTest
 
+// An audit whose check threw, as when it ran out of time. XCTest's own error doesn't say which check
+// that was, and bin/check-ios reads the name here to tell whether a slow Mac explains the failure.
+struct AuditFailure: Error, CustomStringConvertible {
+  let check: String
+  let reason: String
+
+  var description: String { "The audit failed in its \(check) check: \(reason)" }
+}
+
+extension XCUIAccessibilityAuditType {
+  fileprivate var checkName: String {
+    switch self {
+    case .contrast: "contrast"
+    case .dynamicType: "Dynamic Type"
+    case .textClipped: "clipped-text"
+    case .hitRegion: "hit-region"
+    default: "other"
+    }
+  }
+}
+
 extension XCUIApplication {
   // Audits the screen for contrast, clipped text, hit regions, and Dynamic
   // Type, one check at a time: in the iOS 27 Simulator, Screenr's audits of
@@ -14,6 +35,9 @@ extension XCUIApplication {
   //
   // It passes over the Dynamic Type of a form's List label too: large text replaces that picker with
   // rows, whose label is another element, so the check no longer finds the one it began with.
+  //
+  // And it passes over that of the lists' title, which the navigation bar stops enlarging past the
+  // xxLarge text size, as it does its own titles.
   //
   // It passes over the contrast of what has scrolled beneath the navigation bar, which blurs it, or
   // partly off the screen.
@@ -36,11 +60,24 @@ extension XCUIApplication {
       {
         continue
       }
-      try performAccessibilityAudit(for: check) { issue in
+      try run(check) { issue in
         if self.passesOver(issue, pushedOff: pushedOff) { return true }
         self.report(issue)
         return false
       }
+    }
+  }
+
+  // Runs one check, and names it in the error of one that throws.
+  @MainActor
+  private func run(
+    _ check: XCUIAccessibilityAuditType,
+    _ handler: @escaping (XCUIAccessibilityAuditIssue) throws -> Bool
+  ) throws {
+    do {
+      try performAccessibilityAudit(for: check, handler)
+    } catch {
+      throw AuditFailure(check: check.checkName, reason: error.localizedDescription)
     }
   }
 
@@ -66,7 +103,7 @@ extension XCUIApplication {
   ) throws -> Bool {
     for _ in 0..<2 {
       var fails = false
-      try performAccessibilityAudit(for: check) { issue in
+      try run(check) { issue in
         if !self.passesOver(issue, pushedOff: pushedOff) { fails = true }
         return true
       }
@@ -80,11 +117,19 @@ extension XCUIApplication {
     guard let element = issue.element else { return false }
     switch issue.auditType {
     case .dynamicType:
-      return (pushedOff.contains(element.label) || element.label == "List")
-        && issue.compactDescription.contains("partially unsupported")
+      return issue.compactDescription.contains("partially unsupported")
+        && (pushedOff.contains(element.label) || element.label == "List" || isListTitle(element))
     case .contrast: return !showsAll(of: element)
     default: return false
     }
+  }
+
+  // Whether this is the title of the lists, not something below their bar with the same label.
+  @MainActor
+  private func isListTitle(_ element: XCUIElement) -> Bool {
+    guard ["My List", "Alex's List", "Sam's List"].contains(element.label) else { return false }
+    let bar = navigationBars[element.label]
+    return bar.exists && bar.frame.contains(element.frame)
   }
 
   @MainActor

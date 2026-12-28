@@ -76,8 +76,10 @@ public struct Turn: Hashable, Sendable {
 
 extension SyncRecord {
   // The dates as they were last written, which for a repeating task that nobody checked off since can
-  // be of a turn that has passed.
+  // be of a turn that has passed. A task in a project has none, even if someone gives it some while another
+  // person moves it there.
   public var writtenTurn: Turn {
+    guard projectID == nil else { return Turn() }
     var turn = Turn(start: Due(value(.start)), due: Due(value(.due)), notifyAt: integer(.notifyAt))
     guard case .schedule = repeats?.basis else { return turn }
     // The day it was moved from, and the dates it would have then, go with the date it was moved to. A
@@ -106,7 +108,8 @@ extension SyncRecord {
   // When that turn took over from a missed one, or nil when its dates are the ones last written.
   public func tookOver(at now: Date) -> Date? { repeats?.tookOver(from: writtenTurn, at: now) }
 
-  public var repeats: RepeatRule? { RepeatRule(value(.repeats)) }
+  // How the task repeats, which one in a project never does.
+  public var repeats: RepeatRule? { projectID == nil ? RepeatRule(value(.repeats)) : nil }
 
   public var history: History { History(value(.history)) ?? History() }
 
@@ -161,7 +164,7 @@ public struct History: Hashable, Sendable {
 
   // How many of the latest times can restore the dates the task had. Each takes much more room than
   // a time alone, which a task done every day for years has thousands of.
-  private static let undoable = 10
+  static let undoable = 10
 
   // Milliseconds since the Unix epoch, the latest last.
   public private(set) var done: [Int] = []

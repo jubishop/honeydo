@@ -3,6 +3,8 @@ import XCTest
 final class VoiceOverTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
+    // The first of these to run in a Simulator can wait minutes for VoiceOver, as `firstMove` says.
+    executionTimeAllowance = 25 * 60
   }
 
   // XCTest can't choose one of a row's actions, so HoneydoKit's tests cover what they do.
@@ -65,6 +67,24 @@ final class VoiceOverTests: XCTestCase {
     XCTAssertTrue(heard.contains { $0.contains("Uncheck Order seeds") }, "\(heard)")
     let actions = try voiceOver.actions(until: "Move to Top", in: app)
     XCTAssertEqual(actions, ["Remove", "Move Up", "Move to Top"])
+  }
+
+  // A double tap opens a project, whose tasks offer what a swipe and a drag do.
+  @MainActor
+  func testOpensAProjectAndOffersItsTasksActions() throws {
+    let app = XCUIApplication.honeydo(server: "sample-projects")
+    app.choose("Alex")
+    XCTAssertTrue(app.task("Open the cabin").waitForExistence(timeout: 10))
+
+    let voiceOver = try startVoiceOver()
+    var heard = try voiceOver.moveForward(to: "Open the cabin")
+    XCTAssertEqual(heard.last?.contains("Project, 1 of 3 done"), true, "\(heard)")
+    let edit = app.buttons["Edit Project"]
+    app.task("Open the cabin").doubleTap(until: edit, \.exists, is: true)
+    heard = try voiceOver.moveForward(to: "Sweep the porch")
+    XCTAssertTrue(heard.contains { $0.contains("Put Back Air out the rooms") }, "\(heard)")
+    let actions = try voiceOver.actions(until: "Move to Top", in: app)
+    XCTAssertEqual(actions, ["Delete", "Move Up", "Move to Top"])
   }
 
   // The title says which list shows and that it opens a menu, where a double tap switches lists.
@@ -165,11 +185,12 @@ extension XCUIElement {
 }
 
 extension XCUIVoiceOverService {
-  // The first move once VoiceOver is on. In a Simulator that booted lately, it isn't ready for up to a
-  // minute or so, which nothing tells of, and each move fails after some seconds without moving.
+  // The first move once VoiceOver is on. In a Simulator that booted lately, VoiceOver can't start until
+  // the voice service has, in the background, which took nine minutes on a busy Mac. Nothing tells of
+  // it, and each move fails after some seconds without moving. Starting VoiceOver again doesn't help.
   @MainActor
   private func firstMove() throws -> String {
-    let deadline = Date.now + 180
+    let deadline = Date.now + 15 * 60
     while true {
       do {
         return try moveForward().utterance

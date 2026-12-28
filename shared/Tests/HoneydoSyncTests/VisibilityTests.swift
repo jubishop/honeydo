@@ -122,6 +122,29 @@ struct VisibilityTests {
     #expect(home[.secondsOther].open(.second) == ["Gift"])
   }
 
+  // A task's person hides it as they choose its list again, while the other person moves it to theirs. Whichever
+  // comes later stands.
+  @Test(arguments: [(hide: 1, take: 2), (2, 1)])
+  func aTaskHiddenWithItsListGoesByTheLaterMove(minutes: (hide: Int, take: Int)) throws {
+    var home = Household()
+    home[.owners].add(Self.gift, "Gift", at: 0)
+    try home.sync()
+    home[.owners]
+      .write(
+        Self.gift,
+        at: minutes.hide,
+        [.list: .id(Person.owner.id), .markedPrivate: .bool(true)]
+      )
+    home[.seconds].take(Self.gift, at: minutes.take)
+    try home.sync()
+    let isHiddenLast = minutes.hide > minutes.take
+    #expect(home.server[Self.gift]?.isPrivate == isHiddenLast)
+    #expect(home.server[Self.gift]?.assigner == nil)
+    #expect(home[.owners].open(.owner) == (isHiddenLast ? ["Gift"] : []))
+    #expect(home[.seconds].tasks.isEmpty == isHiddenLast)
+    #expect(home[.seconds].open(.second) == (isHiddenLast ? [] : ["Gift"]))
+  }
+
   // Assigning a private task shows it to the person it goes to, and it can't be private again, even
   // once assigned back.
   @Test func anAssignedTaskStaysVisible() throws {

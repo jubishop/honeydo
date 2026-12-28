@@ -12,4 +12,7 @@ extension SyncLimits {
   // The most items that a phone adds to a checklist. The server takes twice as many, since two phones
   // can each add these before either hears of the other's.
   public static let checklist = 100
+  // The most tasks that a phone adds to a project. Two phones can each add these too, and a push still
+  // takes the project with all of them.
+  public static let projectTasks = 200
 }

@@ -1,3 +1,4 @@
+import AppSync
 import Foundation
 import HoneydoSync
 import Observation
@@ -6,6 +7,19 @@ import Observation
 @MainActor
 @Observable
 public final class TaskFormModel: Identifiable {
+  // Where a task goes: onto a list, or into a project.
+  public enum Place: Hashable, Sendable {
+    case list(Person)
+    case project(UUID)
+  }
+
+  // A list, with the projects on it that the task can go into.
+  public struct ListChoice: Identifiable, Equatable, Sendable {
+    public let id: Person
+    public let label: String
+    public let projects: [TaskItem.Project]
+  }
+
   // Where a new photo comes from.
   public enum PhotoSource: Sendable {
     case camera
@@ -20,6 +34,8 @@ public final class TaskFormModel: Identifiable {
   public private(set) var isOpeningPhoto = false
   // The task's photo on this phone, which shows until the person changes it.
   private var savedPhoto: TaskPhoto?
+  // The projects that are still to do, on both lists.
+  private var projects: [TaskItem]
   // Whether each of the task's saved items is checked off on this phone.
   var checks: [UUID: Bool] = [:]
   // The task being edited as the form opened, or nil for a new one.
@@ -43,18 +59,33 @@ public final class TaskFormModel: Identifiable {
     viewer: Viewer,
     task: TaskItem?,
     list: Person,
+    project: UUID? = nil,
+    projects: [TaskItem] = [],
     onClose: @escaping @MainActor () -> Void
   ) {
     self.household = household
     self.viewer = viewer
     self.task = task
-    original = task.map { TaskDraft($0, for: viewer.person) } ?? TaskDraft(list: list)
-    draft = original
+    self.projects = projects
+    var draft = task.map { TaskDraft($0, for: viewer.person) } ?? TaskDraft(list: list)
+    if task == nil { draft.project = project }
+    original = draft
+    self.draft = draft
     self.onClose = onClose
     if let task { follow(task) }
   }
 
   public var isNew: Bool { task == nil }
+
+  // Whether the form can still make a project of it, which one in a project can't become.
+  public var canChooseKind: Bool { isNew && !isInProject }
+
+  // Whether it goes into a project, where it has no dates and is private when the project is.
+  public var isInProject: Bool { draft.project != nil && !draft.isProject }
+
+  public var title: String {
+    (isNew ? "New " : "Edit ") + (draft.isProject ? "Project" : "Task")
+  }
 
   // Whether saving assigns the task to the other person.
   public var assigns: Bool {
@@ -64,10 +95,62 @@ public final class TaskFormModel: Identifiable {
   // Whether the task may go on either list, which one that is done has to be put back for.
   public var canChooseList: Bool { task?.isCompleted != true }
 
-  public var lists: [PersonChoice] { viewer.lists }
+  // Both lists, each with the projects on it that the task can go into, which a project itself can't.
+  public var lists: [ListChoice] {
+    viewer.lists.map { choice in
+      let projects = draft.isProject ? [] : projects(on: choice.person)
+      return ListChoice(id: choice.person, label: choice.label, projects: projects)
+    }
+  }
 
-  // Whose list the task goes on, as the form names it.
-  public var listLabel: String { viewer.label(of: draft.list) }
+  private func projects(on list: Person) -> [TaskItem.Project] {
+    var projects = projects.filter { $0.list == list && canTake($0) }
+      .map { TaskItem.Project(id: $0.id, title: $0.title) }
+    // Its own is there even when that is done.
+    if let own = task?.project, list == original.list,
+      !projects.contains(where: { $0.id == own.id })
+    {
+      projects.append(own)
+    }
+    return projects
+  }
+
+  // Whether the task fits in a project, and isn't one that the other person assigned, which nothing hides
+  // from them, when that is private.
+  private func canTake(_ project: TaskItem) -> Bool {
+    if project.id == original.project { return true }
+    return project.tasks.count < SyncLimits.projectTasks
+      && (!project.isPrivate || original.list != viewer.person || task?.assignedBy == nil)
+  }
+
+  public var place: Place {
+    get { isInProject ? draft.project.map(Place.project) ?? .list(draft.list) : .list(draft.list) }
+    set {
+      switch newValue {
+      case .list(let list): (draft.project, draft.list) = (nil, list)
+      case .project(let id):
+        guard let list = lists.first(where: { $0.projects.contains { $0.id == id } }) else {
+          return
+        }
+        (draft.project, draft.list) = (id, list.id)
+      }
+    }
+  }
+
+  // Where the task goes, as the form names that: whose list, or its project.
+  public var placeLabel: String {
+    let projects = lists.flatMap(\.projects)
+    return projects.first { isInProject && $0.id == draft.project }?.title
+      ?? viewer.label(of: draft.list)
+  }
+
+  // Whether a private task goes into a project that the other person sees.
+  public var becomesVisible: Bool {
+    guard isInProject, draft.project != original.project, draft.isPrivate,
+      let project = projects.first(where: { $0.id == draft.project })
+    else { return false }
+    return !project.isPrivate
+  }
 
   // Who assigned the task to the person, or nil when nobody did.
   public var assigner: String? {
@@ -76,9 +159,12 @@ public final class TaskFormModel: Identifiable {
   }
 
   // Whether the task can be hidden from the other person: only one on the person's own list, or that
-  // they are moving there, unless the other person assigned it to them.
+  // they are moving there, unless the other person assigned it, or a task in it, to them. One in a project
+  // is private when that is.
   public var canBePrivate: Bool {
-    draft.list == viewer.person && (original.list != viewer.person || task?.assignedBy == nil)
+    guard !isInProject, draft.list == viewer.person else { return false }
+    guard original.list == viewer.person, let task else { return true }
+    return ([task] + task.tasks).allSatisfy { $0.assignedBy == nil }
   }
 
   // What became of the task's past turns, the latest first.
@@ -246,8 +332,17 @@ public final class TaskFormModel: Identifiable {
   }
 
   // Follows the photo and the checks of the task being edited as `find` has them now, since a photo can
-  // arrive from the server, or either change on another phone, while the form is open.
-  func follow(_ find: (UUID) -> TaskItem?) {
+  // arrive from the server, or either change on another phone, while the form is open. So can the projects
+  // that it can go into, and one that is gone leaves the task on its list, hidden if the project was.
+  func follow(_ find: (UUID) -> TaskItem?, projects: [TaskItem]) {
+    let last = self.projects.first { $0.id == draft.project }
+    self.projects = projects
+    if case .project(let id) = place,
+      !lists.contains(where: { $0.projects.contains { $0.id == id } })
+    {
+      draft.project = nil
+      if last?.isPrivate == true { draft.isPrivate = true }
+    }
     guard let task, let now = find(task.id) else { return }
     follow(now)
   }

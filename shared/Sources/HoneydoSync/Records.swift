@@ -20,7 +20,7 @@ extension SyncRecord {
   // Whoever assigned the task to the person whose list it is on, or nil for one of that person's own,
   // which they may have moved there themselves.
   public var assigner: UUID? {
-    guard let assigner = id(.assignedBy), assigner != id(.list) else { return nil }
+    guard let assigner = id(.assignedBy), assigner != id(.list), !isHiddenOnList else { return nil }
     return assigner
   }
 
@@ -32,7 +32,17 @@ extension SyncRecord {
   // the person whose list it was on, made meanwhile, never hides it from that person.
   public var isPrivate: Bool {
     guard bool(.markedPrivate), assigner == nil else { return false }
-    return fields[.assignedBy].map { $0.clock == fields[.markedPrivate]?.clock } ?? true
+    return isHiddenOnList
+      || fields[.assignedBy].map { $0.clock == fields[.markedPrivate]?.clock } ?? true
+  }
+
+  // Whether the write that chose the list hid the task there too, after any name in `assignedBy`. Only the
+  // person whose list it is does both, so the mark is theirs, and the name is from a move before that.
+  private var isHiddenOnList: Bool {
+    guard bool(.markedPrivate), let choice = fields[.list]?.clock,
+      choice == fields[.markedPrivate]?.clock
+    else { return false }
+    return fields[.assignedBy].map { $0.clock < choice } ?? true
   }
 }
 
@@ -74,6 +84,16 @@ extension RecordType {
           ]
         )
       ),
+      // Whether it holds tasks of its own, in place of a checklist. Nothing changes that later.
+      .isProject: .mutable(.bool),
+      // The project that it is in, which has its own list and mark, and of which it has a copy. The least
+      // position comes first there.
+      .project: .mutable(.optional(.id)),
+      // What was checked off of it in the latest turns done of its project.
+      .turnChecks: .mutable(.object),
+      // The tasks that a project had when someone deleted it, which went with it. It counts only while it is
+      // from the same write as `deleted`.
+      .deletedTasks: .mutable(.idSet),
       .photo: .mutable(.optional(.photo)),
       // When it was completed, or null while it is open. Checking off a repeating task leaves it null,
       // but an older build does not.
@@ -114,6 +134,7 @@ extension RecordType {
       throw .invalidValue
     }
     if record.pushed.itemHistory == nil { throw .invalidValue }
+    if TurnChecks(record.pushed.value(.turnChecks)) == nil { throw .invalidValue }
   }
 }
 
@@ -136,6 +157,10 @@ extension FieldName {
   // An item's own fields, beside its position.
   public static let text: FieldName = "text"
   public static let done: FieldName = "done"
+  public static let isProject: FieldName = "isProject"
+  public static let project: FieldName = "project"
+  public static let turnChecks: FieldName = "turnChecks"
+  public static let deletedTasks: FieldName = "deletedTasks"
   public static let photo: FieldName = "photo"
   public static let completedAt: FieldName = "completedAt"
   public static let completedBy: FieldName = "completedBy"

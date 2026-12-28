@@ -42,7 +42,8 @@ final class DueTests: XCTestCase {
     // Without its time, a task is due that day, and without its date, whenever.
     tomorrow.edit("Call the plumber")
     try tomorrow.performHoneydoAudit(pushedOff: [
-      "Date", noon.formatted(.dateTime.month().day().year()), "Due Time", "Time", one, "Repeat",
+      "Due Date", "Date", noon.formatted(.dateTime.month().day().year()), "Due Time", "Time", one,
+      "Repeat",
       "Notify",
       "When it starts", "Add a start time to use this.", "When it's due", "At another time",
       "Private", "Sam can't see a private task.", "Delete Task",
@@ -98,7 +99,9 @@ extension XCUIApplication {
   @MainActor
   fileprivate func togglePicker(_ name: String) {
     let opens = datePickers.count == 0
-    buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch.tap()
+    let row = buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
+    reveal(row)
+    row.tap()
     if opens {
       XCTAssertTrue(datePickers.firstMatch.waitForExistence(timeout: 10))
     } else {

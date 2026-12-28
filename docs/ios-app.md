@@ -120,6 +120,19 @@ task. The agent chose how on 2026-12-26, for
   drags it, and a swipe removes it. VoiceOver offers both as actions of the item.
   While the form is open, it shows the checks that the other person makes, but
   their other changes to the items only once it opens again.
+- **A project's row** has the project's count, such as "1 of 3", and a chevron where a
+  checklist's count would be. A tap pushes `ProjectView`, whose top row says when the
+  project is due and opens its form, and whose other rows are the list's own. They
+  drag and swipe as there, and nothing sorts them. A project that is hidden, deleted,
+  or erased while it is open closes (agent, 2026-12-28, as are the next two, for
+  [jubishop/honeydo#77](https://github.com/jubishop/honeydo/issues/77)).
+- **The form's Task / Project switch** shows only for a new task that isn't being
+  added to a project. The List menu names each project beneath its list with a folder
+  symbol, and picking one takes the dates, Repeat, timed notifications, and Private
+  out of the form. A project itself can go only on a list.
+- **A task of a project** shows in the project alone, so a notification's tap opens the
+  project and then the task's form. A deleted one says "In" and its project's name in
+  Recently Deleted.
 - **Notification switches** sit under "Notify", or "Notify Sam" for a task on
   Sam's list, with "When it's done" under "Notify Me". "When it starts" and "When
   it's due" say so when the task lacks the time they need. Assigning a task back
@@ -286,6 +299,20 @@ out every date.
 - **`RepeatForm.swift`** holds what the form's Repeat section does, and
   `RepeatText.swift` its words.
 
+## Projects
+
+The [sync design](sync-design.md#projects--2026-12-28) says what a project and its
+tasks hold and what each action writes.
+
+- **`HeldTask`** is a task's record with those that say where it shows: the project it
+  is in, or a project's own tasks. Everything that reads or edits a task begins with
+  one, so a repeating project's turns, checks, and history work as a repeating task's.
+- **`Projects.swift`** decides where a task shows, and writes the copies of its project
+  that a task holds. `AppModel` writes those that differ whenever the database gets
+  any, as when the other person moved the project meanwhile.
+- **`ListModel.path`** holds the project that is open. Adding a task there puts it in
+  that project.
+
 ## Checklists
 
 The [sync design](sync-design.md#checklists--2026-12-26) says what an item holds
@@ -444,6 +471,7 @@ of:
 | --- | --- |
 | `accepting` | Accepts every edit and holds no other phone's tasks. |
 | `sample-tasks` | Does the same, and holds made-up tasks and a photo as if Sam's phone had sent them. |
+| `sample-projects` | Does the same, and holds made-up projects. |
 | `offline` | Can't be reached, since the phone has no connection. |
 | `update-required` | No longer serves this build. |
 
@@ -520,6 +548,12 @@ Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
     the last switches there. While any of that row shows, the smallest text size moves
     it off the screen, and the check then records it as clipped every time but
     reports it only sometimes, often naming no element (2026-12-27).
+- **VoiceOver's first start:** in a Simulator that booted lately, VoiceOver waits as it
+  starts for the voice service, `axassetsd`, which needs under a second of CPU time
+  but runs at background priority. On a busy Mac that took up to nine minutes, during
+  which each move fails, and starting VoiceOver again didn't help. So
+  `VoiceOverTests.swift` keeps trying its first move for 15 minutes, and gives each
+  test 25 (2026-12-28).
 - **Double taps for VoiceOver:** now and then a Simulator loses them, up to 14 in a
   row over a minute, even when a test first waits 3 seconds. The app gets the first
   tap's raw touch as well as VoiceOver's press, so a button dims but passes over the

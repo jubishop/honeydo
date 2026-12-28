@@ -244,6 +244,7 @@ private struct Payload: Encodable {
   ) {
     func name(_ field: FieldName) -> String { task.id(field).flatMap { names[$0] } ?? "" }
     let title = task.string(.title)
+    let what = task.isProject ? "project" : "task"
     let alert: APS.Alert
     switch kind {
     case .due:
@@ -256,11 +257,11 @@ private struct Payload: Encodable {
       alert = .init(title: title, body: "Reminder")
       aps.category = .reminder
     case .assigned:
-      alert = .init(title: "\(name(.assignedBy)) assigned you a task", body: title)
+      alert = .init(title: "\(name(.assignedBy)) assigned you a \(what)", body: title)
       aps.category = .assigned
       titleField = \.body
     case .done:
-      alert = .init(title: "\(name(.list)) finished a task", body: title)
+      alert = .init(title: "\(name(.list)) finished a \(what)", body: title)
       aps.category = .done
       titleField = \.body
     }

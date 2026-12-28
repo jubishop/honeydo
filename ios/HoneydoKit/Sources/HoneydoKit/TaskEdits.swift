@@ -38,6 +38,8 @@ public struct TaskDraft: Equatable, Sendable {
     var isTooLong: Bool { SyncText.trimmed(text).count > SyncLimits.item.upperBound }
   }
 
+  // Whether it is a project, which holds tasks in place of a checklist. Only a new one's can change.
+  public var isProject = false
   public var title = ""
   public var note = ""
   // Whose list it goes on. Another's than the task's assigns it.
@@ -52,7 +54,11 @@ public struct TaskDraft: Equatable, Sendable {
       (notifyWhenStarts, notifyWhenDue, notifyAt) = (others.whenStarts, others.whenDue, others.at)
     }
   }
-  // Whether to hide it from the other person, which a task assigned to them ignores.
+  // The project it goes into, which is on that list, or nil for the list itself. In one, a task has no
+  // dates, but the form keeps those it had, for picking a list again.
+  var project: UUID?
+  // Whether to hide it from the other person, which a task assigned to them ignores, and so does one in a
+  // project, which is private when its project is.
   public var isPrivate = false
   // `notifyWhenStarts` needs a start time, which leaves it off.
   public var start: Due? {
@@ -112,9 +118,11 @@ public struct TaskDraft: Equatable, Sendable {
 
   // What the form holds as this person opens a task in it.
   init(_ task: TaskItem, for person: Person) {
+    isProject = task.isProject
     title = task.title
     note = task.note
     list = task.list
+    project = task.project?.id
     isPrivate = task.isPrivate
     start = task.start
     due = task.due
@@ -161,9 +169,18 @@ public struct TaskDraft: Equatable, Sendable {
   // The same, with what else the form holds that saving would write.
   func settled(over original: TaskDraft) -> TaskDraft {
     var draft = self
-    let turn = turn(over: original)
-    (draft.movedFrom, draft.usual) = (turn.movedFrom, turn.usual)
-    draft.checklist = checklist.filter { !$0.isEmpty }
+    if isProject { draft.project = nil }
+    if draft.project == nil {
+      let turn = turn(over: original)
+      (draft.movedFrom, draft.usual) = (turn.movedFrom, turn.usual)
+    } else {
+      // Each date turns off the switch that needs it.
+      draft.repeats = nil
+      draft.turn = Turn()
+      // The project says that, whatever the form's switch did while a list was picked.
+      draft.isPrivate = original.isPrivate
+    }
+    draft.checklist = isProject ? [] : checklist.filter { !$0.isEmpty }
     for index in draft.checklist.indices {
       draft.checklist[index].text = SyncText.trimmed(draft.checklist[index].text)
       draft.checklist[index].row = draft.checklist[index].id
@@ -198,19 +215,24 @@ extension Household {
     try store.edit { edit in
       var values = draft.turn.values.filter { $0.value != .null }
       values[.title] = .string(draft.title)
-      values[.list] = .id(draft.list.id)
-      values[.position] = .string(
-        try positionOnTop(of: draft.list, startingAt: draft.start, in: edit)
-      )
+      if draft.isProject { values[.isProject] = .bool(true) }
       if !draft.note.isEmpty { values[.note] = .string(draft.note) }
       if let rule = draft.repeats { values[.repeats] = rule.value }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
       if draft.notifyWhenStarts { values[.notifyWhenStarts] = .bool(true) }
       if draft.notifyWhenDue { values[.notifyWhenDue] = .bool(true) }
-      if draft.list.id != edit.member {
-        values.merge(assignment(as: draft, in: edit)) { $1 }
-      } else if draft.isPrivate {
-        values[.markedPrivate] = .bool(true)
+      if let project = draft.project {
+        values.merge(try self.values(putting: nil, into: project, as: draft, in: edit)) { $1 }
+      } else {
+        values[.list] = .id(draft.list.id)
+        values[.position] = .string(
+          try positionOnTop(of: draft.list, startingAt: draft.start, in: edit)
+        )
+        if draft.list.id != edit.member {
+          values.merge(assignment(as: draft, in: edit)) { $1 }
+        } else if draft.isPrivate {
+          values[.markedPrivate] = .bool(true)
+        }
       }
       let task = SyncRecord(type: .task, id: UUID())
       edit.write(.task, task.id, values)
@@ -223,7 +245,9 @@ extension Household {
   func save(_ draft: TaskDraft, over original: TaskDraft, to id: UUID) throws {
     let draft = try draft.checked().settled(over: original)
     try store.edit { edit in
-      let (record, saved) = try held(id, in: edit)
+      let (held, saved) = try held(id, in: edit)
+      let record = held.record
+      let isMoved = draft.list != original.list || draft.project != original.project
       var values: [FieldName: FieldValue] = [:]
       // The dates of a missed turn that made way for the next are written nowhere, so an edit that
       // bears on any of them writes them all.
@@ -232,8 +256,13 @@ extension Household {
           || draft.list != original.list
       {
         values = saved.turn.values
-        keepMissedTurns(of: record, by: now, in: &edit)
-        uncheck(record, asOf: start, in: &edit)
+        try keepMissedTurns(of: held, by: now, in: &edit)
+        uncheck(held, asOf: start, in: &edit)
+      }
+      if isMoved, let project = held.project {
+        // What was checked off for the project's last turn doesn't count where the task goes either.
+        try keepMissedTurns(of: held, by: now, in: &edit)
+        if let start = project.tookOver(at: now) { uncheck(held, asOf: start, in: &edit) }
       }
       if draft.repeats != original.repeats { values[.repeats] = draft.repeats?.value ?? .null }
       // The day that a turn was moved from counts only while it is as new as the date, so each new date
@@ -274,21 +303,45 @@ extension Household {
         values[.notifyAt] = draft.notifyAt.map(FieldValue.integer) ?? .null
         values[.snoozedUntil] = .null
       }
-      if draft.list != original.list {
+      if isMoved, let project = draft.project {
+        // Its new project can be on a later turn than what was checked off of it.
+        keepChecks(of: held, in: &edit)
+        values.merge(try self.values(putting: held, into: project, as: draft, in: edit)) { $1 }
+      } else if isMoved {
         let start = draft.start == original.start ? saved.start : draft.start
         values[.position] = .string(
           try positionOnTop(of: draft.list, startingAt: start, in: edit)
         )
-        values[.list] = .id(draft.list.id)
-        values.merge(assignment(as: draft, in: edit)) { $1 }
+        // One that leaves a project stays on the list picked for it, though the other person moved the
+        // project meanwhile.
+        if held.project != nil { values[.list] = .id(draft.list.id) }
+        // A task that left a project may still have its copy of the list that the project was on before.
+        if draft.list != original.list || record.id(.list) != draft.list.id {
+          values[.list] = .id(draft.list.id)
+          values.merge(assignment(as: draft, in: edit)) { $1 }
+        } else if draft.list.id == edit.member, saved.assignedBy == nil {
+          values.merge([.markedPrivate: .bool(draft.isPrivate), .assignedBy: .id(edit.member)]) {
+            $1
+          }
+        }
+        if record.isProject {
+          let isPrivate = draft.list.id == edit.member && draft.isPrivate
+          copy(of: held, movedTo: draft.list, isPrivate: isPrivate, in: &edit)
+        }
       } else if draft.isPrivate != original.isPrivate, draft.list.id == edit.member,
         saved.list == draft.list
       {
         values[.markedPrivate] = .bool(draft.isPrivate)
-        // The mark on one that the person moved to their list counts only along with their name.
-        if record.fields[.assignedBy] != nil, saved.assignedBy == nil {
-          values[.assignedBy] = .id(edit.member)
+        if saved.assignedBy == nil {
+          values.merge(record.mark(draft.isPrivate, by: edit.member)) { $1 }
         }
+        copy(of: held, movedTo: nil, isPrivate: draft.isPrivate, in: &edit)
+      }
+      // One that shows on a list has the dates that the form shows there, whatever it was given while it
+      // named a project.
+      if draft.project == nil, record.projectID != nil, isMoved || held.project == nil {
+        values.merge(Self.dates(of: draft)) { $1 }
+        values[.project] = .null
       }
       // What later turns go on from counts only while it is as new as the dates it stands beside, so any
       // new one takes it along.
@@ -297,7 +350,12 @@ extension Household {
         values[.usual] = draft.turn.values[.usual]
       }
       if !values.isEmpty { edit.write(.task, id, values) }
-      if draft.checklist != original.checklist { keepMissedTurns(of: record, by: now, in: &edit) }
+      // The project's history has the titles of its tasks too.
+      if draft.checklist != original.checklist
+        || (held.project != nil && draft.title != original.title)
+      {
+        try keepMissedTurns(of: held, by: now, in: &edit)
+      }
       write(draft.checklist, over: original.checklist, to: record, in: &edit)
     }
   }
@@ -306,17 +364,18 @@ extension Household {
   // turn, and is put back on the last one that was done.
   func setCompleted(_ id: UUID, _ completed: Bool) throws {
     try store.edit { edit in
-      let (record, task) = try held(id, in: edit)
+      let (held, task) = try held(id, in: edit)
       if let rule = task.repeats, !task.isCompleted {
         if completed {
           let person = Person(id: edit.member)
-          try checkOff(record, by: rule, at: edit.now, completer: person, in: &edit)
+          try checkOff(held, by: rule, at: edit.now, completer: person, in: &edit)
         } else {
-          putBack(record, by: rule, in: &edit)
+          putBack(held, by: rule, in: &edit)
         }
         return
       }
       guard task.isCompleted != completed else { return }
+      if held.project != nil { try keepMissedTurns(of: held, by: now, in: &edit) }
       edit.write(.task, id, completed ? Self.completion(in: edit) : [.completedAt: .null])
     }
   }
@@ -326,11 +385,17 @@ extension Household {
     [.completedAt: .integer(edit.now), .completedBy: .id(edit.member)]
   }
 
-  // Deletes a task, which either person can then put back for a while.
+  // Deletes a task, which either person can then put back for a while. A project goes with all its tasks,
+  // which come back with it.
   func delete(_ id: UUID) throws {
     try store.edit { edit in
-      _ = try held(id, in: edit)
-      edit.write(.task, id, [.deleted: .bool(true), .deletedBy: .id(edit.member)])
+      let held = try held(id, in: edit).held
+      if held.project != nil { try keepMissedTurns(of: held, by: now, in: &edit) }
+      var values: [FieldName: FieldValue] = [
+        .deleted: .bool(true), .deletedBy: .id(edit.member),
+      ]
+      if held.record.isProject { values[.deletedTasks] = .idSet(Set(held.tasks.map(\.id))) }
+      edit.write(.task, id, values)
     }
   }
 
@@ -338,18 +403,23 @@ extension Household {
   // back by now stays as it is.
   func restore(_ id: UUID) throws {
     try store.edit { edit in
-      guard let record = try edit.fetch(.task, id) else { throw Failure.missing }
-      guard record.deleted else { return }
-      guard DeletedTask(record, holding: [], at: now) != nil else { throw Failure.missing }
+      guard let held = try fetchTask(id, in: edit.db) else { throw Failure.missing }
+      guard held.record.deleted else { return }
+      guard DeletedTask(held, holding: [], at: now) != nil else { throw Failure.missing }
       edit.write(.task, id, [.deleted: .bool(false)])
     }
   }
 
-  // Moves an open task to just before another on its list, or to the end for nil. One that another
-  // phone gave a later start meanwhile keeps the place it takes then.
+  // Moves an open task to just before another on its list, or any task to just before another of its
+  // project, or to the end for nil. One that another phone gave a later start meanwhile keeps the place it
+  // takes then.
   func move(_ id: UUID, before next: UUID?) throws {
     try store.edit { edit in
-      let moved = try held(id, in: edit).task
+      let (held, moved) = try held(id, in: edit)
+      if let project = held.project {
+        try move(id, before: next, in: project.id, in: &edit)
+        return
+      }
       guard !isAhead(moved.start) else { return }
       let shown = try list(of: moved.list, in: edit.db).open
       var tasks = shown.filter { $0.id != id }
@@ -374,6 +444,35 @@ extension Household {
     }
   }
 
+  private func move(
+    _ id: UUID,
+    before next: UUID?,
+    in project: UUID,
+    in edit: inout RecordEdit
+  ) throws {
+    guard let held = try fetchTask(project, in: edit.db) else { throw Failure.missing }
+    let shown = held.tasks.map(\.id)
+    var order = shown.filter { $0 != id }
+    var place = order.endIndex
+    if let next {
+      guard let index = order.firstIndex(of: next) else { throw Failure.missing }
+      place = index
+    }
+    order.insert(id, at: place)
+    guard order != shown else { return }
+    try keepMissedTurns(of: held, by: now, in: &edit)
+    var random = SystemRandomNumberGenerator()
+    let positions = held.tasks.map { ($0.id, $0.string(.position)) }
+    let keys = Position.placing(
+      [id],
+      in: order,
+      among: Dictionary(uniqueKeysWithValues: positions),
+      at: edit.clock.time,
+      using: &random
+    )
+    for (id, key) in keys { edit.write(.task, id, [.position: .string(key)]) }
+  }
+
   // Puts the open tasks with due dates on top of a person's list, the soonest first. Those due
   // together keep their order, as do the rest.
   func sortByDue(_ person: Person) throws {
@@ -388,18 +487,9 @@ extension Household {
     }
   }
 
-  // The task as the phone holds it now, with its record.
-  func held(_ id: UUID, in edit: RecordEdit) throws -> (record: SyncRecord, task: TaskItem) {
-    let photos = try HeldPhotos.addresses(edit.db)
-    guard let record = try edit.fetch(.task, id),
-      let task = TaskItem(record, holding: photos, at: now)
-    else { throw Failure.missing }
-    return (record, task)
-  }
-
   // What putting a task on another list writes beside its list and place, with every switch as the form
   // shows it. The person's name says that they assigned it or, on their own list, that it is theirs.
-  private func assignment(as draft: TaskDraft, in edit: RecordEdit) -> [FieldName: FieldValue] {
+  func assignment(as draft: TaskDraft, in edit: RecordEdit) -> [FieldName: FieldValue] {
     [
       .assignedBy: .id(edit.member),
       .markedPrivate: .bool(draft.list.id == edit.member && draft.isPrivate),
@@ -409,6 +499,15 @@ extension Household {
       .notifyNow: .bool(draft.notifyNow), .notifyWhenDone: .bool(draft.notifyWhenDone),
       .snoozedUntil: .null,
     ]
+  }
+
+  // Every date of a task, as the form shows them.
+  private static func dates(of draft: TaskDraft) -> [FieldName: FieldValue] {
+    draft.turn.values.merging([
+      .repeats: draft.repeats?.value ?? .null, .snoozedUntil: .null,
+      .notifyWhenStarts: .bool(draft.notifyWhenStarts),
+      .notifyWhenDue: .bool(draft.notifyWhenDue),
+    ]) { $1 }
   }
 
   // Keeps a new photo on this phone, to upload, and returns what the task's field becomes.

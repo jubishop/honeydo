@@ -74,6 +74,7 @@ public final class AppModel {
   @ObservationIgnored private var reported: Set<SyncProblem> = []
   @ObservationIgnored private var observation: AnyDatabaseCancellable?
   @ObservationIgnored private var completedRepeats: AnyDatabaseCancellable?
+  @ObservationIgnored private var unsettledProjects: AnyDatabaseCancellable?
 
   // Tests set what sync and the tries at the names wait by. `samplePicture` takes the place of the
   // photo library. `onPerson` gets whoever uses the phone, at launch and whenever that changes.
@@ -149,6 +150,11 @@ public final class AppModel {
       onError: { [weak self] error in self?.report(error) },
       onChange: { [weak self] tasks in self?.checkOff(tasks) }
     )
+    unsettledProjects = household.store.observe(
+      { db in try household.unsettledProjects(in: db) },
+      onError: { [weak self] error in self?.report(error) },
+      onChange: { [weak self] projects in self?.settle(projects) }
+    )
   }
 
   // Moves the person's repeating tasks to their next turns that something else completed as an ordinary
@@ -157,6 +163,17 @@ public final class AppModel {
     guard !completedRepeats.isEmpty else { return }
     do {
       try household.checkOffCompletedRepeats()
+    } catch {
+      report(error)
+    }
+  }
+
+  // Gives the tasks of these projects the list and mark that their project has, where the two people's edits
+  // left them apart.
+  private func settle(_ projects: [UUID]) {
+    guard !projects.isEmpty else { return }
+    do {
+      try household.settleProjects()
     } catch {
       report(error)
     }

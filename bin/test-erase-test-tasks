@@ -35,8 +35,8 @@ class EraseTestTasks(unittest.TestCase):
         self.add("OPEN", "Honeydo check: open", deleted=False)
         self.add("REAL", "Water the plants", deleted=True)
 
-    def add(self, task, title, deleted, feeds=("owner", "second")):
-        fields = {"title": {"value": title}, "deleted": {"value": deleted}}
+    def add(self, task, title, deleted, feeds=("owner", "second"), **others):
+        fields = {name: {"value": value} for name, value in {"title": title, "deleted": deleted, **others}.items()}
         self.db.execute("INSERT INTO records VALUES ('task', ?, ?)", (task, json.dumps(fields)))
         for feed in feeds:
             self.db.execute("UPDATE feeds SET head = head + 1 WHERE name = ?", (feed,))
@@ -67,6 +67,17 @@ class EraseTestTasks(unittest.TestCase):
             ("second", "OPEN", 2, 0), ("second", "REAL", 3, 0), ("second", "SHARED", 4, 1),
         ])
         self.assertEqual(heads, {"owner": 6, "second": 4})
+
+    def test_lists_the_tasks_that_went_with_their_project(self):
+        prefix = "Honeydo check: "
+        self.add("GONE", prefix + "trip", deleted=True, isProject=True, deletedTasks=["IN", "IN REAL"])
+        self.add("IN", prefix + "book", deleted=False, project="GONE")
+        self.add("IN REAL", "Pack", deleted=False, project="GONE")
+        self.add("LATER", prefix + "tent", deleted=False, project="GONE")
+        self.add("KEPT", prefix + "party", deleted=False, isProject=True, deletedTasks=["OUT"])
+        self.add("OUT", prefix + "cake", deleted=False, project="KEPT")
+        listed = [line.split()[0] for line in self.run_on_server().stdout.splitlines()]
+        self.assertEqual(listed, ["GONE", "IN", "PRIVATE", "SHARED"])
 
     def test_erases_nothing_when_a_task_is_not_a_deleted_test_task(self):
         before = self.state()

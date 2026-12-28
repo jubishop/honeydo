@@ -63,6 +63,8 @@ extension RecordType {
       .usual: .mutable(.optional(.object)),
       // When a repeating task was done, and what putting it back takes.
       .history: .mutable(.object),
+      // What was checked off in each of its turns.
+      .itemHistory: .mutable(.object),
       // Its checklist. The least position comes first.
       .checklist: .mutable(
         .items(
@@ -111,6 +113,7 @@ extension RecordType {
     if let history = record.pushed.fields[.history], History(history.value) == nil {
       throw .invalidValue
     }
+    if record.pushed.itemHistory == nil { throw .invalidValue }
   }
 }
 
@@ -128,6 +131,7 @@ extension FieldName {
   public static let movedFrom: FieldName = "movedFrom"
   public static let usual: FieldName = "usual"
   public static let history: FieldName = "history"
+  public static let itemHistory: FieldName = "itemHistory"
   public static let checklist: FieldName = "checklist"
   // An item's own fields, beside its position.
   public static let text: FieldName = "text"

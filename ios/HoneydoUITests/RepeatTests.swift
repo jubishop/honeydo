@@ -98,6 +98,29 @@ final class RepeatTests: XCTestCase {
     XCTAssertTrue(plants.wait(for: \.text, toEqual: "Due Tue, Dec 29, Repeats", timeout: 10))
     XCTAssertTrue(app.buttons["Completed (1)"].exists)
   }
+
+  // Each entry of the history unfolds the items that its turn had.
+  @MainActor
+  func testTheHistoryShowsWhatWasCheckedOff() throws {
+    let app = XCUIApplication.honeydo(
+      now: try XCTUnwrap(tuesdayNoon.date),
+      server: "sample-tasks"
+    )
+    app.choose("Alex")
+    app.openHistoryOfTheGarden()
+    let done = app.historyEntry("Dec 17, 2026")
+    let missed = app.historyEntry("Dec 14, 2026")
+    XCTAssertEqual(done.text, "2 of 3 done, collapsed")
+    XCTAssertEqual(missed.text, "1 of 2 done, not finished, collapsed")
+    XCTAssertFalse(app.staticTexts["Weed"].exists)
+    missed.tap()
+    XCTAssertTrue(
+      missed.wait(for: \.text, toEqual: "1 of 2 done, not finished, expanded", timeout: 10)
+    )
+    XCTAssertTrue(app.staticTexts["Weed"].exists)
+    XCTAssertEqual(done.text, "2 of 3 done, collapsed")
+    try app.performHoneydoAudit()
+  }
 }
 
 final class RepeatFormTests: XCTestCase {

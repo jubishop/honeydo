@@ -395,6 +395,20 @@ struct RepeatRuleTests {
     #expect(afterDone(1, .week).nextChange(from: turn, after: now) == nil)
   }
 
+  @Test func saysWhenATurnTookOverFromAMissedOne() {
+    let turn = Turn(due: on("2026-12-22"))
+    let (next, later) = (time("2026-12-29 00:00"), time("2027-01-05 00:00"))
+    let move = schedule(tuesdays, .move)
+    #expect(move.tookOver(from: turn, at: next - 1) == nil)
+    #expect(move.tookOver(from: turn, at: next) == next)
+    #expect(move.tookOver(from: turn, at: later - 1) == next)
+    #expect(move.tookOver(from: turn, at: later) == later)
+    #expect(move.tookOver(from: Turn(), at: later) == nil)
+    for rule in [schedule(tuesdays), schedule(tuesdays, .every), afterDone(1, .week)] {
+      #expect(rule.tookOver(from: turn, at: later) == nil)
+    }
+  }
+
   @Test(
     arguments: [
       schedule(.any, every: 999, .move), schedule(.week([1, 7]), .every),

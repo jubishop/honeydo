@@ -103,6 +103,9 @@ extension SyncRecord {
   // The dates the task has at a time.
   public func turn(at now: Date) -> Turn { repeats?.current(writtenTurn, at: now) ?? writtenTurn }
 
+  // When that turn took over from a missed one, or nil when its dates are the ones last written.
+  public func tookOver(at now: Date) -> Date? { repeats?.tookOver(from: writtenTurn, at: now) }
+
   public var repeats: RepeatRule? { RepeatRule(value(.repeats)) }
 
   public var history: History { History(value(.history)) ?? History() }

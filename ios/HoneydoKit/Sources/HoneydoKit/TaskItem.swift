@@ -24,6 +24,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   // When a repeating task was done, in milliseconds since the Unix epoch, the latest last. An ordinary
   // task has some once it no longer repeats.
   public let timesDone: [Int]
+  // What was checked off in each of its past turns.
+  let itemHistory: ItemHistory
   // In the order that either person gave it.
   public let checklist: [ChecklistItem]
   // Nil when it has none, or when it hasn't reached this phone yet.
@@ -50,7 +52,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   public var wasDone: Bool { repeats != nil && !timesDone.isEmpty }
 
   // How many times a repeating task was done, or nil when it never was.
-  public var timesDoneLabel: String? {
+  var timesDoneLabel: String? {
     switch timesDone.count {
     case 0: nil
     case 1: "Done 1 time"
@@ -66,9 +68,6 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     guard !checklist.isEmpty else { return nil }
     return "\(checklist.count(where: \.isChecked)) of \(checklist.count)"
   }
-
-  // When a repeating task was done, the latest first.
-  public var datesDone: [Date] { timesDone.reversed().map(Date.init(milliseconds:)) }
 
   var turn: Turn {
     Turn(start: start, due: due, notifyAt: notifyAt, movedFrom: movedFrom, usual: usual)
@@ -98,7 +97,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     repeats = rule
     countToDo = rule?.countToDo(from: written, at: now) ?? 1
     nextTurn = rule?.nextChange(from: written, after: now)
-    checklist = record.checklist
+    itemHistory = record.itemHistory(at: now) ?? ItemHistory()
+    checklist = record.checklist(at: now)
     let address = record.string(.photo)
     photo = photos.contains(address) ? .held(address) : nil
     completedAt = record.integer(.completedAt)

@@ -283,6 +283,12 @@ and what each action writes.
 - **`ChecklistForm.swift`** holds what the form's Checklist section does. Its
   `checks` are those of the saved items, which count at once and follow the
   database, while `TaskDraft` has the items as they will be saved.
+- **Return** passes the row being typed in on to the next item, and the finished one
+  gets a new row above it, so the keyboard never moves. Moving it to a new row took
+  about 80 milliseconds in a Release build on an M5 Pro, and lost letters typed
+  meanwhile. The field's text changes as the key arrives, since a change in
+  SwiftUI's next update mixed up letters typed before it (2026-12-27, for
+  [jubishop/honeydo#66](https://github.com/jubishop/honeydo/issues/66)).
 - **`Position`** gives items their keys, as it does tasks.
 
 ## Photos
@@ -411,6 +417,11 @@ of:
 with made-up ones, so iOS never asks a UI test for permission.
 `HONEYDO_NOTIFICATION_TAP` launches the app as if from a tap on the notification
 of the task with that ID.
+
+The test plan sets the server and the notifications for the app that hosts
+`HoneydoAppTests` too. A hosted test that lasted about a second had iOS ask for
+permission, and the alert kept every later UI test on that Simulator from starting
+(2026-12-27).
 
 `HONEYDO_ANIMATIONS=0` turns UIKit's animations off, since XCTest can
 [lose count of them](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md#toolchain-notes)

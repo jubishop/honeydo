@@ -21,6 +21,8 @@ public struct TaskDraft: Equatable, Sendable {
   // An item of the checklist.
   public struct Item: Identifiable, Equatable, Sendable {
     public let id: UUID
+    // The form's row that shows it, which Return passes on to the next item.
+    public internal(set) var row: UUID
     public var text: String
     // Whether it was checked off before it was saved. One that is saved already is checked off at once,
     // whatever becomes of the form.
@@ -28,6 +30,7 @@ public struct TaskDraft: Equatable, Sendable {
 
     init(id: UUID = UUID(), text: String = "") {
       self.id = id
+      row = id
       self.text = text
     }
 
@@ -163,6 +166,7 @@ public struct TaskDraft: Equatable, Sendable {
     draft.checklist = checklist.filter { !$0.isEmpty }
     for index in draft.checklist.indices {
       draft.checklist[index].text = SyncText.trimmed(draft.checklist[index].text)
+      draft.checklist[index].row = draft.checklist[index].id
     }
     return draft
   }

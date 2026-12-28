@@ -338,7 +338,10 @@ them, is there once:
   checks, by when each was made and which turn the task was on then. The first edit
   that would lose those checks, or change the items, writes the entry with it.
 - **A check that reaches the phone after that** still counts for the entry, by its
-  item's text, unless the item was reworded, removed, or checked again meanwhile.
+  item's text, unless the item was reworded, removed, or checked again meanwhile. It
+  is in no entry when the entry's items lack its own, such as one the other person
+  just added, or once someone checks off the task or edits its dates, which unchecks
+  every item.
 - **That write is on the clock of the `itemHistory` it adds to,** with its counter
   higher by the checks added. Both phones may write it, and the one that knows of
   more checks stays. A check-off that the phone hadn't heard of always wins over it,

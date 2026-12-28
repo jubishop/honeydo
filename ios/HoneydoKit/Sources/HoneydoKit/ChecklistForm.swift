@@ -81,18 +81,18 @@ extension TaskFormModel {
     draft.checklist.insert(item, at: place ?? draft.checklist.endIndex)
   }
 
-  // Moves an item as a drag reports it. SwiftUI can draw the rows around one it moves with each other's
-  // texts, but not the rows it replaces, so the items that this one passed take new ones. The row being
-  // typed in has to stay for the keyboard to, though, so an item that passes that takes a new one instead,
-  // which fades in.
+  // Moves an item as a drag reports it. SwiftUI can mix up the texts of rows after it moves one, but not
+  // after it replaces some, so those that the item passed take new rows. When one of them is being typed
+  // in, its row has to stay for the keyboard to, so the item takes a new row instead, which fades in.
   public func moveItem(at offsets: IndexSet, to place: Int, typingIn typed: UUID?) {
     let old = draft.checklist
     guard let (id, next) = Move.drag(from: offsets, to: place, in: old.map(\.id)) else { return }
     moveItem(id, before: next)
-    let moved = old.indices.filter { draft.checklist[$0].id != old[$0].id }
-    let passed = moved.filter { draft.checklist[$0].id != id }
-    let isTypedInPassed = passed.contains { draft.checklist[$0].row == typed }
-    for index in isTypedInPassed ? moved.filter({ !passed.contains($0) }) : passed {
+    let changed = old.indices.filter { draft.checklist[$0].id != old[$0].id }
+    let passesTyped = changed.contains {
+      draft.checklist[$0].id != id && draft.checklist[$0].row == typed
+    }
+    for index in changed where (draft.checklist[index].id == id) == passesTyped {
       draft.checklist[index].row = UUID()
     }
   }

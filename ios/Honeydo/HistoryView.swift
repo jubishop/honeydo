@@ -35,6 +35,7 @@ struct HistoryView: View {
 private struct HistoryEntryRow: View {
   let entry: HistoryEntry
   @State private var isUnfolded = false
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     if let count = entry.countLabel {
@@ -42,17 +43,23 @@ private struct HistoryEntryRow: View {
         Button {
           isUnfolded.toggle()
         } label: {
-          LabeledContent {
-            HStack(spacing: 12) {
-              time
-              Image(systemName: isUnfolded ? "chevron.up" : "chevron.down")
-                .imageScale(.small)
-                .foregroundStyle(Color.accentColor)
+          HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+              day.foregroundStyle(Color.primary)
+              Text(entry.isFinished ? count : "\(count) · Not finished")
+                .font(.subheadline)
+                .foregroundStyle(.muted)
+              // Beside the day, large text would leave it little room.
+              if typeSize.isAccessibilitySize { time }
             }
-          } label: {
-            day.foregroundStyle(Color.primary)
-            Text(entry.isFinished ? count : "\(count) · Not finished").foregroundStyle(.muted)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !typeSize.isAccessibilitySize { time }
+            Image(systemName: isUnfolded ? "chevron.up" : "chevron.down")
+              .imageScale(.small)
+              .foregroundStyle(Color.accentColor)
           }
+          .frame(minHeight: 44)
           .contentShape(.rect)
         }
         .buttonStyle(.borderless)

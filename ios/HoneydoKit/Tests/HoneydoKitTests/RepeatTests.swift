@@ -799,6 +799,30 @@ struct RepeatModelTests {
     await until { model.list?.open.first?.countLabel == "2 to do" }
   }
 
+  // On Friday, December 25, a turn of Tuesday the 15th and one of the 22nd are to do.
+  @Test(
+    arguments: [
+      (nil, "2026-12-15", "Tue, Dec 15 \u{00B7} 2 to do"),
+      ("2026-12-15", nil, "2 to do"),
+      ("2026-12-22", nil, nil),
+    ] as [(String?, String?, String?)]
+  )
+  func aRowTellsHowManyTurnsAreToDo(start: String?, due: String?, text: String?) throws {
+    try withHousehold { household, _ in
+      try household.addRepeating(
+        "Trash",
+        weekly([3], .every),
+        start: start.flatMap(on),
+        due: due.flatMap(on)
+      )
+      let model = ListModel(
+        household: household,
+        viewer: Viewer(person: .owner, names: testNames)
+      )
+      #expect(try model.dueAndCount(household.task("Trash")) == text)
+    }
+  }
+
   @Test func checksOffWhatSomethingElseCompleted() async throws {
     try await withApp(of: .owner) { app in
       try app.household.receiveAssigned(

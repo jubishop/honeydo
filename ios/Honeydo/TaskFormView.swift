@@ -10,6 +10,7 @@ struct TaskFormView: View {
   // The history, while it covers the form.
   @State private var path = NavigationPath()
   @FocusState private var editsTitle: Bool
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -50,6 +51,9 @@ struct TaskFormView: View {
               model.draft.title = title.split(whereSeparator: \.isNewline).joined(separator: " ")
               editsTitle = false
             }
+            // The list's choices are rows while the text is large. Once it isn't, this row would keep
+            // their height, unless it's a new one.
+            .id(typeSize.isAccessibilitySize)
           NoteField(model: model)
           if model.canChooseList {
             ChoicePicker(label: "List", selection: $model.place) { places }

@@ -59,7 +59,7 @@ final class ProjectTests: XCTestCase {
     XCTAssertTrue(app.switches["When it's done"].exists)
     try app.performHoneydoAudit(pushedOff: [
       warning, "Checklist", "Add Item", "Add Photo", "Notify Sam", "Right now", "Notify Me",
-      "When it's done",
+      "When it's done", "Delete Task",
     ])
     app.finishForm("Assign")
     app.waitForTasks(["Open the cabin"])

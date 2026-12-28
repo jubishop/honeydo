@@ -183,11 +183,12 @@ extension XCUIElement {
 }
 
 extension XCUIVoiceOverService {
-  // The first move once VoiceOver is on. In a Simulator that booted lately, it isn't ready for up to a
-  // minute or so, which nothing tells of, and each move fails after some seconds without moving.
+  // The first move once VoiceOver is on. In a Simulator that booted lately, it isn't ready for a while,
+  // over four minutes on a busy Mac, which nothing tells of, and each move fails after some seconds
+  // without moving. A test may take ten minutes in all.
   @MainActor
   private func firstMove() throws -> String {
-    let deadline = Date.now + 180
+    let deadline = Date.now + 420
     while true {
       do {
         return try moveForward().utterance

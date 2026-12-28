@@ -1,0 +1,157 @@
+import AppSync
+import AppSyncPhone
+import Foundation
+import GRDB
+import HoneydoSync
+
+// Where a task shows.
+enum Home {
+  case list
+  case project
+  // Its project went, or is hidden, and the task with it.
+  case nowhere
+}
+
+extension SyncRecord {
+  // Where this person's phone shows a task, by the project that it names, if the phone holds that. It
+  // follows from the two records alone, so both people's phones agree.
+  func home(in project: SyncRecord?, for person: Person) -> Home {
+    guard projectID != nil else { return .list }
+    guard let project, project.isProject, project.fields[.title] != nil,
+      project.fields[.list] != nil
+    else {
+      // The other person's own goes into the project that they hid, once their phone hears of it.
+      return assigner != nil || id(.list) == person.id ? .list : .nowhere
+    }
+    if project.deleted { return project.tasksDeletedAlong.contains(id) ? .nowhere : .list }
+    let isOwn = assigner == nil && id(.list) == project.id(.list)
+    return project.isPrivate && !isPrivate && !isOwn ? .list : .project
+  }
+}
+
+// What a task in a project has of it: a copy of whose list it is on and whether it is private, since the
+// server decides who may see a task from that task alone.
+extension Household {
+  // What putting a task into a project writes. Its dates go, and it comes last. `held` is the task, or nil
+  // for a new one.
+  func values(
+    putting held: HeldTask?,
+    into id: UUID,
+    as draft: TaskDraft,
+    in edit: RecordEdit
+  ) throws -> [FieldName: FieldValue] {
+    guard let project = try fetchTask(id, in: edit.db), project.record.isProject,
+      !project.record.deleted, project.record.integer(.completedAt) == nil,
+      let list = project.list
+    else { throw Failure.missingProject }
+    guard project.allTasks.count < SyncLimits.projectTasks else { throw Failure.fullProject }
+    var random = SystemRandomNumberGenerator()
+    let last = project.tasks.last?.string(.position) ?? ""
+    var values: [FieldName: FieldValue] = [
+      .project: .id(id),
+      .position: .string(Position.onTop(of: last, at: edit.clock.time, using: &random)[0]),
+    ]
+    for field in Turn.dates + [.movedFrom, .usual, .repeats, .snoozedUntil]
+    where held.map({ $0.record.value(field) != .null }) ?? false {
+      values[field] = .null
+    }
+    let isPrivate = project.record.isPrivate
+    if held?.record.id(.list) != list.id {
+      values[.list] = .id(list.id)
+      if held != nil || list.id != edit.member {
+        var draft = draft
+        (draft.list, draft.isPrivate) = (list, isPrivate)
+        values.merge(assignment(as: draft, in: edit)) { $1 }
+      } else if isPrivate {
+        values[.markedPrivate] = .bool(true)
+      }
+    } else if let held, list.id == edit.member {
+      if held.record.assigner == nil {
+        // At once, so one that goes into a private project leaves the other person's phone with nothing.
+        values.merge([.markedPrivate: .bool(isPrivate), .assignedBy: .id(list.id)]) { $1 }
+      } else if isPrivate {
+        throw Failure.missingProject
+      }
+    }
+    return values
+  }
+
+  // Gives the tasks of a project that someone moved, hid, or showed their copies of that, those deleted
+  // included. `list` is whose it goes to, or nil when it stays.
+  func copy(
+    of project: HeldTask,
+    movedTo list: Person?,
+    isPrivate: Bool,
+    in edit: inout RecordEdit
+  ) {
+    for task in project.allTasks {
+      if let list {
+        edit.write(.task, task.id, Self.copy(on: list, by: edit.member, isPrivate: isPrivate))
+      } else if task.assigner == nil {
+        edit.write(
+          .task,
+          task.id,
+          [.markedPrivate: .bool(isPrivate), .assignedBy: .id(edit.member)]
+        )
+      }
+    }
+  }
+
+  // What moving a project writes on each of its tasks. The project alone notifies anyone of that.
+  private static func copy(
+    on list: Person,
+    by mover: UUID,
+    isPrivate: Bool
+  ) -> [FieldName: FieldValue] {
+    [
+      .list: .id(list.id), .assignedBy: .id(mover), .markedPrivate: .bool(isPrivate),
+      .notifyNow: .bool(false), .notifyWhenDone: .bool(false),
+    ]
+  }
+
+  // The projects with tasks whose copies differ, as when one person adds a task while the other moves the
+  // project.
+  func unsettledProjects(in db: Database) throws -> [UUID] {
+    let ids = try String.fetchAll(
+      db,
+      sql: """
+        SELECT DISTINCT project FROM task WHERE project IS NOT NULL ORDER BY project
+        """
+    )
+    return try ids.compactMap(UUID.init(uuidString:))
+      .filter { id in
+        guard let project = try fetchTask(id, in: db), !project.record.deleted else { return false }
+        return project.allTasks.contains { $0.differs(from: project.record) }
+      }
+  }
+
+  // Gives those tasks the copies that their projects have.
+  func settleProjects() throws {
+    try store.edit(byPerson: false) { edit in
+      for id in try unsettledProjects(in: edit.db) {
+        guard let project = try fetchTask(id, in: edit.db), let list = project.list else {
+          continue
+        }
+        let isPrivate = project.record.isPrivate
+        for task in project.allTasks where task.differs(from: project.record) {
+          if task.id(.list) != list.id {
+            let mover = project.record.assigner ?? list.id
+            edit.write(.task, task.id, Self.copy(on: list, by: mover, isPrivate: isPrivate))
+          } else {
+            edit.write(
+              .task,
+              task.id,
+              [.markedPrivate: .bool(isPrivate), .assignedBy: .id(list.id)]
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+extension SyncRecord {
+  fileprivate func differs(from project: SyncRecord) -> Bool {
+    id(.list) != project.id(.list) || isPrivate != project.isPrivate
+  }
+}

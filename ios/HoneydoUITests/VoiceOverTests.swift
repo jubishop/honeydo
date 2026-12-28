@@ -67,6 +67,25 @@ final class VoiceOverTests: XCTestCase {
     XCTAssertEqual(actions, ["Remove", "Move Up", "Move to Top"])
   }
 
+  // A double tap opens a project, whose tasks offer what a swipe and a drag do.
+  @MainActor
+  func testOpensAProjectAndOffersItsTasksActions() throws {
+    let app = XCUIApplication.honeydo(server: "sample-projects")
+    app.choose("Alex")
+    XCTAssertTrue(app.task("Open the cabin").waitForExistence(timeout: 10))
+
+    let voiceOver = try startVoiceOver()
+    var heard = try voiceOver.moveForward(to: "Open the cabin")
+    XCTAssertEqual(heard.last?.contains("Project, 1 of 3 done"), true, "\(heard)")
+    let edit = app.buttons["Edit Project"]
+    app.task("Open the cabin").doubleTap(until: edit, \.exists, is: true)
+    heard = try voiceOver.moveForward(to: "Sweep the porch")
+    XCTAssertTrue(heard.contains { $0.contains("Edit Project") }, "\(heard)")
+    XCTAssertTrue(heard.contains { $0.contains("Put Back Air out the rooms") }, "\(heard)")
+    let actions = try voiceOver.actions(until: "Move to Top", in: app)
+    XCTAssertEqual(actions, ["Delete", "Move Up", "Move to Top"])
+  }
+
   // The title says which list shows and that it opens a menu, where a double tap switches lists.
   @MainActor
   func testSwitchesListsFromTheTitle() throws {

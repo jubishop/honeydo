@@ -177,7 +177,7 @@ struct ListModelTests {
       model.add()
       let other = try #require(model.form)
       #expect(other.assigns && !other.canBePrivate)
-      #expect(other.listLabel == "Sam's")
+      #expect(other.placeLabel == "Sam's")
       other.draft.title = "Trash"
       other.save()
       #expect(try household.open(.second) == ["Trash"])

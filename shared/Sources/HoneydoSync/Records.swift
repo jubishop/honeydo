@@ -74,6 +74,16 @@ extension RecordType {
           ]
         )
       ),
+      // Whether it holds tasks of its own, in place of a checklist. Nothing changes that later.
+      .isProject: .mutable(.bool),
+      // The project that it is in, which has its own list and mark, and of which it has a copy. The least
+      // position comes first there.
+      .project: .mutable(.optional(.id)),
+      // What was checked off of it in the latest turns done of its project.
+      .turnChecks: .mutable(.object),
+      // The tasks that a project had when someone deleted it, which went with it. It counts only while it is
+      // from the same write as `deleted`.
+      .deletedTasks: .mutable(.idSet),
       .photo: .mutable(.optional(.photo)),
       // When it was completed, or null while it is open. Checking off a repeating task leaves it null,
       // but an older build does not.
@@ -114,6 +124,7 @@ extension RecordType {
       throw .invalidValue
     }
     if record.pushed.itemHistory == nil { throw .invalidValue }
+    if TurnChecks(record.pushed.value(.turnChecks)) == nil { throw .invalidValue }
   }
 }
 
@@ -136,6 +147,10 @@ extension FieldName {
   // An item's own fields, beside its position.
   public static let text: FieldName = "text"
   public static let done: FieldName = "done"
+  public static let isProject: FieldName = "isProject"
+  public static let project: FieldName = "project"
+  public static let turnChecks: FieldName = "turnChecks"
+  public static let deletedTasks: FieldName = "deletedTasks"
   public static let photo: FieldName = "photo"
   public static let completedAt: FieldName = "completedAt"
   public static let completedBy: FieldName = "completedBy"

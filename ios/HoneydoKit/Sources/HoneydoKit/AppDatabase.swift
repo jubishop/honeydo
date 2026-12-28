@@ -95,6 +95,15 @@ public struct AppDatabase: Sendable {
       // Builds before this one skipped it in the tasks they pulled.
       try SyncTables.reconcile(in: db)
     }
+    migrator.registerMigration("projects") { db in
+      try SyncTables.addFields(
+        ["isProject": .integer, "project": .text, "turnChecks": .text, "deletedTasks": .text],
+        to: "task",
+        in: db
+      )
+      // Builds before this one skipped them in the tasks they pulled.
+      try SyncTables.reconcile(in: db)
+    }
     return migrator
   }
 }

@@ -151,7 +151,8 @@ extension SyncRecord {
     let today = rule?.day(of: turn(at: Date(milliseconds: now)))
     guard let rule, today != nil else {
       _ = remind(of: written, on: nil, until: nil)
-      if let time = integer(.snoozedUntil) {
+      // A task in a project has no times of its own.
+      if projectID == nil, let time = integer(.snoozedUntil) {
         remind(.snoozed, of: nil, at: time, resting: [.snoozedUntil])
       }
       return (sincePutBack(), nil)
@@ -180,6 +181,15 @@ extension SyncRecord {
     guard let deletion = fields[.deletedBy]?.clock.time, let putBack = fields[.deleted]?.clock.time
     else { return false }
     return deletion < time && time <= putBack
+  }
+
+  // Whether what completed a project's task was there before something cleared it, and so was told of then.
+  // Putting a repeating project back on its last turn gives its tasks back what they had.
+  fileprivate func isGivenBack(since before: SyncRecord?) -> Bool {
+    guard projectID != nil, let completion = integer(.completedAt),
+      let clearing = before?.fields[.completedAt]?.clock.time
+    else { return false }
+    return completion < clearing
   }
 
   // The turn that a notification of a repeating task is about, or nil for an ordinary task's.
@@ -227,7 +237,8 @@ extension Transaction {
     // the next phone to see it moves into the history without a second notification. Whoever assigned
     // the task isn't told of what they did themselves.
     let completions: [FieldName] = task.isCompleted ? [.completedAt, .history] : [.history]
-    if task.isLive, timesDone > timesBefore, task.bool(.notifyWhenDone),
+    if task.isLive, timesDone > timesBefore, !task.isGivenBack(since: before),
+      task.bool(.notifyWhenDone),
       task.completer?.id != assigner,
       completions.contains(where: { isNew($0) && isSinceAssigned($0) })
     {

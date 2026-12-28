@@ -1,7 +1,7 @@
 import HoneydoKit
 import SwiftUI
 
-// The form for a new task, or for one being edited, which also deletes it.
+// The form for a new task or project, or for one being edited, which also deletes it.
 struct TaskFormView: View {
   @Bindable var model: TaskFormModel
   @State private var question: DeletionQuestion?
@@ -28,6 +28,16 @@ struct TaskFormView: View {
       )
     ) {
       Form {
+        if model.canChooseKind {
+          Section {
+            Picker("Kind", selection: $model.draft.isProject) {
+              Text("Task").tag(false)
+              Text("Project").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+          }
+        }
         Section {
           // A field that wraps loses its name once it holds text, unless it has a label too.
           TextField("Title", text: $model.draft.title, axis: .vertical)
@@ -42,36 +52,21 @@ struct TaskFormView: View {
             }
           NoteField(model: model)
           if model.canChooseList {
-            ChoicePicker(label: "List", selection: $model.draft.list) {
-              ForEach(model.lists) { choice in
-                Text(choice.label).tag(choice.person)
-              }
-            }
+            ChoicePicker(label: "List", selection: $model.place) { places }
           } else {
-            detail("List", model.listLabel)
+            detail("List", model.placeLabel)
           }
           if let assigner = model.assigner { detail("From", assigner) }
           HistoryRow(model: model)
+        } footer: {
+          if model.becomesVisible {
+            Text("\(model.otherName) can see this project, so they will see this task too.")
+              .foregroundStyle(.muted)
+          }
         }
-        ChecklistSection(model: model) { scroll.scrollTo($0) }
+        if !model.draft.isProject { ChecklistSection(model: model) { scroll.scrollTo($0) } }
         TaskPhotoSection(model: model)
-        Section {
-          Toggle("Start Date", isOn: $model.hasStartDate)
-          if model.hasStartDate {
-            datePicker(.startDate, $model.startDate, in: model.startDates)
-            Toggle("Start Time", isOn: $model.hasStartTime)
-            if model.hasStartTime {
-              timePicker(.startTime, $model.startDate, in: model.startDates)
-            }
-          }
-          Toggle("Due Date", isOn: $model.hasDueDate)
-          if model.hasDueDate {
-            datePicker(.dueDate, $model.dueDate, in: model.dueDates)
-            Toggle("Due Time", isOn: $model.hasDueTime)
-            if model.hasDueTime { timePicker(.dueTime, $model.dueDate, in: model.dueDates) }
-          }
-        }
-        RepeatSection(model: model, openPicker: $openPicker)
+        if !model.isInProject { dates }
         reminders
         if model.assigns {
           Section {
@@ -84,7 +79,7 @@ struct TaskFormView: View {
           Section {
             Toggle("Private", isOn: $model.draft.isPrivate)
           } footer: {
-            Text("\(model.otherName) can't see a private task.")
+            Text("\(model.otherName) can't see a private \(kind.lowercased()).")
               .foregroundStyle(.muted)
           }
         }
@@ -93,7 +88,7 @@ struct TaskFormView: View {
             Button(role: .destructive) {
               question = model.deletion
             } label: {
-              Text("Delete Task").foregroundStyle(.danger)
+              Text("Delete \(kind)").foregroundStyle(.danger)
             }
             .deletionAlert($question, deleteTurn: model.deleteTurn, delete: model.delete)
           }
@@ -101,7 +96,7 @@ struct TaskFormView: View {
       }
       .tint(Color.accentColor)
       .historyDestination()
-      .navigationTitle(model.isNew ? "New Task" : "Edit Task")
+      .navigationTitle(model.title)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
@@ -125,45 +120,86 @@ struct TaskFormView: View {
     .interactiveDismissDisabled(model.hasChanges)
   }
 
-  // When to notify whoever's list the task goes on.
-  private var reminders: some View {
+  // Both lists, each with its projects beneath, which have a symbol to tell them from a list.
+  private var places: some View {
+    ForEach(model.lists) { list in
+      Section {
+        Text(list.label).tag(TaskFormModel.Place.list(list.id))
+        ForEach(list.projects) { project in
+          Label(project.title, systemImage: "folder").tag(TaskFormModel.Place.project(project.id))
+        }
+      }
+    }
+  }
+
+  private var kind: String { model.draft.isProject ? "Project" : "Task" }
+
+  // When it starts and is due, and how it repeats.
+  @ViewBuilder private var dates: some View {
     Section {
-      Toggle(isOn: $model.draft.notifyWhenStarts) {
-        Text("When it starts")
-        if !model.hasStartTime {
-          Text("Add a start time to use this.").foregroundStyle(.muted)
+      Toggle("Start Date", isOn: $model.hasStartDate)
+      if model.hasStartDate {
+        datePicker(.startDate, $model.startDate, in: model.startDates)
+        Toggle("Start Time", isOn: $model.hasStartTime)
+        if model.hasStartTime {
+          timePicker(.startTime, $model.startDate, in: model.startDates)
         }
       }
-      .disabled(!model.hasStartTime)
-      Toggle(isOn: $model.draft.notifyWhenDue) {
-        Text("When it's due")
-        if !model.hasDueTime {
-          Text("Add a due time to use this.").foregroundStyle(.muted)
+      Toggle("Due Date", isOn: $model.hasDueDate)
+      if model.hasDueDate {
+        datePicker(.dueDate, $model.dueDate, in: model.dueDates)
+        Toggle("Due Time", isOn: $model.hasDueTime)
+        if model.hasDueTime { timePicker(.dueTime, $model.dueDate, in: model.dueDates) }
+      }
+    }
+    RepeatSection(model: model, openPicker: $openPicker)
+  }
+
+  // When to notify whoever's list the task goes on. In a project, that is only at once.
+  @ViewBuilder private var reminders: some View {
+    if !model.isInProject || model.assigns {
+      Section {
+        if !model.isInProject { timedReminders }
+        if model.assigns {
+          Toggle("Right now", isOn: $model.draft.notifyNow)
         }
+      } header: {
+        header(model.notifyLabel)
       }
-      .disabled(!model.hasDueTime)
-      Toggle("At another time", isOn: $model.hasNotifyTime)
-      if model.hasNotifyTime {
-        PickerRow(
-          picker: .notifyTime,
-          label: "Time",
-          value: Text(
-            model.notifyTime,
-            format: .dateTime.weekday().month().day().hour().minute()
-          ),
-          openPicker: $openPicker
-        )
-        if openPicker == .notifyTime {
-          DatePicker("Time", selection: $model.notifyTime, in: model.earliestNotifyTime...)
-            .datePickerStyle(.wheel)
-            .labelsHidden()
-        }
+    }
+  }
+
+  @ViewBuilder private var timedReminders: some View {
+    Toggle(isOn: $model.draft.notifyWhenStarts) {
+      Text("When it starts")
+      if !model.hasStartTime {
+        Text("Add a start time to use this.").foregroundStyle(.muted)
       }
-      if model.assigns {
-        Toggle("Right now", isOn: $model.draft.notifyNow)
+    }
+    .disabled(!model.hasStartTime)
+    Toggle(isOn: $model.draft.notifyWhenDue) {
+      Text("When it's due")
+      if !model.hasDueTime {
+        Text("Add a due time to use this.").foregroundStyle(.muted)
       }
-    } header: {
-      header(model.notifyLabel)
+    }
+    .disabled(!model.hasDueTime)
+    Toggle("At another time", isOn: $model.hasNotifyTime)
+    if model.hasNotifyTime {
+      PickerRow(
+        picker: .notifyTime,
+        label: "Time",
+        value: Text(
+          model.notifyTime,
+          format: .dateTime.weekday().month().day().hour().minute()
+        ),
+        openPicker: $openPicker
+      )
+      if openPicker == .notifyTime {
+        DatePicker("Time", selection: $model.notifyTime, in: model.earliestNotifyTime...)
+          .datePickerStyle(.wheel)
+          .labelsHidden()
+      }
     }
   }
 
@@ -286,10 +322,8 @@ extension View {
     } actions: { question in
       if question.offersTurn {
         Button("Delete This One", role: .destructive, action: deleteTurn)
-        Button("Delete All", role: .destructive, action: delete)
-      } else {
-        Button("Delete Task", role: .destructive, action: delete)
       }
+      Button(question.button, role: .destructive, action: delete)
       Button("Cancel", role: .cancel) {}
     } message: { question in
       Text(question.message)

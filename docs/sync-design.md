@@ -37,7 +37,9 @@ for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48), and fr
 [keeping deleted ones](#deleted-tasks--2026-12-26), for
 [jubishop/honeydo#49](https://github.com/jubishop/honeydo/issues/49), and
 [checklists](#checklists--2026-12-26), for
-[jubishop/honeydo#47](https://github.com/jubishop/honeydo/issues/47). They
+[jubishop/honeydo#47](https://github.com/jubishop/honeydo/issues/47). It added
+[projects](#projects--2026-12-28) on 2026-12-28, for
+[jubishop/honeydo#77](https://github.com/jubishop/honeydo/issues/77). They
 rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -109,6 +111,10 @@ leave one person's private edits to be sent as the other.
 | `snoozedUntil` | When a snoozed notification repeats, or `null` | Not snoozed |
 | `deleted` | Boolean | Not deleted |
 | `deletedBy` | The person who deleted it | Not known |
+| `isProject` | Boolean | It is a task, not a [project](#projects--2026-12-28) |
+| `project` | The ID of the project it is in, or `null` | In none |
+| `turnChecks` | What was checked off of it in the last turns done of its project | Nothing known |
+| `deletedTasks` | On a project, the IDs of the tasks that were deleted along with it | None were |
 
 Times are in milliseconds since the Unix epoch.
 
@@ -151,6 +157,11 @@ through a merge.
 | Delete one turn of it | What checking it off writes, but `history`, `completedBy`, and in `itemHistory`, that turn |
 | Delete | `deleted: true`; `deletedBy`: oneself |
 | Put a deleted task back | `deleted: false`. The task returns to its old place |
+| Add to a project, or put into one | `project`; a `position` at its end; `private` as the project has it; for a task that was on the other list, what moving it writes too; and `null` for each date, `repeats`, and `snoozedUntil` that it had |
+| Take out of a project onto a list | `project: null`; `list`, a `position` on top, and `private` and `assignedBy`, as moving it writes them; and its dates as the form shows them |
+| Move, hide, or show a project | What a task writes, and on every task in it, `list`, `assignedBy`, and `private`, with `notifyNow` and `notifyWhenDone` off if it moved |
+| Check off a repeating project, put it back, or delete one turn of it | What a repeating task writes, and on every task in it, `completedAt`, `done` for every item, and `turnChecks`, as [its turns](#projects--2026-12-28) say |
+| Delete a project | What a task writes, and `deletedTasks` |
 | Drag | `position` |
 | Sort | `position`, for each open task with a due date that isn't still to start |
 | Snooze | `snoozedUntil` |
@@ -349,13 +360,116 @@ them, is there once:
 - **`history` decides which times there are.** An entry for another time, such as
   one that an older build put back, doesn't show, and a time without an entry, such
   as one that an older build added, shows without items.
-- **A phone leaves alone** an `itemHistory` that it can't read, as from a newer
-  build whose lists hold more than places of texts, such as items beneath others.
+- **A phone leaves alone** an `itemHistory` that it can't read, as a build from
+  before [projects](#projects--2026-12-28) does with one whose lists have items
+  beneath others.
 
 **Rejected:** keeping it in `history`, which a build from before this writes back
 without what it doesn't know, and an item for each turn in a
 [field of items](app-sync/README.md#items), whose IDs and clocks take several times
 the room.
+
+## Projects — 2026-12-28
+
+**Decision (agent):** A [project](product-brief.md#projects--2026-12-27) is a `task`
+with `isProject`, and each task in it is a `task` whose `project` names it. So a task
+that moves keeps its photo, its checklist, and what the other person changes
+meanwhile.
+
+**Copies:** a [feed](#what-each-phone-receives--2026-12-25) decides who may see a
+record from that record alone. So a task in a project has its own copy of the
+project's `list` and `private`, and in `assignedBy`, who assigned it.
+
+- **Going into a project** writes `project` and `private` at once, with `assignedBy`
+  for one that is its person's own. So a task that goes into a private project
+  reaches the other phone as a removal and nothing more.
+- **Moving, hiding, or showing a project** writes the copies of every task in it,
+  those that can still be [put back](#deleted-tasks--2026-12-26) included.
+- **The project's own record decides** whose list its tasks are on and whether they
+  are private. A phone that holds a task and its project, and finds that they differ,
+  as when the other person moved the project meanwhile, shows the task as the project
+  is, and writes the copies again. That write turns off "Right now", so it notifies
+  nobody.
+- **A project holds up to 200 tasks,** those that can still be put back included. Two
+  phones can each add that many apart, and the project with all of them still fits
+  in one push of 500 records. The server can't count them, since it checks a record
+  alone.
+
+**Where a task shows** that names a project follows from the two records, so both
+phones agree, whichever of them holds the project:
+
+| The project | The task shows |
+| --- | --- |
+| Is there | In it |
+| Is private, and the task is visible, from the other person or on their list | On its own `list` |
+| Was deleted, along with the task | Nowhere, until someone puts the project back |
+| Was deleted by someone who didn't have the task yet | On its own `list` |
+| Isn't on this phone, and the task is on its person's list or was assigned | On its own `list` |
+| Isn't on this phone, and the task is neither | Nowhere: the project was hidden, and its person's phone is about to hide the task too |
+
+**Dates:** a task whose `project` isn't `null` has no `start`, `due`, `notifyAt`,
+`snoozedUntil`, or `repeats`, whatever they hold, as when the other person sets one
+while the task goes into the project. So the server needs no other record to schedule
+nothing for it and leave it out of the badge. One that shows on its own list because
+its project is gone writes `project: null` with its next edit in the form.
+
+**Order:** the least `position` comes first, as in a
+[checklist](#checklists--2026-12-26), so tasks that two people add at the end settle
+as if they had been added in turn.
+
+**Deleting a project** writes `deletedTasks`, the IDs of the tasks in it, beside
+`deleted`, and nothing on the tasks. It counts only while it has the same clock. So one
+write takes the project and all its tasks, and one brings them back. A task that the
+other person moved out meanwhile stays where they put it, and one that they added or
+moved in meanwhile comes onto the list. Put back, the project has that one too.
+
+**Turns of a repeating project** are those of a
+[repeating task](#repeating-tasks--2026-12-26), whose checks are the `completedAt` of
+each task in it and the `done` of each of their items:
+
+- **Checking it off,** or deleting "This One", writes `completedAt: null` and
+  `done: false` on every task and item in it.
+- **When a missed turn moves,** nothing is written. A completion counts only if its
+  clock is no earlier than when the turn took over, as an item's check does.
+- **`turnChecks`,** on each task, holds what was checked off of it in each of the last
+  ten turns done, by the time that the turn was:
+  `{"turns": [{"done": 1798000000000, "completedAt": 1797990000000, "completedBy": "…", "checked": ["…"]}]}`.
+  Putting the project back writes that again. On the project's record, the IDs of
+  every item in it could pass the push limit.
+- **The history** is the project's
+  [`itemHistory`](#what-was-checked-off--2026-12-27), whose lists hold a task with
+  items as its text and theirs, `[3, [4, 5]]`. The digits then go down the list,
+  each task before its items. A build from before projects leaves such a history
+  alone.
+- **An edit to a task in it** that would lose what tells of a turn that made way, such
+  as its first check in the new one, a new title, or moving it out, first writes that
+  turn's entry on the project, in the same edit.
+
+**While one phone adds or moves a task into a project,** the other, offline:
+
+| Meanwhile, the project was | Outcome |
+| --- | --- |
+| Moved to the other list | The task is in it there |
+| Hidden, and the task is its person's own | In it, and hidden. If the other phone got the task first, it shows it nowhere, and drops it once a phone of the project's person has synced |
+| Hidden, and the other person added the task | On the list of the project's person, visible to both, since an assigned task is never private |
+| Moved to the other list and hidden there | On the list that the project was on |
+| Completed | In it, still to do. The project stays in Completed, and its count says that a task is left |
+| Checked off, when it repeats | In it, for the next turn |
+| Deleted | On the list |
+
+A task that one person takes out of a project while the other moves the project
+goes to the list that the later of them picked. One put into two projects goes into
+the one picked last.
+
+**Rejected:**
+
+- **A list of tasks on the project's record,** which could say that a private task is
+  there, and where two people's moves would have to agree on two records.
+- **`deleted` on each task of a deleted project,** which would also delete one that the
+  other person moved out meanwhile.
+- **Having the server fix the copies,** since it makes no clocks. The accepted cost is
+  that a task added to a project, while another phone of the same person hides it, can
+  reach the other person's phone for a moment, which doesn't show it.
 
 ## Deleted tasks — 2026-12-26
 
@@ -542,7 +656,8 @@ goes at once is when the server took the push.
   its written turn's.
 - **"Done" comes once for each time done.** A push tells of it when the task has
   been done more times than before, by a write since it was assigned. So moving an
-  older build's `completedAt` into the history tells nobody again.
+  older build's `completedAt` into the history tells nobody again. Nor does putting
+  a repeating project back, which gives its tasks back what completed them.
 - **Waking:** the sender sleeps until the next time in either table, the next
   midnight on any registered phone, or a commit.
 
@@ -618,8 +733,8 @@ reminder before the snooze.
 | Due | The task's | "Due now", or "Overdue" when over 10 minutes late | `REMINDER` | Done, In an hour, Tomorrow at 8:00 AM |
 | Start | The task's | "Starts now", or "Started" when over 10 minutes late | `REMINDER` | The same |
 | Chosen or snoozed | The task's | "Reminder" | `REMINDER` | The same |
-| Assigned | "*Name* assigned you a task" | The task's title | `ASSIGNED` | Done |
-| Done | "*Name* finished a task" | The task's title | `DONE` | None |
+| Assigned | "*Name* assigned you a task", or "a project" | The task's title | `ASSIGNED` | Done |
+| Done | "*Name* finished a task", or "a project" | The task's title | `DONE` | None |
 
 It holds nothing else of the task. The title is cut to fit APNs' 4 KB, and Apple
 can read it, since hiding it takes an app extension, which

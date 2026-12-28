@@ -70,10 +70,11 @@ private struct HistoryEntryRow: View {
         )
         if isUnfolded {
           ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
-            ChecklistItemLabel(text: item.text, isChecked: item.isChecked)
-              .accessibilityElement(children: .ignore)
-              .accessibilityLabel(item.text)
-              .accessibilityValue(item.isChecked ? "Checked" : "Not checked")
+            HistoryItemRow(item: item)
+            // Those of a project's task.
+            ForEach(Array(item.items.enumerated()), id: \.offset) { _, item in
+              HistoryItemRow(item: item).padding(.leading, 32)
+            }
           }
           .padding(.leading, 32)
         }
@@ -99,6 +100,17 @@ private struct HistoryEntryRow: View {
   private var spokenDate: Text {
     entry.isFinished
       ? Text(entry.date, format: .dateTime.month().day().year().hour().minute()) : day
+  }
+}
+
+private struct HistoryItemRow: View {
+  let item: ItemHistory.Item
+
+  var body: some View {
+    ChecklistItemLabel(text: item.text, isChecked: item.isChecked)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(item.text)
+      .accessibilityValue(item.isChecked ? "Checked" : "Not checked")
   }
 }
 

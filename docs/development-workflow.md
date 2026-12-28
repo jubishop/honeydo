@@ -270,8 +270,8 @@ each title with "Honeydo check: ". Afterward:
 1. Delete the tasks in the app and let it sync. They would stay in that person's
    Recently Deleted for 30 days, so erase them from the server and every phone:
    `bin/erase-test-tasks root@<knight's tailnet address>` lists the deleted tasks
-   with such a title, and with their IDs added, erases them. It refuses any other
-   task.
+   with such a title, those that went with their project included, and with their
+   IDs added, erases them. It refuses any other task.
 2. Send `DELETE /v1/devices/<install ID>`, whose ID is `phoneID` in the app's
    `syncState` table, or the server goes on sending that person's notifications to
    the Simulator.

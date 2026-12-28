@@ -51,7 +51,7 @@ struct TestLaunchTests {
       names = nil
     }
     switch server {
-    case .accepting, .sampleTasks:
+    case .accepting, .sampleTasks, .sampleProjects:
       #expect(outcome == .synced)
       #expect(names == testNames)
     case .offline: #expect(outcome == .offline && names == nil)
@@ -59,13 +59,17 @@ struct TestLaunchTests {
       #expect(outcome == .updateRequired(minimumBuild: 1_000_000) && names == nil)
     }
     let holdsSamples = server == .sampleTasks
-    #expect(try household.open(.owner) == (holdsSamples ? ["Pick up the cake"] : []))
-    #expect(try household.open(.second) == (holdsSamples ? ["Book the dentist"] : []))
+    let holdsProjects = server == .sampleProjects
+    let cabin = holdsProjects ? ["Open the cabin"] : []
+    #expect(try household.open(.owner) == (holdsSamples ? ["Pick up the cake"] : cabin))
+    let trip = holdsProjects ? ["Beach trip"] : []
+    #expect(try household.open(.second) == (holdsSamples ? ["Book the dentist"] : trip))
     #expect(try household.upcoming(.second) == (holdsSamples ? ["Plan the garden"] : []))
     #expect(try household.completed(.second) == (holdsSamples ? ["Return the drill"] : []))
     #expect((photo == .moved) == holdsSamples)
-    let photos = try (household.list(.owner).open + household.list(.second).open).map(\.photo)
-    #expect(photos.allSatisfy { $0 != nil } && photos.count == (holdsSamples ? 2 : 0))
+    let photos = try (household.list(.owner).open + household.list(.second).open)
+      .compactMap(\.photo)
+    #expect(photos.count == (holdsSamples ? 2 : 0))
   }
 
   @Test func freshDataEmptiesTheDatabase() throws {

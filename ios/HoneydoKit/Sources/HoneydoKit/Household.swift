@@ -15,6 +15,10 @@ public struct Household: Sendable {
     case missing
     // The same of an item of its checklist.
     case missingItem
+    // The project that a task was to go into was deleted or completed, or hides what the task can't.
+    case missingProject
+    // It has as many tasks as one can.
+    case fullProject
 
     public var errorDescription: String? {
       switch self {
@@ -23,6 +27,8 @@ public struct Household: Sendable {
       case .invalidItem: "An item of that checklist is too long."
       case .missing: "That task is no longer there."
       case .missingItem: "That item is no longer there."
+      case .missingProject: "That project is no longer there."
+      case .fullProject: "That project has no room for another task."
       }
     }
   }

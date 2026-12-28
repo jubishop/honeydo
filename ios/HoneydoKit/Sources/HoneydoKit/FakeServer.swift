@@ -72,6 +72,10 @@ private struct NamingTransport: HTTPTransport {
 // completed, and one that starts in three days, with a checklist, on their own list. The first two have
 // the same photo.
 enum SampleTasks {
+  // The completed one's. Nobody can ever own a domain under `.example`.
+  private static let noteWithLinks =
+    "https://toolshed.example/drills\ndesk@toolshed.example\nBefore noon"
+
   static func records(at now: Int) -> [SyncRecord] {
     let hour = 3_600_000
     let photo = FieldValue.string(PhotoAddress.of(SamplePicture.ofTask))
@@ -93,8 +97,8 @@ enum SampleTasks {
       (
         .second,
         [
-          .title: .string("Return the drill"), .completedAt: .integer(now - hour),
-          .completedBy: .id(Person.owner.id),
+          .title: .string("Return the drill"), .note: .string(noteWithLinks),
+          .completedAt: .integer(now - hour), .completedBy: .id(Person.owner.id),
         ]
       ),
       (

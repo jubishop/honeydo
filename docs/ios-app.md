@@ -450,10 +450,11 @@ and then wait a minute at each step.
 
 ## Run the Dev app
 
-Use a Simulator of your own rather than one another checkout may have booted:
+Use a [muted Simulator of your own](ios-app/README.md#simulators-of-your-own)
+rather than one another checkout may have booted:
 
 ```sh
-udid=$(xcrun simctl create honeydo-dev "iPhone 18 Pro")
+udid=$(bin/new-simulator honeydo-dev)
 xcrun simctl boot "$udid"
 open -a Simulator
 env -u SDKROOT xcodebuild build -project ios/Honeydo.xcodeproj \

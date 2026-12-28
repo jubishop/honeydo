@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Erase deleted test tasks from production, so they leave both people's Recently Deleted before their 30 days end.
+
+Usage: bin/erase-test-tasks SSH_HOST [ID...]
+
+Without an ID, it lists the test tasks it could erase and changes nothing. It never touches a task that isn't deleted
+or whose title doesn't begin with "Honeydo check: ". SSH_HOST is root at the server's tailnet address.
+
+Each phone erases its copy on its next pull, from the removal that the server puts in its person's feed. Only a backup
+can bring an erased task back. See docs/development-workflow.md#trying-a-release-build-against-production.
+"""
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+
+DATABASE = "/var/lib/honeydo/honeydo.sqlite"
+PREFIX = "Honeydo check: "
+
+
+def test_tasks(db):
+    """Return the title of each deleted test task by its ID."""
+    titles = {}
+    for task, text in db.execute("SELECT id, fields FROM records WHERE type = 'task' ORDER BY id"):
+        fields = json.loads(text)
+        title = fields.get("title", {}).get("value") or ""
+        if title.startswith(PREFIX) and fields.get("deleted", {}).get("value") is True:
+            titles[task] = title
+    return titles
+
+
+def erase(db, tasks):
+    """Delete the tasks' records, and replace each with its removal in every feed that carries it."""
+    for task in tasks:
+        feeds = db.execute("SELECT feed FROM entries WHERE type = 'task' AND id = ? AND removed = 0", (task,)).fetchall()
+        for (feed,) in feeds:
+            db.execute("UPDATE feeds SET head = head + 1 WHERE name = ?", (feed,))
+            db.execute("UPDATE entries SET removed = 1, seq = (SELECT head FROM feeds WHERE name = feed) "
+                       "WHERE feed = ? AND type = 'task' AND id = ?", (feed, task))
+        db.execute("DELETE FROM records WHERE type = 'task' AND id = ?", (task,))
+
+
+def run(path, tasks):
+    """List the test tasks in the database at `path`, or erase those given, all or none."""
+    db = sqlite3.connect(f"file:{path}?mode={'rw' if tasks else 'ro'}", uri=True, isolation_level=None)
+    if not tasks:
+        for task, title in test_tasks(db).items():
+            print(task, title)
+        return
+    # The server, which has the database open too, moves its log into it.
+    db.execute("PRAGMA wal_autocheckpoint = 0")
+    db.execute("BEGIN IMMEDIATE")
+    titles = test_tasks(db)
+    if others := [task for task in tasks if task not in titles]:
+        db.execute("ROLLBACK")
+        raise SystemExit(f"Erased nothing, since these aren't deleted test tasks: {', '.join(others)}")
+    erase(db, tasks)
+    db.execute("COMMIT")
+    for task in tasks:
+        print("Erased", task, titles[task])
+
+
+def main(arguments):
+    if arguments[:1] == ["--on-server"]:
+        run(arguments[1], arguments[2:])
+    elif not arguments or arguments[0].startswith("-"):
+        print(__doc__.strip())
+        raise SystemExit(0 if arguments in (["-h"], ["--help"]) else 2)
+    else:
+        host, *tasks = arguments
+        # The server runs this same file, as the user that owns the database.
+        command = ["ssh", host, "runuser", "-u", "honeydo", "--", "python3", "-I", "-", "--on-server", DATABASE]
+        raise SystemExit(subprocess.run([*command, *dict.fromkeys(task.upper() for task in tasks)],
+                                        input=Path(__file__).read_bytes()).returncode)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

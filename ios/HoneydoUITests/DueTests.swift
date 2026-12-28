@@ -78,7 +78,7 @@ final class DueTests: XCTestCase {
     app.flip("Due Time")
     // The note is above what flipping the switch scrolled to.
     app.swipeDown()
-    app.textFields["Note"].tap()
+    app.note.tap()
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
     app.togglePicker("Time")
     app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "10")

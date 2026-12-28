@@ -1,8 +1,10 @@
 #!/bin/sh
-# Run the application checks, which bin/check --full calls after the foundation checks. On a Mac, bin/check-ios checks
-# every Swift part. A host without Xcode, such as Linux in GitHub Actions, can't check the formatting or the iPhone app,
-# so it runs only the shared package's and the server's tests.
+# Run the application checks, which bin/check --full calls after the foundation checks: the test of
+# bin/erase-test-tasks, then the Swift checks. On a Mac, bin/check-ios checks every Swift part. A host without Xcode,
+# such as Linux in GitHub Actions, can't check the formatting or the iPhone app, so it runs only the shared package's
+# and the server's Swift tests.
 set -eu
+bin/test-erase-test-tasks
 if command -v xcodebuild >/dev/null; then
   exec bin/check-ios --reuse
 fi

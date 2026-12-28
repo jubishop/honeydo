@@ -40,8 +40,7 @@ struct TaskFormView: View {
               model.draft.title = title.split(whereSeparator: \.isNewline).joined(separator: " ")
               editsTitle = false
             }
-          TextField("Note", text: $model.draft.note, axis: .vertical)
-            .accessibilityLabel("Note")
+          NoteField(model: model)
           if model.canChooseList {
             ChoicePicker(label: "List", selection: $model.draft.list) {
               ForEach(model.lists) { choice in

@@ -257,6 +257,11 @@ public final class TaskFormModel: Identifiable {
     for item in now.checklist { checks[item.id] = item.isChecked }
   }
 
+  // Says that nothing on the phone could open a link in the note.
+  public func failed(toOpen link: NoteLink) {
+    failure = "\(link.text) couldn't be opened."
+  }
+
   // Whether closing the form would lose something, as a picture that is still being read.
   public var hasChanges: Bool { draft.settled(over: original) != original || isOpeningPhoto }
 

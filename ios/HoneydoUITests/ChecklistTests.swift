@@ -83,7 +83,7 @@ final class ChecklistFormTests: XCTestCase {
     let app = XCUIApplication.honeydo()
     app.choose("Alex")
     app.startTask("Pack for the beach")
-    app.textFields["Note"].tap()
+    app.note.tap()
     app.typeText("One\nTwo\nThree\nFour\nFive")
     let item =
       "Sunscreen, the big bottle from the cabinet in the hall, and the small one for the car"

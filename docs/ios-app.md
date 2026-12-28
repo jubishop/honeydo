@@ -91,6 +91,12 @@ task. The agent chose how on 2026-12-26, for
   and "If one is missed", become rows beneath their label, since a menu's button
   would cut a long choice short (agent, 2026-12-27, for
   [jubishop/honeydo#61](https://github.com/jubishop/honeydo/issues/61)).
+- **Links in the note** are underlined in the accent color, and a long press on one
+  puts the cursor there. VoiceOver offers to open each as an action of the note,
+  and a double tap edits the note. The form says when nothing on the phone could
+  open one, such as an email address with no app for it. SwiftUI's own field shows
+  no links, so `NoteField.swift` uses UIKit's (agent, 2026-12-27, for
+  [jubishop/honeydo#75](https://github.com/jubishop/honeydo/issues/75)).
 - **A photo** shows whole in the form, where a tap opens it full screen to zoom,
   and as a small square, filled, beside the task's title. The form's photo menu
   takes, picks, replaces, or removes it (agent, 2026-12-26, for

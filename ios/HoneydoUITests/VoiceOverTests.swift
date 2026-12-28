@@ -69,12 +69,52 @@ final class VoiceOverTests: XCTestCase {
     XCTAssertEqual(actions, ["Remove", "Move Up", "Move to Top"])
   }
 
+  // A double tap edits the note, though VoiceOver taps its start, where a web address is. A hosted test
+  // covers what the actions do.
+  @MainActor
+  func testOffersANotesLinksAndEditsIt() throws {
+    let app = XCUIApplication.honeydo(server: "sample-tasks")
+    app.choose("Alex")
+    app.show("Sam's")
+    app.buttons["Completed (1)"].tap()
+    app.edit("Return the drill")
+
+    let voiceOver = try startVoiceOver()
+    let heard = try voiceOver.moveForward(to: "Note")
+    XCTAssertEqual(heard.last?.contains("Before noon"), true, "\(heard)")
+    let address = "Open https://toolshed.example/drills"
+    let actions = try voiceOver.actions(until: address, in: app)
+    XCTAssertEqual(actions, [address, "Open desk@toolshed.example"])
+    app.note.doubleTap(until: app.keyboards.firstMatch, \.exists, is: true)
+    XCTAssertEqual(app.state, .runningForeground)
+  }
+
   @MainActor
   private func startVoiceOver() throws -> XCUIVoiceOverService {
     let voiceOver = XCUIDevice.shared.voiceOverService
     addTeardownBlock { @MainActor in try voiceOver.disable() }
     try voiceOver.enable()
     return voiceOver
+  }
+}
+
+extension XCUIElement {
+  // Double taps this for VoiceOver until another element's property reads as it then should. Some
+  // double taps do nothing, however long the test waits first: the app gets the first tap's raw touch
+  // too, so a button passes over VoiceOver's press, and then the raw touch is cancelled. Nothing tells
+  // of it but what didn't change.
+  @MainActor
+  fileprivate func doubleTap<Value: Equatable>(
+    until other: XCUIElement,
+    _ property: KeyPath<XCUIElement, Value>,
+    is value: Value,
+    line: UInt = #line
+  ) {
+    for _ in 0..<5 {
+      doubleTap()
+      if other.wait(for: property, toEqual: value, timeout: 10) { return }
+    }
+    XCTFail("Five double taps changed nothing.", line: line)
   }
 }
 

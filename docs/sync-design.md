@@ -665,7 +665,9 @@ goes at once is when the server took the push.
 - **"Done" comes once for each time done.** A push tells of it when the task has
   been done more times than before, by a write since it was assigned. So moving an
   older build's `completedAt` into the history tells nobody again. Nor does putting
-  a repeating project back, which gives its tasks back what completed them.
+  a repeating project back, which gives its tasks back what completed them. A task in
+  one that is done again after a missed turn made way, which clears nothing, counts
+  as done once more.
 - **Waking:** the sender sleeps until the next time in either table, the next
   midnight on any registered phone, or a commit.
 

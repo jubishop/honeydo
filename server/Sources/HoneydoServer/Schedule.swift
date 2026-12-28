@@ -237,13 +237,27 @@ extension Transaction {
     // the next phone to see it moves into the history without a second notification. Whoever assigned
     // the task isn't told of what they did themselves.
     let completions: [FieldName] = task.isCompleted ? [.completedAt, .history] : [.history]
-    if task.isLive, timesDone > timesBefore, !task.isGivenBack(since: before),
+    var isDone = timesDone > timesBefore && !task.isGivenBack(since: before)
+    if !isDone { isDone = try await isDoneAgain(task, since: before) }
+    if task.isLive, isDone,
       task.bool(.notifyWhenDone),
       task.completer?.id != assigner,
       completions.contains(where: { isNew($0) && isSinceAssigned($0) })
     {
       try await notify(assigner, .done, of: task, at: now)
     }
+  }
+
+  // Whether a project's task that was completed was so again in a later turn. The one that it was completed
+  // in made way for the next with no write to clear it.
+  private func isDoneAgain(_ task: SyncRecord, since before: SyncRecord?) async throws -> Bool {
+    guard let project = task.projectID, let completion = task.integer(.completedAt),
+      let last = before?.integer(.completedAt), completion > last,
+      let written = before?.fields[.completedAt]?.clock.time,
+      let start = try await record(.task, project)?
+        .tookOver(at: Date(milliseconds: completion))
+    else { return false }
+    return written < start.milliseconds
   }
 
   // Brings every task's notifications up to date, as when the server starts, since a release from

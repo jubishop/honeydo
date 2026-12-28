@@ -98,6 +98,49 @@ struct ProjectTests {
     }
   }
 
+  // The turn that it was done in makes way for the next with no write to clear it. Doing it twice in one turn,
+  // or keeping what completed it, isn't doing it again.
+  @Test func aTaskDoneAgainInALaterTurnTellsAgain() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        let daily = RepeatRule(
+          every: 1,
+          .schedule(.any, missed: .move),
+          zone: "America/Los_Angeles"
+        )
+        try await run.ann.assign(
+          garden,
+          "Garden",
+          to: .second,
+          at: noon,
+          Self.project.merging([.due: .string("2026-12-25"), .repeats: daily.value]) { $1 }
+        )
+        try await run.ann.assign(
+          dig,
+          "Dig",
+          to: .second,
+          at: noon,
+          [.project: .id(garden), .notifyWhenDone: .bool(true)]
+        )
+        for day in 0..<3 {
+          let time = noon + day * 24 * hour
+          try await run.ben.complete(dig, at: time + 1)
+          #expect(try await run.pushes().compactMap(\.title) == ["Ben finished a task"])
+          try await run.ben.complete(dig, at: time + 2)
+          try await run.ben.edit(
+            dig,
+            at: time + 3,
+            [.completedAt: .integer(time + 2), .completedBy: .id(Person.second.id)]
+          )
+          #expect(try await run.pushes().compactMap(\.title).isEmpty)
+          run.advance(by: 24 * hour)
+        }
+      }
+    }
+  }
+
   // The next turn clears it, and putting the project back restores it, which isn't doing it again.
   @Test func aTaskGivenBackItsCompletionTellsNobodyAgain() async throws {
     try await NotifiedHousehold.with { household in

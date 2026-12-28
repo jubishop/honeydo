@@ -269,10 +269,9 @@ private struct TaskRow: View {
     return Text("\(when) \u{00B7} \(people)")
   }
 
-  // When it is due, and how many turns there are to do when missed ones add up.
+  // When it is due, and how many turns there are to do when missed ones add up, or nil for neither.
   private var due: Text? {
-    guard let due = model.due(task) else { return nil }
-    let text = [due, task.countLabel].compactMap(\.self).joined(separator: " \u{00B7} ")
+    guard let text = model.dueAndCount(task) else { return nil }
     return isOverdue ? Text("Overdue: \(text)").foregroundStyle(.danger) : Text(text)
   }
 

@@ -276,6 +276,13 @@ public final class ListModel {
     task.due?.text(at: household.now, in: household.calendar)
   }
 
+  // When a task is due, as of now, and how many turns there are to do when that is more than one, or nil
+  // for neither.
+  public func dueAndCount(_ task: TaskItem) -> String? {
+    let parts = [due(task), task.countLabel].compactMap(\.self)
+    return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
+  }
+
   // The day a repeating task was last done, as of now, or nil when it never was.
   public func lastDone(_ task: TaskItem) -> String? {
     task.timesDone.last.map { time in

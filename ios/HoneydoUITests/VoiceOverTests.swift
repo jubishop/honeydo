@@ -53,16 +53,14 @@ final class VoiceOverTests: XCTestCase {
     let count = app.buttons["Checklist of Plan the garden"]
     var heard = try voiceOver.moveForward(to: count.label)
     XCTAssertEqual(heard.last?.contains("1 of 2 done, collapsed"), true, "\(heard)")
-    count.doubleTap()
-    XCTAssertTrue(count.wait(for: \.text, toEqual: "1 of 2 done, expanded", timeout: 10))
+    count.doubleTap(until: count, \.text, is: "1 of 2 done, expanded")
     heard = try voiceOver.moveForward(to: "Order seeds")
     XCTAssertTrue(heard.contains { $0.contains("Measure the beds Checked") }, "\(heard)")
     XCTAssertEqual(heard.last?.hasPrefix("Order seeds Not checked"), true, "\(heard)")
-    app.buttons["Order seeds"].doubleTap()
-    XCTAssertTrue(count.wait(for: \.text, toEqual: "2 of 2 done, expanded", timeout: 10))
+    app.buttons["Order seeds"].doubleTap(until: count, \.text, is: "2 of 2 done, expanded")
 
-    app.task("Plan the garden").doubleTap()
-    XCTAssertTrue(app.buttons["Uncheck Order seeds"].waitForExistence(timeout: 10))
+    app.task("Plan the garden")
+      .doubleTap(until: app.buttons["Uncheck Order seeds"], \.exists, is: true)
     heard = try voiceOver.moveForward(to: "Item Order seeds")
     XCTAssertTrue(heard.contains { $0.contains("Uncheck Order seeds") }, "\(heard)")
     let actions = try voiceOver.actions(until: "Move to Top", in: app)
@@ -103,6 +101,27 @@ final class VoiceOverTests: XCTestCase {
     addTeardownBlock { @MainActor in try voiceOver.disable() }
     try voiceOver.enable()
     return voiceOver
+  }
+}
+
+extension XCUIElement {
+  // Double taps this for VoiceOver until another element's property reads as it then should. Now and
+  // then a Simulator loses double taps, up to 14 in a row over a minute: the app gets the first tap's
+  // raw touch too, so a button passes over VoiceOver's press, and then the raw touch is cancelled.
+  // Nothing tells of it but what didn't change.
+  @MainActor
+  fileprivate func doubleTap<Value: Equatable>(
+    until other: XCUIElement,
+    _ property: KeyPath<XCUIElement, Value>,
+    is value: Value,
+    line: UInt = #line
+  ) {
+    let deadline = Date.now + 180
+    repeat {
+      doubleTap()
+      if other.wait(for: property, toEqual: value, timeout: 10) { return }
+    } while Date.now < deadline
+    XCTFail("Double taps changed nothing for three minutes.", line: line)
   }
 }
 

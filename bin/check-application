@@ -3,6 +3,7 @@
 # every Swift part. A host without Xcode, such as Linux in GitHub Actions, can't check the formatting or the iPhone app,
 # so it runs only the shared package's and the server's tests.
 set -eu
+bin/test-erase-test-tasks
 if command -v xcodebuild >/dev/null; then
   exec bin/check-ios --reuse
 fi

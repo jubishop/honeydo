@@ -27,14 +27,14 @@ it before running `direnv allow`; search does not need it.
 
 Follow the [check schedule](foundation/engineering-policy.md#checks).
 `bin/check --full` runs the foundation checks, then `bin/check-application`,
-which on a Mac with Xcode runs `bin/check-ios --reuse`, the
-[Swift checks](#swift-checks). Elsewhere it runs only the
-[shared package](#shared-package)'s and the [server](#server)'s tests. Hosted
-CI's `repository` job does that on Linux, in the `swift:latest` container, so it
-doesn't check the formatting, the app, or the [harness](#harness). Its `release`
-job builds and smoke tests the server's [static binary](#static-binary), and its
-`check` job passes only when both others do, before a push to `main`
-[deploys](#deployment).
+which tests `bin/erase-test-tasks` and, on a Mac with Xcode, runs
+`bin/check-ios --reuse`, the [Swift checks](#swift-checks). Elsewhere it runs
+only the [shared package](#shared-package)'s and the [server](#server)'s tests
+after that. Hosted CI's `repository` job does so on Linux, in the `swift:latest`
+container, so it doesn't check the formatting, the app, or the
+[harness](#harness). Its `release` job builds and smoke tests the server's
+[static binary](#static-binary), and its `check` job passes only when both others
+do, before a push to `main` [deploys](#deployment).
 
 ### Swift checks
 
@@ -247,7 +247,9 @@ TestFlight hasn't yet. Its `--help` gives every step and what it needs.
 - **Database:** a shipped build freezes the migrations it ran, as the
   [app's rules](../ios/AGENTS.md#project) say.
 
-To try a Release build against production first, build it for a Simulator of your
+### Trying a Release build against production
+
+To try a Release build before releasing it, build it for a Simulator of your
 own, as [Run the Dev app](ios-app.md#run-the-dev-app) does for Dev, but with these
 settings, and install `Release-iphonesimulator/Honeydo.app`:
 
@@ -262,11 +264,17 @@ env -u SDKROOT xcodebuild build -quiet -project ios/Honeydo.xcodeproj \
 
 A Simulator's push token works only in Apple's sandbox, which the first setting
 has the production server use for that phone. The household's real tasks are
-there, so add only private tasks, which the other person never sees, and delete
-them. They stay in that person's Recently Deleted for 30 days, so give them titles
-that say they are tests. Afterward, send `DELETE /v1/devices/<install ID>`, whose
-ID is `phoneID` in the app's `syncState` table, or the server goes on sending that
-person's notifications to the Simulator.
+there, so add only private tasks, which the other person never sees, and begin
+each title with "Honeydo check: ". Afterward:
+
+1. Delete the tasks in the app and let it sync. They would stay in that person's
+   Recently Deleted for 30 days, so erase them from the server and every phone:
+   `bin/erase-test-tasks root@<knight's tailnet address>` lists the deleted tasks
+   with such a title, and with their IDs added, erases them. It refuses any other
+   task.
+2. Send `DELETE /v1/devices/<install ID>`, whose ID is `phoneID` in the app's
+   `syncState` table, or the server goes on sending that person's notifications to
+   the Simulator.
 
 ## Deployment
 

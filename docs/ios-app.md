@@ -469,7 +469,7 @@ Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
     it off the screen, and the check then records it as clipped every time but
     reports it only sometimes, often naming no element (2026-12-27).
 - **Double taps for VoiceOver:** now and then a Simulator loses them, up to 14 in a
-  row over a minute, however long a test waits before each. The app gets the first
+  row over a minute, even when a test first waits 3 seconds. The app gets the first
   tap's raw touch as well as VoiceOver's press, so a button dims but passes over the
   press, and iOS then cancels the raw touch. A two-tap `tap(withNumberOfTaps:)` is
   lost the same way. Send them with `doubleTap(until:_:is:)` in

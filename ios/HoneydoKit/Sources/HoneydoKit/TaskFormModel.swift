@@ -333,13 +333,15 @@ public final class TaskFormModel: Identifiable {
 
   // Follows the photo and the checks of the task being edited as `find` has them now, since a photo can
   // arrive from the server, or either change on another phone, while the form is open. So can the projects
-  // that it can go into, and one that is gone leaves the task on its list.
+  // that it can go into, and one that is gone leaves the task on its list, hidden if the project was.
   func follow(_ find: (UUID) -> TaskItem?, projects: [TaskItem]) {
+    let last = self.projects.first { $0.id == draft.project }
     self.projects = projects
     if case .project(let id) = place,
       !lists.contains(where: { $0.projects.contains { $0.id == id } })
     {
       draft.project = nil
+      if last?.isPrivate == true { draft.isPrivate = true }
     }
     guard let task, let now = find(task.id) else { return }
     follow(now)

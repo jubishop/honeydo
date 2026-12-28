@@ -801,6 +801,34 @@ struct ProjectModelTests {
     }
   }
 
+  // As when a notification's Done completes it. What was to be hidden in it stays hidden.
+  @Test func aPrivateProjectThatGoesLeavesTheFormsTaskPrivate() throws {
+    for isPrivate in [true, false] {
+      try withHousehold { household, _ in
+        try household.addProject("Garden", isPrivate: isPrivate)
+        try household.add("Dishes")
+        let garden = try household.task("Garden")
+        let model = opened(household)
+        model.open(garden)
+        model.add()
+        var form = try #require(model.form)
+        form.draft.title = "Dig"
+        model.setCompleted(garden, true)
+        #expect(form.place == .list(.owner) && form.canBePrivate)
+        form.save()
+        #expect(try household.task("Dig").isPrivate == isPrivate)
+
+        model.setCompleted(try household.task("Garden"), false)
+        model.open(try household.task("Dishes"))
+        form = try #require(model.form)
+        form.place = .project(garden.id)
+        model.setCompleted(try household.task("Garden"), true)
+        form.save()
+        #expect(try household.task("Dishes").isPrivate == isPrivate)
+      }
+    }
+  }
+
   @Test func aProjectWithATaskFromTheOtherPersonCanNotBePrivate() throws {
     try withHousehold { household, _ in
       try household.addProject("Garden", "Dig")

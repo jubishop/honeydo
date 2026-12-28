@@ -81,11 +81,17 @@ extension TaskFormModel {
     draft.checklist.insert(item, at: place ?? draft.checklist.endIndex)
   }
 
-  // Moves an item as a drag reports it.
-  public func moveItem(at offsets: IndexSet, to place: Int) {
-    let ids = draft.checklist.map(\.id)
-    guard let (id, next) = Move.drag(from: offsets, to: place, in: ids) else { return }
+  // Moves an item as a drag reports it. SwiftUI can draw the rows around one it moves with each other's
+  // texts, but not around one it replaces, so the item takes a new row. The row being typed in has to stay
+  // for the keyboard to, so when that is the item's, those it passed take new ones instead.
+  public func moveItem(at offsets: IndexSet, to place: Int, typingIn typed: UUID?) {
+    let old = draft.checklist
+    guard let (id, next) = Move.drag(from: offsets, to: place, in: old.map(\.id)) else { return }
     moveItem(id, before: next)
+    let isTypedIn = old.contains { $0.id == id && $0.row == typed }
+    for index in old.indices where draft.checklist[index].id != old[index].id {
+      if (draft.checklist[index].id == id) != isTypedIn { draft.checklist[index].row = UUID() }
+    }
   }
 
   // The ways an item can move from where it is.

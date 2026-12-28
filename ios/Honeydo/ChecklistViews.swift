@@ -72,6 +72,9 @@ struct ChecklistSection: View {
   let reveal: (UUID) -> Void
   // The row that the person is typing in.
   @FocusState private var typed: UUID?
+  // The rows that might not fit above the keyboard along with Add Item.
+  @State private var tallRows: Set<UUID> = []
+  private static let addButton = UUID()
 
   var body: some View {
     Section {
@@ -88,6 +91,7 @@ struct ChecklistSection: View {
             Text("Add Item")
           }
         }
+        .id(Self.addButton)
       }
     } header: {
       Text("Checklist").foregroundStyle(.muted)
@@ -147,12 +151,25 @@ struct ChecklistSection: View {
         .accessibilityHidden(true)
     }
     // A text that wraps while it is typed would grow beneath the keyboard.
-    .onGeometryChange(for: CGFloat.self, of: \.size.height) { _ in
-      if typed == item.row { reveal(item.row) }
+    .onGeometryChange(for: CGSize.self, of: \.size) { size in
+      // At up to half its width, a row fits with Add Item on every iPhone, at every text size.
+      if size.height > size.width / 2 {
+        tallRows.insert(item.row)
+      } else {
+        tallRows.remove(item.row)
+      }
+      keepAboveKeyboard(item)
     }
     // So would one that Return moves down, once the list has the item it left above.
     .onChange(of: model.checklist.count) { old, new in
-      if new > old, typed == item.row { reveal(item.row) }
+      if new > old { keepAboveKeyboard(item) }
+    }
+    // iOS itself scrolls no further than the cursor, which scrolling to the end of a tall item could take
+    // out of sight.
+    .onReceive(
+      NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)
+    ) { _ in
+      if !tallRows.contains(item.row) { withAnimation { keepAboveKeyboard(item) } }
     }
     // The buttons' height already sets the rows apart.
     .listRowInsets(.vertical, 4)
@@ -160,6 +177,14 @@ struct ChecklistSection: View {
       Button("Remove", systemImage: "trash", role: .destructive) { model.removeItem(item.id) }
         .tint(.red)
     }
+  }
+
+  // Scrolls to the item being typed in, and for the last one to Add Item beneath it. iOS scrolls the form
+  // while an item is held near the keyboard, so one dragged to the end would have nowhere to drop.
+  private func keepAboveKeyboard(_ item: TaskDraft.Item) {
+    guard typed == item.row else { return }
+    let isLast = model.canAddItem && item.row == model.checklist.last?.row
+    reveal(isLast && !tallRows.contains(item.row) ? Self.addButton : item.row)
   }
 }
 

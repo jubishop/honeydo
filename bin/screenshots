@@ -14,6 +14,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.dont_write_bytecode = True
+import _ios_stops as stops  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 SCREENSHOTS = ROOT / "docs/screenshots"
 # Its screen, 1206 by 2622 pixels, is the one that the website frames.
@@ -83,7 +86,12 @@ def main():
 
 
 if __name__ == "__main__":
+    # A terminated run, or one whose terminal closes, ends its xcodebuild and deletes its Simulator, as Control-C does.
+    stops.catch()
     try:
         main()
+    except KeyboardInterrupt:
+        print("bin/screenshots stopped before it finished.", file=sys.stderr)
+        sys.exit(130)
     except subprocess.CalledProcessError as error:
         sys.exit(f"bin/screenshots: {Path(error.cmd[0]).name} failed with status {error.returncode}.")

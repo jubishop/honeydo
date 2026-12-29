@@ -66,14 +66,16 @@ The owner's values are written into these places:
 | TestFlight group | `testflightGroup` in `.project-starter.json` |
 | The other person's list | "His List" and "Her List" in `title(of:)` in `ios/HoneydoKit/Sources/HoneydoKit/PersonNames.swift`: the first is the title of the owner's list, the second that of the other person's |
 | Log names | `subsystem` in `SentryReporter.swift` and, in the same folder, `TaskPhotos.swift` |
-| The owner's hosting | `bundles.vps-service` in `.project-starter.json`, `ops/`, `.auto-deploy.json`, and in `.github/workflows/`, `check.yml`'s `deploy` job, `vps-deploy.yml`, and `sentry-intake.yml` |
+| The owner's hosting | `bundles.vps-service` in `.project-starter.json`, `ops/`, `.auto-deploy.json`, and in `.github/workflows/`, `vps-deploy.yml`, `sentry-intake.yml`, and in `check.yml`, the `deploy` job and the `release` job's steps that decide on, package, and upload a deployment |
 
 - **Change the Sentry DSN before the first Release build.** Otherwise your
   phones' crashes and feedback go to this app's owner. To do without Sentry, have
   `SentryReporter` start nothing and remove Send Feedback, which sends through
   it.
 - **Remove the owner's hosting,** or replace it with your own. It deploys to a
-  machine that the owner's other, private repositories set up.
+  machine that the owner's other, private repositories set up. `bin/check` then
+  fails until `managed` in `.project-starter.json` no longer lists the files that
+  you deleted.
 - **The app's name and icons** are `HONEYDO_DISPLAY_NAME` in the two variants'
   `.xcconfig` files and the [icon script](ios-app.md#app-icons).
 - **The two person IDs** in `shared/Sources/HoneydoSync/Person.swift` can stay.
@@ -115,7 +117,9 @@ app, the server, and both together.
 
 4. **Put HTTPS in front of it,** with a reverse proxy such as Caddy and a domain
    name. The app requires it. `https://<your domain>/health` then answers `ok`.
-5. **Back up the data folder** every day, somewhere off that machine. After
+5. **Back up the data folder** every day, somewhere off that machine. Copy its
+   `honeydo.sqlite` with SQLite's own backup, such as the `sqlite3` shell's
+   `.backup`, since a plain copy of a database in use can be corrupt. After
    putting a backup back, follow
    [restoring a backup](sync-design.md#restoring-a-backup--2026-12-26), or phones
    that saw later changes would miss new ones.
@@ -138,8 +142,8 @@ sends. Then either:
   a clean checkout of your own `origin/main`, with `--notes "<text>"`. It needs
   the API key, the app key in the `buildSecrets` file that
   `.project-starter.json` names, `gh`, and the `sentry` CLI. Delete the
-  `ios-v` tags that came with the copy first, since it takes them for your
-  earlier builds.
+  `ios-v` tags that came with the copy first, from `origin` too, which it fetches
+  them from, since it takes them for your earlier builds.
 - **Or archive in Xcode** and upload from its Organizer, with the app key in
   `ios/Config/AppKey.xcconfig`, as [app key](ios-app.md#app-key) shows. That
   needs neither Sentry nor `gh`.

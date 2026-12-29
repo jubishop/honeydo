@@ -7,7 +7,7 @@ set -eu
 bin/test-erase-test-tasks
 bin/test-screenshots
 if command -v xcodebuild >/dev/null; then
-  exec bin/check-ios --reuse
+  exec bin/check-ios --landing --reuse
 fi
 echo "Skipped bin/check-ios, which runs only on a Mac with Xcode."
 swift test --package-path shared

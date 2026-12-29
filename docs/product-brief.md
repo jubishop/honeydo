@@ -396,6 +396,10 @@ The rest is the agent's:
 - **It asks first,** and says when the next one comes, such as "The next one is due
   Tue, Jan 5." A slip in a swipe could otherwise pass over a turn that nothing
   brings back.
+- **Only the turn it asked about** is skipped. If the other person does or skips that
+  one before the answer, the task stays on the next (2026-12-29).
+- **In the form,** skipping saves none of the changes made there, and the question
+  says so (2026-12-29).
 - **Skipping early** passes over the turn too. For a task that repeats after it's
   done, the wait counts from the day it is skipped, or from the task's own date if
   that is still ahead. So one that starts on January 4 and waits 3 days, skipped on

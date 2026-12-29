@@ -505,7 +505,7 @@ struct RepeatingProjectTests {
       let routine = try household.task("Routine")
       let question = try #require(household.skipQuestion(for: routine))
       #expect(question.message == "The next one is due tomorrow.")
-      try household.skip(routine.id)
+      try household.skip(routine)
       #expect(try household.task("Routine").due == .day(Day(noon + 24 * hour, in: losAngeles)))
       #expect(try !household.task("Read").hasNext)
       try household.restore(floss)
@@ -572,7 +572,7 @@ struct RepeatingProjectTests {
       case "done":
         try household.complete("Routine")
       case "skip":
-        try household.skip(household.task("Routine").id)
+        try household.skip(household.task("Routine"))
       default: break
       }
       #expect(try household.tasks(of: "Routine") == after)

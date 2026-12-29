@@ -111,7 +111,7 @@ struct TaskHistoryTests {
       case "list": try household.edit("Routine") { $0.list = .second }
       case "no repeat": try household.edit("Routine") { $0.repeats = nil }
       case "done": try household.complete()
-      default: try household.skip(household.task("Routine").id)
+      default: try household.skip(household.task("Routine"))
       }
       let done = edit == "done" ? ["26, Floss, Stretch"] : []
       #expect(try household.history() == done + [missed])
@@ -190,7 +190,7 @@ struct TaskHistoryTests {
     try withHousehold { household, _ in
       try household.addRoutine("Floss", "Stretch")
       try household.check("Floss")
-      try household.skip(household.task("Routine").id)
+      try household.skip(household.task("Routine"))
       #expect(try household.history().isEmpty)
       #expect(try household.record("Routine").fields[.itemHistory] == nil)
     }

@@ -259,7 +259,7 @@ struct RepeatTests {
         ("Trash", Turn(due: on(next))), ("Water", Turn(start: on(next))),
       ] {
         #expect(try household.next(title)?.hasSuffix("\(day).") == true)
-        try household.skip(household.task(title).id)
+        try household.skip(household.task(title))
         #expect(try household.dates(title) == turn)
         // As if nothing happened, in its history or for its assigner.
         #expect(try household.task(title).history(in: losAngeles).isEmpty)
@@ -309,7 +309,7 @@ struct RepeatTests {
         let task = try household.task(title)
         let before = try household.record(title)
         #expect(!task.hasNext && household.skipQuestion(for: task) == nil)
-        try household.skip(task.id)
+        try household.skip(task)
         #expect(try household.record(title) == before)
       }
     }
@@ -345,7 +345,7 @@ struct RepeatTests {
       try expect("2026-12-22", 2, by: .second)
       try household.check("Trash")
       try expect("2026-12-29", 3, by: .owner)
-      try household.skip(household.task("Trash").id)
+      try household.skip(household.task("Trash"))
       try expect("2027-01-05", 3, by: .owner)
       try household.check("Trash", false)
       try expect("2026-12-22", 2, by: .second)
@@ -431,7 +431,7 @@ struct RepeatTests {
         try household.check("Trash", false)
         #expect(try household.task("Trash").due == on(to))
       }
-      try household.skip(household.task("Trash").id)
+      try household.skip(household.task("Trash"))
       #expect(try household.task("Trash").due == on(next))
     }
   }
@@ -512,7 +512,7 @@ struct RepeatTests {
         #expect(try household.dates("Trash") == next)
         try household.check("Trash", false)
       }
-      try household.skip(household.task("Trash").id)
+      try household.skip(household.task("Trash"))
       #expect(try household.dates("Trash") == next)
     }
   }
@@ -936,6 +936,27 @@ struct RepeatModelTests {
       #expect(try household.task("Trash").due == on("2027-01-05"))
     }
   }
+
+  // The other person did it, or skipped it, before the question was answered.
+  @Test(arguments: RepeatRule.Missed.allCases, [false, true])
+  func skipsOnlyTheTurnItAskedAbout(missed: RepeatRule.Missed, isSkipped: Bool) throws {
+    try withHousehold { household, _ in
+      try household.addRepeating("Trash", weekly([3], missed))
+      let model = ListModel(
+        household: household,
+        viewer: Viewer(person: .owner, names: testNames)
+      )
+      let task = try household.task("Trash")
+      let next = model.skipQuestion(for: task)?.message
+      #expect(next == "The next one is due Tue, Dec 29.")
+      if isSkipped { model.skip(task) } else { try household.check("Trash") }
+      #expect(try household.task("Trash").due == on("2026-12-29"))
+      let before = try household.record("Trash")
+      model.skip(task)
+      #expect(model.failure == nil)
+      #expect(try household.record("Trash") == before)
+    }
+  }
 }
 
 // The form's Repeat section.
@@ -1054,6 +1075,24 @@ struct RepeatFormTests {
       again.skip()
       #expect(again.failure == nil)
       #expect(try household.task("Trash").due == on("2027-01-08"))
+    }
+  }
+
+  // The form keeps the task it opened with, which the other person can check off meanwhile.
+  @Test func skippingLeavesTheFormUnsavedAndSaysSo() throws {
+    try withHousehold { household, _ in
+      try household.addRepeating("Trash", trash)
+      let form = form(household, try household.task("Trash"))
+      form.draft.note = "The blue bin"
+      #expect(
+        form.skipQuestion?.message
+          == "The next one is due Tue, Dec 29. Your unsaved changes will be lost."
+      )
+      try household.check("Trash")
+      form.skip()
+      #expect(form.failure == nil)
+      let task = try household.task("Trash")
+      #expect(task.due == on("2026-12-29") && task.note.isEmpty)
     }
   }
 

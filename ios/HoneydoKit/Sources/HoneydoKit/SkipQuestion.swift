@@ -5,7 +5,7 @@ import HoneydoSync
 public struct SkipQuestion: Equatable, Sendable {
   public let title: String
   // When the next one comes.
-  public let message: String
+  public internal(set) var message: String
 }
 
 extension Household {

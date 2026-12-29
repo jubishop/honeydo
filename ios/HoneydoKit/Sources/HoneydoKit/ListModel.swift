@@ -229,7 +229,7 @@ public final class ListModel {
 
   // Goes on to a task's next turn without doing this one.
   public func skip(_ task: TaskItem) {
-    perform { try household.skip(task.id) }
+    perform { try household.skip(task) }
   }
 
   // What to ask before skipping a task, or nil for one with no next turn.

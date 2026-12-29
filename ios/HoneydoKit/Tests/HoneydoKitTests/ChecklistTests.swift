@@ -306,7 +306,7 @@ struct ChecklistTests {
       #expect(try household.packing() == none)
       try household.setCompleted(id, true)
       try household.check("Towels")
-      try household.skip(id)
+      try household.skip(household.task("Pack"))
       #expect(try household.packing() == none)
 
       try household.check("Passports")

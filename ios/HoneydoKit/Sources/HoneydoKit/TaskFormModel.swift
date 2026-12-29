@@ -381,11 +381,15 @@ public final class TaskFormModel: Identifiable {
   // Goes on to that without doing this one.
   public func skip() {
     guard let task else { return }
-    finish { try household.skip(task.id) }
+    finish { try household.skip(task) }
   }
 
-  // What to ask before skipping the task, or nil for one that can't be.
-  public var skipQuestion: SkipQuestion? { task.flatMap(household.skipQuestion) }
+  // What to ask before skipping the task, or nil for one that can't be. Skipping saves nothing else.
+  public var skipQuestion: SkipQuestion? {
+    var question = task.flatMap(household.skipQuestion)
+    if hasChanges { question?.message += " Your unsaved changes will be lost." }
+    return question
+  }
 
   // Deletes the task being edited. A repeating one goes with every turn.
   public func delete() {

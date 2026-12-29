@@ -24,7 +24,7 @@ extension SyncRecord {
 public struct TurnChecks: Hashable, Sendable {
   public struct Turn: Hashable, Sendable {
     // When the turn was done, as the project's `History` has it.
-    fileprivate let done: Int
+    public let done: Int
     // When the task was completed, or nil when only items of its checklist were checked off.
     public let completedAt: Int?
     // Who completed it, when that is known.
@@ -34,7 +34,7 @@ public struct TurnChecks: Hashable, Sendable {
   }
 
   // As many as a `History` can restore, the latest last.
-  private var turns: [Turn] = []
+  public private(set) var turns: [Turn] = []
 
   public init() {}
 

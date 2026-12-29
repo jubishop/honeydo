@@ -16,6 +16,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+import _ios_simulators as simulators  # noqa: E402
 import _ios_stops as stops  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,9 +85,10 @@ def main():
             maker.wait()
         finally:
             # Let a stopped bin/new-simulator finish, so that it deletes its clone or prints which it is. subprocess.run
-            # would kill it instead, and leave the clone behind.
-            maker.terminate()
-            udid = maker.communicate()[0].strip()
+            # would kill it instead, and leave the clone behind. A stop that first comes now waits for the UDID.
+            with stops.held():
+                maker.terminate()
+                udid = maker.communicate()[0].strip()
         if maker.returncode:
             raise subprocess.CalledProcessError(maker.returncode, maker.args)
         with tempfile.TemporaryDirectory() as folder:
@@ -95,7 +97,7 @@ def main():
             keep(results, Path(folder, "attachments"))
     finally:
         if udid:
-            run("xcrun", "simctl", "delete", udid)
+            simulators.delete_unfinished(udid)
 
 
 if __name__ == "__main__":

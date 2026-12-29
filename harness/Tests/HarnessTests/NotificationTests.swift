@@ -282,6 +282,179 @@ struct NotificationTests {
     }
   }
 
+  // What Ben does to his daily project before his phone syncs, once he did the dishes in it.
+  struct TurnEnd: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    // Whether Ann had heard that he did them in an earlier turn, which made way.
+    var isDoneAgain = true
+    let edit: @Sendable (TestPhone) throws -> Void
+  }
+
+  private static let turnEnds: [TurnEnd] = [
+    TurnEnd(testDescription: "Finished", isDoneAgain: false) { try $0.complete("Kitchen") },
+    TurnEnd(testDescription: "Finished, once done again") { try $0.complete("Kitchen") },
+    TurnEnd(testDescription: "Given a new date, once done again", edit: redate),
+    TurnEnd(testDescription: "Finished without them, once done again") { ben in
+      try ben.edit("Dishes") { $0.project = nil }
+      try ben.complete("Kitchen")
+    },
+    TurnEnd(testDescription: "Given a new date without them, once done again") { ben in
+      try ben.edit("Dishes") { $0.project = nil }
+      try redate(ben)
+    },
+  ]
+
+  @Sendable private static func redate(_ ben: TestPhone) throws {
+    let day = Day(PhoneTime.start, in: ben.household.calendar)
+    try ben.edit("Kitchen") { $0.due = .day(day.adding(days: 5)) }
+  }
+
+  @Test(arguments: turnEnds)
+  func aTaskDoneBeforeItsProjectMovesOnTellsItsAssigner(end: TurnEnd) async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await Self.assignInAProject(by: ann, to: ben, on: run.server, isDaily: true) {
+        $0.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      var time = 0
+      if end.isDoneAgain {
+        ben.time.set(20)
+        try ben.complete("Dishes")
+        #expect(try await run.server.settle(ben, ann) == [])
+        #expect(try await run.heard() == [Self.done])
+        time = 24 * 3600
+        run.clock.advance(by: .seconds(time))
+      }
+      ben.time.set(time + 20)
+      try ben.complete("Dishes")
+      ben.time.set(time + 30)
+      try end.edit(ben)
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [Self.done])
+
+      // Putting the project back gives them back what completed them, if they are in it.
+      ben.time.set(time + 40)
+      if try ben.task("Kitchen").wasDone {
+        try ben.household.setCompleted(ben.task("Kitchen").id, false)
+      }
+      for _ in 0..<2 { #expect(try await run.server.settle(ben, ann) == []) }
+      #expect(try await run.heard() == [])
+    }
+  }
+
+  // Ben finishes the project on two days, and does the dishes on both, before his phone syncs. Ann had heard of
+  // the first time.
+  @Test func aTaskDoneAfterItsProjectMovedOnTellsItsAssigner() async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await Self.assignInAProject(by: ann, to: ben, on: run.server, isDaily: true) {
+        $0.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      ben.time.set(20)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [Self.done])
+      ben.time.set(30)
+      try ben.complete("Kitchen")
+      // Already for the next day's turn.
+      ben.time.set(40)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [Self.done])
+    }
+  }
+
+  // Ann does the dishes herself, in one turn or again in a later one, and finishes Ben's project before her
+  // phone syncs.
+  @Test(arguments: [false, true])
+  func aTaskThatItsAssignerDidBeforeItsProjectMovesOnTellsNobody(isDoneAgain: Bool) async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await Self.assignInAProject(by: ann, to: ben, on: run.server, isDaily: true) {
+        $0.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      var time = 0
+      if isDoneAgain {
+        ben.time.set(20)
+        try ben.complete("Dishes")
+        #expect(try await run.server.settle(ben, ann) == [])
+        #expect(try await run.heard() == [Self.done])
+        time = 24 * 3600
+        run.clock.advance(by: .seconds(time))
+      }
+      ann.time.set(time + 20)
+      try ann.complete("Dishes")
+      ann.time.set(time + 30)
+      try ann.complete("Kitchen")
+      #expect(try await run.server.settle(ann, ben) == [])
+      #expect(try await run.heard() == [])
+    }
+  }
+
+  // How Ben takes back that he did the dishes.
+  enum TakenBack: CaseIterable { case unchecked, skipped }
+
+  // Ann heard that he did them. Her phone, which hasn't heard that he took that back, finishes his project with
+  // them done.
+  @Test(arguments: TakenBack.allCases)
+  func aTaskTakenBackBeforeTheOtherPhoneFinishesItsProjectTellsNobodyAgain(
+    how: TakenBack
+  ) async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await Self.assignInAProject(by: ann, to: ben, on: run.server, isDaily: true) {
+        $0.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      ben.time.set(20)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [Self.done])
+      ben.time.set(30)
+      switch how {
+      case .unchecked: try ben.household.setCompleted(ben.task("Dishes").id, false)
+      case .skipped: try ben.skip("Kitchen")
+      }
+      ann.time.set(40)
+      try ann.complete("Kitchen")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [])
+    }
+  }
+
+  // Ben did the dishes the day before he puts them into his project, where they stay done for the turn it is on.
+  // He unchecks them and does them again in that turn before his phone syncs, which counts as once.
+  @Test func aTaskThatCameDoneAndIsDoneAgainInThatTurnTellsNobodyAgain() async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await Self.assignInAProject(by: ann, to: ben, on: run.server, isDaily: true) {
+        $0.notifyWhenDone = true
+        $0.project = nil
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      ben.time.set(20)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [Self.done])
+      let day = 24 * 3600
+      run.clock.advance(by: .seconds(day))
+      ben.time.set(day + 20)
+      let kitchen = try ben.task("Kitchen").id
+      try ben.edit("Dishes") { $0.project = kitchen }
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try ann.task("Dishes").isCompleted)
+      ben.time.set(day + 30)
+      try ben.household.setCompleted(ben.task("Dishes").id, false)
+      ben.time.set(day + 40)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [])
+    }
+  }
+
   // Both phones have Ben's project, and only Ann's the dishes that she then adds to it. The turns of a daily one
   // that nobody did make way.
   private static func assignInAProject(

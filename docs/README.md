@@ -66,6 +66,8 @@ hand-written pages to bypass failed checks.
   run it.
 - [Running Honeydo](running-honeydo.md): the Apple, Sentry, and production server
   records, their identifiers, and where their secrets are kept.
+- [Run your own Honeydo](run-your-own.md): what someone's agent creates, changes, and
+  runs for a copy of their own.
 - [Sentry triage](sentry-triage.md): what the Sentry analysis skills need to
   know about Honeydo's reports, feedback, and server evidence.
 - [App sync](app-sync/README.md): Project Starter's `app-sync` bundle, the sync

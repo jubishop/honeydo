@@ -49,14 +49,19 @@ Swift part of Honeydo under the settings in `.project-starter.json`:
 3. A Release build of the app for the Simulator.
 4. The `Honeydo` test plan, which runs HoneydoKit's tests again on iOS, the
    hosted tests, and the UI tests, in an iPhone Simulator that it creates and
-   deletes afterward. With `--landing`, only the UI tests run that the change
-   since `origin/main` could affect.
+   deletes afterward. With `--landing`, only the UI tests run that the map below
+   selects for the change since `origin/main`.
 
-[`ios/ui-tests.json`](../ios/ui-tests.json) maps each UI test class to the files
-it exercises, as [landing checks](ios-app/README.md#landing-checks) describes. A
-new class needs its entry there. When a change breaks a class that its files
-don't select, add them to that class's entry. A TestFlight release first runs
-`bin/check-ios` alone, which runs every UI test.
+[`ios/ui-tests.json`](../ios/ui-tests.json) maps each UI test class to files, as
+[landing checks](ios-app/README.md#landing-checks) describes. A file selects only
+the few classes that test it most directly, not every class that passes through
+it or asserts text it holds, and a file that most changes touch, such as
+`ListModel.swift`, selects at most about a quarter of the UI tests' time. So a
+landing can miss a UI bug elsewhere, a cost the owner accepted on 2026-12-29: a
+TestFlight release first runs `bin/check-ios` alone, which runs every UI test. A
+pair the map leaves out is therefore no defect. When a change does break a class
+that its files don't select, add them to that class's entry. A new class needs
+its entry there.
 
 A pass is recorded for the committed files that `checkedPaths` names, those
 folders and the [`app-sync` bundle](app-sync/README.md)'s packages except their

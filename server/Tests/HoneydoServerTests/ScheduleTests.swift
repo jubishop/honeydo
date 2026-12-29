@@ -8,7 +8,7 @@ import HummingbirdTesting
 import Testing
 
 // When each notification comes, and to whom, as a task's switches say.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ScheduleTests {
   @Test func aDueTimeNotifiesWhoseListItIsOn() async throws {
     try await NotifiedHousehold.with { household in

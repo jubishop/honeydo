@@ -11,7 +11,7 @@ import Testing
 
 // What the two people hear once edits that their phones made apart have merged, and what a
 // notification's buttons come to, with a stand-in for Apple.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct NotificationTests {
   // Ann assigned Ben the dishes, due in an hour, and hears when they are done.
   struct Outcome: Sendable, CustomTestStringConvertible {

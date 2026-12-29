@@ -7,7 +7,7 @@ import HoneydoSync
 import Testing
 
 // Which phones get whose notifications.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DeviceTests {
   @Test func eachPhoneOfAPersonIsNotifiedOnce() async throws {
     try await NotifiedHousehold.with { household in

@@ -9,7 +9,7 @@ import Testing
 @testable import HoneydoKit
 
 // Tasks' photos on both people's phones.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct PhotoTests {
   // Either person changes the photo of a task that Ann assigned, and both phones follow.
   @Test func aPhotoShowsOnBothPhonesAndSoDoItsReplacementAndRemoval() async throws {

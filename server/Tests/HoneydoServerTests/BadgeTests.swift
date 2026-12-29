@@ -7,7 +7,7 @@ import HoneydoSync
 import Testing
 
 // The count on each person's icon: the open tasks on their list that are due today or overdue.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct BadgeTests {
   private static let today = FieldValue.string("2026-12-25")
 

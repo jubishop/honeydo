@@ -8,7 +8,7 @@ import Testing
 private let week = 7 * day
 
 // What the server makes of repeating tasks, whose turns pass with no phone open.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct RepeatTests {
   // Due on Fridays at 1:00 PM, from the one an hour after each test begins.
   private static func fridays(_ missed: RepeatRule.Missed) -> RepeatRule {

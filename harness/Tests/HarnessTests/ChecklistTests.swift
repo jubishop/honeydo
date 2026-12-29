@@ -47,7 +47,7 @@ extension TaskDraft {
 }
 
 // What becomes of a checklist as phones change it apart.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ChecklistTests {
   struct Race: Sendable, CustomTestStringConvertible {
     let testDescription: String

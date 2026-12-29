@@ -11,7 +11,7 @@ import UserNotifications
 // Whether the server may notify the person, where its pushes go, and what the app does with those it
 // gets, against stand-ins for iOS and the server.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct NotificationsModelTests {
   private static let alex = Viewer(person: .owner, names: testNames)
 

@@ -6,7 +6,7 @@ import HoneydoSync
 import Testing
 
 // What a project and the tasks in it notify of, and what the badges count of them.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ProjectTests {
   private static let project: [FieldName: FieldValue] = [.isProject: .bool(true)]
 

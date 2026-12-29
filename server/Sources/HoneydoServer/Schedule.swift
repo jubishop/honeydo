@@ -300,7 +300,10 @@ extension Transaction {
     {
       completions.append(completion)
     }
-    completions.removeAll { $0 <= max(time, last ?? 0) }
+    // One from before something last cleared the task, such as someone who put it back, was told of then. A phone
+    // that hasn't heard of that keeps it when it finishes the project.
+    let cleared = before?.isCompleted == false ? before?.fields[.completedAt]?.clock.time : nil
+    completions.removeAll { $0 <= max(time, last ?? 0, cleared ?? 0) }
     guard let last, !completions.isEmpty else { return !completions.isEmpty }
     for turn in turns where turn.done > last {
       if completions.contains(where: { $0 >= turn.done }) { return true }

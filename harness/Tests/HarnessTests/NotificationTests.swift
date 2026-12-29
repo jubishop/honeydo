@@ -394,6 +394,37 @@ struct NotificationTests {
     }
   }
 
+  // How Ben takes back that he did the dishes.
+  enum TakenBack: CaseIterable { case unchecked, skipped }
+
+  // Ann heard that he did them. Her phone, which hasn't heard that he took that back, finishes his project with
+  // them done.
+  @Test(arguments: TakenBack.allCases)
+  func aTaskTakenBackBeforeTheOtherPhoneFinishesItsProjectTellsNobodyAgain(
+    how: TakenBack
+  ) async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await Self.assignInAProject(by: ann, to: ben, on: run.server, isDaily: true) {
+        $0.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      ben.time.set(20)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [Self.done])
+      ben.time.set(30)
+      switch how {
+      case .unchecked: try ben.household.setCompleted(ben.task("Dishes").id, false)
+      case .skipped: try ben.household.deleteTurn(ben.task("Kitchen").id)
+      }
+      ann.time.set(40)
+      try ann.complete("Kitchen")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [])
+    }
+  }
+
   // Both phones have Ben's project, and only Ann's the dishes that she then adds to it. The turns of a daily one
   // that nobody did make way.
   private static func assignInAProject(

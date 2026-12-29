@@ -80,7 +80,8 @@ final class VoiceOverTests: XCTestCase {
     )
   }
 
-  // A double tap opens a project, whose tasks offer what a swipe and a drag do.
+  // A repeating project's row offers what a swipe does. A double tap opens it, and its tasks offer what a
+  // swipe and a drag do.
   @MainActor
   func testOpensAProjectAndOffersItsTasksActions() throws {
     let app = XCUIApplication.honeydo(server: "sample-projects")
@@ -90,6 +91,7 @@ final class VoiceOverTests: XCTestCase {
     let voiceOver = try startVoiceOver()
     var heard = try voiceOver.moveForward(to: "Open the cabin")
     XCTAssertEqual(heard.last?.contains("Project, 1 of 3 done"), true, "\(heard)")
+    try voiceOver.expectActions(["Skip", "Delete"], of: "Open the cabin", in: app)
     let edit = app.buttons["Edit Project"]
     try app.task("Open the cabin")
       .doubleTap(until: edit, \.isHittable, is: true) {

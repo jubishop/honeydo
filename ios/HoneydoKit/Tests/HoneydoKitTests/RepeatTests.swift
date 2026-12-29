@@ -84,6 +84,11 @@ extension Household {
     return Turn(start: task.start, due: task.due, notifyAt: task.notifyAt)
   }
 
+  // When the next turn comes, as the app says it before skipping this one.
+  fileprivate func next(_ title: String) throws -> String? {
+    try skipQuestion(for: task(title))?.message
+  }
+
   fileprivate func check(_ title: String, _ completed: Bool = true) throws {
     try setCompleted(task(title).id, completed)
   }
@@ -103,6 +108,11 @@ extension Household {
 private func label(_ text: String) -> String? {
   Day(text)?.start(in: losAngeles)
     .formatted(Date.FormatStyle(losAngeles).weekday(.abbreviated).month(.abbreviated).day())
+}
+
+// What the app says of a next turn that is due on a date.
+private func isDue(_ text: String) -> String? {
+  label(text).map { "The next one is due \($0)." }
 }
 
 // Repeating tasks on a phone that Alex uses. It is Friday, December 25, 2026, at noon.
@@ -222,29 +232,92 @@ struct RepeatTests {
     }
   }
 
-  @Test func deletingOneTurnAddsNoTime() throws {
-    try withHousehold { household, _ in
-      try household.addRepeating("Trash", trash)
-      let task = try household.task("Trash")
-      #expect(household.nextDay(of: task) == "Tue, Dec 29")
-      try household.deleteTurn(task.id)
-      #expect(try household.task("Trash").due == on("2026-12-29"))
+  // A turn of Monday, January 4, skipped early, on the day, and late.
+  @Test(
+    arguments: [
+      (afterDone(3, .day), "2027-01-01", "2027-01-07"),
+      (afterDone(3, .day), "2027-01-04", "2027-01-07"),
+      (afterDone(3, .day), "2027-01-06", "2027-01-09"),
+      (weekly([2]), "2027-01-01", "2027-01-11"),
+      (weekly([2]), "2027-01-04", "2027-01-11"),
+      (weekly([2]), "2027-01-13", "2027-01-18"),
+      (weekly([2], .move), "2027-01-01", "2027-01-11"),
+      (weekly([2], .move), "2027-01-04", "2027-01-11"),
+      (weekly([2], .move), "2027-01-13", "2027-01-18"),
+      (weekly([2], .every), "2027-01-01", "2027-01-11"),
+      (weekly([2], .every), "2027-01-04", "2027-01-11"),
+      (weekly([2], .every), "2027-01-13", "2027-01-11"),
+    ]
+  )
+  func skippingGoesOnToTheNextTurn(rule: RepeatRule, skipped: String, next: String) throws {
+    try withHousehold { household, time in
+      try household.addRepeating("Trash", rule, due: on("2027-01-04"))
+      try household.addRepeating("Water", rule, start: on("2027-01-04"), due: nil)
+      time.go(to: skipped)
+      let day = try #require(label(next))
+      for (title, turn) in [
+        ("Trash", Turn(due: on(next))), ("Water", Turn(start: on(next))),
+      ] {
+        #expect(try household.next(title)?.hasSuffix("\(day).") == true)
+        try household.skip(household.task(title).id)
+        #expect(try household.dates(title) == turn)
+        // As if nothing happened, in its history or for its assigner.
+        #expect(try household.task(title).history(in: losAngeles).isEmpty)
+        let record = try household.record(title)
+        #expect(record.fields[.history] == nil && record.fields[.completedBy] == nil)
+      }
       #expect(try household.completed(.owner).isEmpty)
-      try household.delete(task.id)
-      #expect(try household.open(.owner).isEmpty)
-
-      try household.addRepeating("Water", afterDone(1, .day))
-      #expect(try household.nextDay(of: household.task("Water")) == "tomorrow")
-      try household.addRepeating("Trees", afterDone(3, .year))
-      #expect(try household.nextDay(of: household.task("Trees")) == "Tue, Dec 25, 2029")
-      try household.add("Dishes")
-      #expect(try household.nextDay(of: household.task("Dishes")) == nil)
     }
   }
 
-  // Sam did it last. Alex checks off the next turn, deletes the one after, and puts back the one Alex did,
+  @Test func theQuestionSaysWhenTheNextTurnComes() throws {
+    try withHousehold { household, _ in
+      let missed = weekly([3], .every)
+      let weekAgo = on("2026-12-15")
+      try household.addRepeating("Trash", trash)
+      try household.addRepeating("Water", afterDone(1, .day))
+      try household.addRepeating("Trees", afterDone(3, .year))
+      try household.addRepeating("Mow", afterDone(1, .week), start: on("2026-12-25"), due: nil)
+      try household.addRepeating("Papers", missed, due: weekAgo)
+      try household.addRepeating("Glass", missed, start: weekAgo, due: nil)
+      for (title, comes) in [
+        ("Trash", "is due Tue, Dec 29"), ("Water", "is due tomorrow"),
+        ("Trees", "is due Tue, Dec 25, 2029"), ("Mow", "starts Fri, Jan 1"),
+        ("Papers", "was due Tue, Dec 22"), ("Glass", "started Tue, Dec 22"),
+      ] {
+        let question = try household.skipQuestion(for: household.task(title))
+        #expect(question?.title == "Skip \u{201C}\(title)\u{201D}?")
+        #expect(question?.message == "The next one \(comes).")
+      }
+    }
+  }
+
+  // One that an older build completed has to be put back first, as an ordinary one that is done.
+  @Test func skipsOnlyATaskWithANextTurn() throws {
+    try withHousehold { household, _ in
+      try household.add("Dishes", due: on("2026-12-22"))
+      try household.add("Taxes")
+      try household.check("Taxes")
+      try household.receiveSams(
+        "Trash",
+        [
+          .due: .string("2026-12-22"), .repeats: trash.value,
+          .completedAt: .integer(noon.milliseconds),
+        ]
+      )
+      for title in ["Dishes", "Taxes", "Trash"] {
+        let task = try household.task(title)
+        let before = try household.record(title)
+        #expect(!task.hasNext && household.skipQuestion(for: task) == nil)
+        try household.skip(task.id)
+        #expect(try household.record(title) == before)
+      }
+    }
+  }
+
+  // Sam did it last. Alex checks off the next turn, skips the one after, and puts back the one Alex did,
   // which leaves Sam's. Nobody knows who did the one before that.
-  @Test func checksOffAndDeletesTurnsOnTheOtherList() throws {
+  @Test func checksOffAndSkipsTurnsOnTheOtherList() throws {
     try withHousehold { household, _ in
       var history = History()
       for day in ["2026-12-08", "2026-12-15"] {
@@ -272,7 +345,7 @@ struct RepeatTests {
       try expect("2026-12-22", 2, by: .second)
       try household.check("Trash")
       try expect("2026-12-29", 3, by: .owner)
-      try household.deleteTurn(household.task("Trash").id)
+      try household.skip(household.task("Trash").id)
       try expect("2027-01-05", 3, by: .owner)
       try household.check("Trash", false)
       try expect("2026-12-22", 2, by: .second)
@@ -350,7 +423,7 @@ struct RepeatTests {
       try household.edit("Trash") { $0.due = on(to) }
       let day = try #require(Day(to))
       time.advance(by: day.start(in: losAngeles).timeIntervalSince(noon) + 9 * hour)
-      #expect(try household.nextDay(of: household.task("Trash")) == label(next))
+      #expect(try household.next("Trash") == isDue(next))
       // Put back, it is moved again.
       for _ in 1...2 {
         try household.check("Trash")
@@ -358,7 +431,7 @@ struct RepeatTests {
         try household.check("Trash", false)
         #expect(try household.task("Trash").due == on(to))
       }
-      try household.deleteTurn(household.task("Trash").id)
+      try household.skip(household.task("Trash").id)
       #expect(try household.task("Trash").due == on(next))
     }
   }
@@ -406,7 +479,7 @@ struct RepeatTests {
       // With no due date, it is on the day it starts.
       try household.edit("Trash") { $0.due = nil }
       try expect(dated, movedFrom: "2026-12-29", start: "2026-12-29")
-      #expect(try household.nextDay(of: household.task("Trash")) == "Tue, Jan 5")
+      #expect(try household.next("Trash") == "The next one starts Tue, Jan 5.")
       try household.edit("Trash") { $0.repeats = nil }
       try expect([.repeats, .movedFrom, .usual], movedFrom: nil)
       #expect(try household.record("Trash").value(.movedFrom) == .null)
@@ -439,7 +512,7 @@ struct RepeatTests {
         #expect(try household.dates("Trash") == next)
         try household.check("Trash", false)
       }
-      try household.deleteTurn(household.task("Trash").id)
+      try household.skip(household.task("Trash").id)
       #expect(try household.dates("Trash") == next)
     }
   }
@@ -857,14 +930,8 @@ struct RepeatModelTests {
       let task = try #require(model.list?.completed.first)
       #expect(task.timesDoneLabel == "Done 1 time" && task.countLabel == nil)
       #expect(model.lastDone(task) == "Today")
-      let question = model.deletion(of: task)
-      #expect(question.title == "Delete \u{201C}Trash\u{201D}?" && question.offersTurn)
-      #expect(
-        question.message
-          == "Deleting this one moves it to Tue, Jan 5. "
-          + "If you delete all of them, either of you can put them back for 30 days."
-      )
-      model.deleteTurn(task)
+      #expect(model.skipQuestion(for: task)?.message == "The next one is due Tue, Jan 5.")
+      model.skip(task)
       #expect(model.failure == nil)
       #expect(try household.task("Trash").due == on("2027-01-05"))
     }
@@ -963,11 +1030,12 @@ struct RepeatFormTests {
     }
   }
 
-  @Test func savesTheRuleAndDeletesATurn() throws {
+  @Test func savesTheRuleAndSkipsATurn() throws {
     try withHousehold { household, _ in
       let new = form(household)
       new.draft.title = "Trash"
       new.repeats = .onSchedule
+      #expect(!new.canSkip && new.skipQuestion == nil)
       new.save()
       #expect(new.failure == nil)
       let saved = try household.task("Trash")
@@ -981,10 +1049,9 @@ struct RepeatFormTests {
 
       let again = form(household, try household.task("Trash"))
       #expect(again.history.map(\.date) == [noon] && again.history.map(\.countLabel) == [nil])
-      #expect(
-        again.deletion?.message.hasPrefix("Deleting this one moves it to Fri, Jan 8. ") == true
-      )
-      again.deleteTurn()
+      #expect(again.canSkip)
+      #expect(again.skipQuestion?.message == "The next one is due Fri, Jan 8.")
+      again.skip()
       #expect(again.failure == nil)
       #expect(try household.task("Trash").due == on("2027-01-08"))
     }
@@ -1023,7 +1090,7 @@ struct RepeatFormTests {
         let task = try household.task("Trash")
         #expect(task.due == on(date) && task.repeats == weekly([3]))
         #expect(task.movedFrom?.text == "2026-12-29")
-        #expect(household.nextDay(of: task) == label("2027-01-05"))
+        #expect(try household.next("Trash") == isDue("2027-01-05"))
       }
     }
   }

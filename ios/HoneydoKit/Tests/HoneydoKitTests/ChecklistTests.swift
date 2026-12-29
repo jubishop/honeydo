@@ -287,7 +287,7 @@ struct ChecklistTests {
     }
   }
 
-  // Checking off the task, or deleting this turn, clears the checks for the next one. Putting it back
+  // Checking off the task, or skipping this turn, clears the checks for the next one. Putting it back
   // restores those it had each time.
   @Test func eachTurnOfARepeatingTaskStartsUnchecked() throws {
     let rule = RepeatRule(every: 1, .schedule(.any, missed: .every), zone: "America/Los_Angeles")
@@ -306,7 +306,7 @@ struct ChecklistTests {
       #expect(try household.packing() == none)
       try household.setCompleted(id, true)
       try household.check("Towels")
-      try household.deleteTurn(id)
+      try household.skip(id)
       #expect(try household.packing() == none)
 
       try household.check("Passports")

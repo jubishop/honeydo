@@ -227,14 +227,19 @@ public final class ListModel {
     perform { try household.setChecked(item.id, of: task.id, checked) }
   }
 
+  // Goes on to a task's next turn without doing this one.
+  public func skip(_ task: TaskItem) {
+    perform { try household.skip(task.id) }
+  }
+
+  // What to ask before skipping a task, or nil for one with no next turn.
+  public func skipQuestion(for task: TaskItem) -> SkipQuestion? {
+    household.skipQuestion(for: task)
+  }
+
   // Deletes a task. A repeating one goes with every turn.
   public func delete(_ task: TaskItem) {
     perform { try household.delete(task.id) }
-  }
-
-  // Deletes only the turn that a repeating task is on.
-  public func deleteTurn(_ task: TaskItem) {
-    perform { try household.deleteTurn(task.id) }
   }
 
   // What to ask before deleting a task.

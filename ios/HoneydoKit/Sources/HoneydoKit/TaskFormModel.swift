@@ -375,16 +375,22 @@ public final class TaskFormModel: Identifiable {
     }
   }
 
+  // Whether the task being edited has a next turn to go on to.
+  public var canSkip: Bool { task?.hasNext == true }
+
+  // Goes on to that without doing this one.
+  public func skip() {
+    guard let task else { return }
+    finish { try household.skip(task.id) }
+  }
+
+  // What to ask before skipping the task, or nil for one that can't be.
+  public var skipQuestion: SkipQuestion? { task.flatMap(household.skipQuestion) }
+
   // Deletes the task being edited. A repeating one goes with every turn.
   public func delete() {
     guard let task else { return }
     finish { try household.delete(task.id) }
-  }
-
-  // Deletes only the turn that a repeating task is on.
-  public func deleteTurn() {
-    guard let task else { return }
-    finish { try household.deleteTurn(task.id) }
   }
 
   // What to ask before deleting the task, or nil for a new one.

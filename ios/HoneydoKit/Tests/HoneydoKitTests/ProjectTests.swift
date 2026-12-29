@@ -496,13 +496,18 @@ struct RepeatingProjectTests {
   }
 
   // One that was deleted starts its next turn like the rest, if someone puts it back.
-  @Test func deletingATurnClearsItToo() throws {
+  @Test func skippingATurnClearsItToo() throws {
     try withRoutine { household, _ in
       for title in ["Floss", "Read"] { try household.complete(title) }
       try household.check("Soap", of: "Bathe")
       let floss = try household.task("Floss").id
       try household.delete(floss)
-      try household.deleteTurn(household.task("Routine").id)
+      let routine = try household.task("Routine")
+      let question = try #require(household.skipQuestion(for: routine))
+      #expect(question.message == "The next one is due tomorrow.")
+      try household.skip(routine.id)
+      #expect(try household.task("Routine").due == .day(Day(noon + 24 * hour, in: losAngeles)))
+      #expect(try !household.task("Read").hasNext)
       try household.restore(floss)
       #expect(try household.tasks(of: "Routine") == clear)
       #expect(try household.history(of: "Routine").isEmpty)
@@ -513,8 +518,7 @@ struct RepeatingProjectTests {
   @Test(
     arguments: [
       "nothing", "complete", "check", "reword", "rename", "order", "move out", "delete", "add",
-      "move",
-      "date", "done", "delete turn",
+      "move", "date", "done", "skip",
     ]
   )
   func aTurnThatMadeWayStartsAgainAndShowsAsNotFinished(edit: String) throws {
@@ -567,8 +571,8 @@ struct RepeatingProjectTests {
         try household.edit("Routine") { $0.due = .day(Day(noon + 72 * hour, in: losAngeles)) }
       case "done":
         try household.complete("Routine")
-      case "delete turn":
-        try household.deleteTurn(household.task("Routine").id)
+      case "skip":
+        try household.skip(household.task("Routine").id)
       default: break
       }
       #expect(try household.tasks(of: "Routine") == after)
@@ -872,13 +876,13 @@ struct ProjectModelTests {
         ("Shed", "Either of you can put it back for 30 days."),
         (
           "Routine",
-          "Deleting this one moves it to tomorrow. If you delete all of them, the tasks go with "
-            + "them, and either of you can put them back for 30 days."
+          "No more will come. Its task goes with it. "
+            + "Either of you can put them all back for 30 days."
         ),
       ] {
         let question = household.deletion(of: try household.task(title))
         #expect(question.message == message)
-        #expect(question.button == (title == "Routine" ? "Delete All" : "Delete Project"))
+        #expect(question.button == "Delete Project")
       }
     }
   }

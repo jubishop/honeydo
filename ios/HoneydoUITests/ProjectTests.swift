@@ -132,7 +132,7 @@ final class RepeatingProjectTests: XCTestCase {
   }
 
   // Checking it off starts the next turn with nothing done, and its history has each turn's tasks with their
-  // items beneath.
+  // items beneath. Skipping one goes on to the turn after it.
   @MainActor
   func testStartsAgainAndKeepsItsHistory() throws {
     let app = XCUIApplication.honeydo(
@@ -173,6 +173,14 @@ final class RepeatingProjectTests: XCTestCase {
       XCTAssertTrue(row.waitForExistence(timeout: 10), item)
     }
     try app.performHoneydoAudit()
+    app.navigationBars["Done 2 times"].buttons["BackButton"].tap()
+    XCTAssertTrue(app.navigationBars["Edit Project"].waitForExistence(timeout: 10))
+    app.askToSkip("Open the cabin", inForm: true)
+    app.alerts.buttons["Skip"].tap()
+    XCTAssertTrue(
+      app.buttons["Edit Project"]
+        .wait(for: \.text, toEqual: "Due Jan 6, 2027, Repeats, From Sam", timeout: 10)
+    )
   }
 
   // The form picks from rows here, since it has no menus at this size.

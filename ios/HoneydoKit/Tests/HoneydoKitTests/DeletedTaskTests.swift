@@ -55,27 +55,34 @@ struct DeletedTaskTests {
   }
 
   // With the times it was done, and the turns missed meanwhile to do.
-  @Test func aRepeatingTaskComesBackWithItsHistory() throws {
+  @Test(
+    arguments: [
+      (.schedule(.week([6]), missed: .every), 2), (.done(.week), 1),
+    ] as [(RepeatRule.Basis, Int)]
+  )
+  func aRepeatingTaskComesBackWithItsHistory(basis: RepeatRule.Basis, toDo: Int) throws {
     try withHousehold { household, time in
       var draft = TaskDraft(list: .owner)
       draft.title = "Trash"
       draft.due = try day("2026-12-25")
-      draft.repeats = RepeatRule(
-        every: 1,
-        .schedule(.week([6]), missed: .every),
-        zone: "America/Los_Angeles"
-      )
+      draft.repeats = RepeatRule(every: 1, basis, zone: "America/Los_Angeles")
       try household.add(draft)
       let trash = try household.task("Trash").id
       try household.setCompleted(trash, true)
+      let question = household.deletion(of: try household.task("Trash"))
+      #expect(
+        question.message == "No more will come. Either of you can put it back for 30 days."
+      )
+      #expect(question.button == "Delete Task")
       try household.delete(trash)
+      #expect(try household.open(.owner).isEmpty)
       #expect(try household.completed(.owner).isEmpty)
       #expect(try household.deleted(.owner).map(\.title) == ["Trash"])
 
       time.advance(by: 14 * days)
       try household.restore(trash)
       let task = try household.task("Trash")
-      #expect(task.timesDone == [milliseconds(noon)] && task.countToDo == 2)
+      #expect(task.timesDone == [milliseconds(noon)] && task.countToDo == toDo)
       #expect(try household.completed(.owner) == ["Trash"])
       #expect(try household.open(.owner) == ["Trash"])
     }
@@ -188,8 +195,7 @@ struct DeletedListTests {
         let question = DeletionQuestion(
           title: "Delete \u{201C}\(title)\u{201D}?",
           message: "\(who) can put it back for 30 days.",
-          button: "Delete Task",
-          offersTurn: false
+          button: "Delete Task"
         )
         let task = try household.task(title)
         #expect(model.deletion(of: task) == question)

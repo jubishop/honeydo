@@ -71,7 +71,7 @@ struct PrivacyTests {
           #expect(try ben.task("Gift").history(in: .phone).map(\.countLabel) == ["1 of 1"])
         },
         { try ben.household.setCompleted(ben.task("Gift").id, false) },
-        { try ben.household.deleteTurn(ben.task("Gift").id) },
+        { try ben.household.skip(ben.task("Gift").id) },
         { try ben.edit("Gift") { $0.repeats?.every = 3 } },
         { try ben.complete("Gift") },
         { try ben.delete("Gift") },

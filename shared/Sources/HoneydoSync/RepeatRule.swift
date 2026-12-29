@@ -121,8 +121,8 @@ extension RepeatRule {
   // The day of a turn's date, by which turns are told apart, or nil for a task that lost its dates.
   public func day(of turn: Turn) -> Day? { turn.date?.day(in: calendar) }
 
-  // The turn to do once one is done, or deleted, at a time. `told` is the day of the turn that a
-  // notification was about, when it was done from one.
+  // The turn to do once one is done at a time. `told` is the day of the turn that a notification was
+  // about, when it was done from one.
   public func next(after turn: Turn, doneAt time: Date, from told: Day? = nil) -> Turn {
     let turn = current(turn, at: time)
     let today = Day(time, in: calendar)
@@ -145,6 +145,15 @@ extension RepeatRule {
         }
       return moved(turn, to: next)
     }
+  }
+
+  // The turn to do once one is skipped at a time: the same as once it is done then, or on its own day if
+  // that is still ahead, so that skipping early passes over it too.
+  public func next(skipping turn: Turn, at time: Date) -> Turn {
+    guard let day = day(of: turn)?.start(in: calendar) else {
+      return next(after: turn, doneAt: time)
+    }
+    return next(after: turn, doneAt: max(time, day))
   }
 
   // The turn that a task whose dates were last written for one has at a time.

@@ -186,6 +186,19 @@ extension XCUIApplication {
     alerts["Delete \u{201C}\(title)\u{201D}?"]
   }
 
+  // Asks to go on to the next turn of a task or project without doing this one, in either of those ways.
+  @MainActor
+  func askToSkip(_ title: String, inForm: Bool = false) {
+    if inForm { reveal(buttons["Skip"]) } else { task(title).swipeLeft() }
+    buttons["Skip"].tap()
+    XCTAssertTrue(skipQuestion(title).waitForExistence(timeout: 10))
+  }
+
+  @MainActor
+  func skipQuestion(_ title: String) -> XCUIElement {
+    alerts["Skip \u{201C}\(title)\u{201D}?"]
+  }
+
   // Deletes a task or project, and says so when asked.
   @MainActor
   func delete(_ title: String, inForm: Bool = false, kind: String = "Task") {

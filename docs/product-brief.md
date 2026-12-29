@@ -128,10 +128,9 @@ The rest is the agent's:
 - **The question** is the same on both lists, from a swipe, the form, and
   VoiceOver. It names the task and says that either person can put it back for 30
   days, or for a private one, that its own person can.
-- **For a repeating task,** the question is
-  ["This One" or "All"](#repeating-tasks--2026-12-26), and nothing more is asked.
-  "All" puts the task in the group with its history. "This One" puts nothing
-  there.
+- **For a repeating task,** the question also says that no more will come. The
+  whole task goes, [with its history](#skip-and-delete--2026-12-28), and comes back
+  with it.
 
 **Why:** Deleting was silent and for good, and a swipe did it without asking, so a
 slip could remove the other person's task without them ever knowing. This guards
@@ -241,7 +240,7 @@ With the rest of the app:
   hidden with a [private task](#private-tasks--2026-12-25).
 - **Notifications and the badge** ignore items.
 - **For a [repeating task](#repeating-tasks--2026-12-26),** checking it off or
-  deleting "This One" unchecks every item for the next turn, and putting it back
+  skipping a turn unchecks every item for the next one, and putting it back
   brings the checks back, unless another turn has taken over since. "Keep it
   overdue" and "Do every one" keep the checks of a missed turn, which is still to
   do. Items checked before their turn starts stay checked for it. What was checked
@@ -302,8 +301,8 @@ months, or years. More than a year apart works, such as every 3 years.
 - **A turn that made way** for the next with something checked is in the history as
   not finished, such as "2 of 4 · Not finished", and doesn't add to the times done.
   One with nothing checked isn't listed (2026-12-27).
-- **Deleting just this one** passes over a turn that wasn't done. There is no
-  separate Skip.
+- **[Skip](#skip-and-delete--2026-12-28)** passes over a turn that wasn't done
+  (2026-12-28).
 - **If one is missed** is an option on each scheduled task. On Tuesday, December
   29, for trash that wasn't done on December 22:
 
@@ -354,7 +353,7 @@ For missed turns:
   its turn's day passes over a missed turn too, except with "Do every one".
 - **The badge** counts a repeating task once, however many are to do.
 
-For completing and deleting:
+For completing:
 
 - **"When it's done"** tells the assigner each time the other person does it.
 - **Who did it** shows in Completed for the last time alone, and the history
@@ -370,10 +369,6 @@ For completing and deleting:
   and its items out of the history and restores the dates the task had and the
   checks on its [checklist](#checklists--2026-12-26). The app remembers those of
   the last ten times.
-- **Deleting** asks "This One" or "All". This One moves the task on as checking it
-  off would, with nothing in the history or to the assigner. All deletes the task
-  with its history, and both
-  [can be put back](#deleted-tasks-wait-30-days--2026-12-26).
 - **Turning Repeat off** leaves an ordinary task with its history. Assigning a
   task, or assigning it back, takes the repeat and the history along.
 - **The history** shows to whoever can see the task.
@@ -383,6 +378,40 @@ For completing and deleting:
 **Rejected:** a new task for each turn, which would leave an assigner's edit on
 the finished one, and bring back a task they deleted while it was being checked
 off (agent).
+
+### Skip and Delete — 2026-12-28
+
+**Decision:** A task that has a next one, whichever way it repeats, has Skip,
+which goes on to that one without doing this one and leaves nothing in the
+history. A one-time task has nothing to skip to, so it has no Skip. Delete always
+removes the whole task, with its history and all that would have come from it, and
+it can be [put back](#deleted-tasks-wait-30-days--2026-12-26).
+
+The rest is the agent's:
+
+- **Skip is beside Delete** when a row is swiped, above it in the form, and a
+  VoiceOver action of the row, on both lists and in Upcoming. A repeating project
+  has it too. What is completed or deleted, and a task in a project, doesn't, and a
+  notification keeps only its own buttons.
+- **It asks first,** and says when the next one comes, such as "The next one is due
+  Tue, Jan 5." A slip in a swipe could otherwise pass over a turn that nothing
+  brings back.
+- **Skipping early** passes over the turn too. For a task that repeats after it's
+  done, the wait counts from the day it is skipped, or from the task's own date if
+  that is still ahead. So one that starts on January 4 and waits 3 days, skipped on
+  January 1, next starts on January 7.
+- **Otherwise it moves the task on** as checking it off would. What was checked off
+  is cleared for the next turn, and "Do every one" takes off the oldest. The
+  assigner isn't told.
+
+**Why:** The only way to pass over a turn was to delete "This One". The owner wanted
+a Skip for that, and for Delete to just delete the task.
+
+**Rejected:** Skip on every task, which the owner first asked for, and keeping "This
+One" beside it, which would do the same thing twice.
+
+**Reverses** what was decided on 2026-12-26: that there is no separate Skip, and that
+deleting a repeating task asks "This One" or "All".
 
 ### Projects — 2026-12-27
 

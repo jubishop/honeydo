@@ -126,10 +126,10 @@ struct RepeatTests {
       done: [time(20)]
     ),
     Race(
-      testDescription: "Checked off while its assigner deletes this turn",
+      testDescription: "Checked off while its assigner skips this turn",
       actions: [
         .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
-        .ann(at: 20) { ann, dishes in try ann.household.deleteTurn(dishes) },
+        .ann(at: 20) { ann, dishes in try ann.household.skip(dishes) },
       ],
       title: "Dishes",
       due: second,
@@ -207,6 +207,34 @@ struct RepeatTests {
       #expect(try ann.task("Dishes").timesDone == [Self.time(10)])
       // The phone that checked it off doesn't say that its own person did it.
       #expect(try ann.task("Dishes").completedBy == nil)
+    }
+  }
+
+  // Ben skips a turn of each kind, and then does the next. Ann hears only of what he did.
+  @Test(arguments: [weekly, RepeatRule(every: 1, .done(.week), zone: "America/Los_Angeles")])
+  func skippingTellsTheAssignerNothing(rule: RepeatRule) async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      ann.time.set(-20)
+      try ann.add("Dishes", to: .second, due: Due(at: Self.first)) { draft in
+        draft.repeats = rule
+        draft.notifyWhenDue = false
+        draft.notifyWhenDone = true
+      }
+      for phone in [ann, ben] { #expect(await phone.sync() == .synced) }
+      ben.time.set(10)
+      try ben.household.skip(ben.task("Dishes").id)
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [])
+      for phone in [ann, ben] {
+        #expect(try phone.task("Dishes").due == Due(at: Self.second))
+        #expect(try phone.task("Dishes").timesDone.isEmpty)
+      }
+
+      ben.time.set(20)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == ["Ann: Ben finished a task"])
     }
   }
 

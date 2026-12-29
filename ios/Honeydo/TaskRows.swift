@@ -45,7 +45,8 @@ struct TaskRow: View {
   let model: ListModel
   // Whether it stands for the last time that a repeating task was done, and not for the task to do.
   var showsLastTime = false
-  @State private var question: DeletionQuestion?
+  @State private var deletionQuestion: DeletionQuestion?
+  @State private var skipQuestion: SkipQuestion?
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -76,13 +77,13 @@ struct TaskRow: View {
     }
     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
       // What is done stays in the history, and the task itself is in another group.
-      if !showsLastTime { deletion }
+      if !showsLastTime {
+        deletion
+        if task.hasNext { skip }
+      }
     }
-    .deletionAlert(
-      $question,
-      deleteTurn: { model.deleteTurn(task) },
-      delete: { model.delete(task) }
-    )
+    .deletionAlert($deletionQuestion) { model.delete(task) }
+    .skipAlert($skipQuestion) { model.skip(task) }
   }
 
   private var details: some View {
@@ -139,8 +140,14 @@ struct TaskRow: View {
 
   // Asks first. A destructive button would take the row away before the answer.
   private var deletion: some View {
-    Button("Delete", systemImage: "trash") { question = model.deletion(of: task) }
+    Button("Delete", systemImage: "trash") { deletionQuestion = model.deletion(of: task) }
       .tint(.red)
+  }
+
+  // Asks first too, since nothing brings back a turn that was skipped.
+  private var skip: some View {
+    Button("Skip", systemImage: "forward.end") { skipQuestion = model.skipQuestion(for: task) }
+      .tint(.skip)
   }
 
   private var isDone: Bool { task.isCompleted || showsLastTime }

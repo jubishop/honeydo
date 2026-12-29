@@ -4,7 +4,7 @@ import Foundation
 import GRDB
 import HoneydoSync
 
-// What becomes of a repeating task when a turn of it is done or deleted.
+// What becomes of a repeating task when a turn of it is done or skipped.
 extension Household {
   // Moves a repeating task to its next turn, and adds the time that this one was done to its history,
   // with what putting it back takes. `completer` is who did it, or nil when that is unknown. `told` is
@@ -18,7 +18,12 @@ extension Household {
     in edit: inout RecordEdit
   ) throws {
     let record = held.record
-    var values = try next(after: held, by: rule, at: time, from: told, in: &edit)
+    let next = rule.next(
+      after: record.writtenTurn,
+      doneAt: Date(milliseconds: time),
+      from: told?.day
+    )
+    var values = try moveOn(held, to: next, at: time, in: &edit)
     var position: String?
     if values[.position] != nil, record.fields[.position] != nil {
       position = record.string(.position)
@@ -146,33 +151,31 @@ extension Household {
     }
   }
 
-  // Deletes the turn that a repeating task is on, by moving the task to the next.
-  func deleteTurn(_ id: UUID) throws {
+  // Goes on to the turn after the one that a repeating task is on, without doing that one. Nothing tells
+  // of it, in the history or to whoever assigned the task.
+  func skip(_ id: UUID) throws {
     try store.edit { edit in
       let (held, task) = try held(id, in: edit)
-      guard let rule = task.repeats, !task.isCompleted else { return }
-      let values = try next(after: held, by: rule, at: edit.now, in: &edit)
-      edit.write(.task, id, values)
+      guard task.hasNext, let rule = task.repeats else { return }
+      let next = rule.next(
+        skipping: held.record.writtenTurn,
+        at: Date(milliseconds: edit.now)
+      )
+      edit.write(.task, id, try moveOn(held, to: next, at: edit.now, in: &edit))
     }
   }
 
   // Unchecks a repeating task for its next turn, and returns what else that writes. One that is still to
   // start goes on top when it does.
-  private func next(
-    after held: HeldTask,
-    by rule: RepeatRule,
+  private func moveOn(
+    _ held: HeldTask,
+    to turn: Turn,
     at time: Int,
-    from told: PushTurn? = nil,
     in edit: inout RecordEdit
   ) throws -> [FieldName: FieldValue] {
-    let (record, date) = (held.record, Date(milliseconds: time))
-    try keepMissedTurns(of: held, by: date, in: &edit)
+    let record = held.record
+    try keepMissedTurns(of: held, by: Date(milliseconds: time), in: &edit)
     uncheck(held, in: &edit)
-    let turn = rule.next(
-      after: record.writtenTurn,
-      doneAt: date,
-      from: told?.day
-    )
     // Each date that either turn has. One can be of the turn that was moved alone.
     var values = turn.values.filter { field, value in
       value != .null || (Turn.dates.contains(field) && record.value(field) != .null)
@@ -184,19 +187,6 @@ extension Household {
       values[.position] = .string(try positionOnTop(of: list, startingAt: turn.start, in: edit))
     }
     return values
-  }
-
-  // The day of the turn after the one a repeating task is on, as a sentence goes on with it: "today",
-  // "tomorrow", or "yesterday", else the date, with its year only when that is a year or more away.
-  // Nil for an ordinary task.
-  func nextDay(of task: TaskItem) -> String? {
-    guard !task.isCompleted,
-      let next = task.repeats?.next(after: task.turn, doneAt: now).date?.day(in: calendar)
-    else { return nil }
-    let days = abs(next.days(after: Day(now, in: calendar)))
-    if days <= 1 { return next.text(at: now, in: calendar).lowercased() }
-    let style = Date.FormatStyle(calendar).weekday(.abbreviated).month(.abbreviated).day()
-    return next.start(in: calendar).formatted(days < 365 ? style : style.year())
   }
 
   // The repeating tasks on the person's list that were completed as an ordinary one is: by an older

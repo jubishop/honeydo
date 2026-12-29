@@ -200,4 +200,81 @@ struct PrivacyTests {
       }
     }
   }
+
+  // The same when Ben had moved the task before, and when Ann hides it too as she takes it. It is hers, and
+  // whether he sees it is up to her alone, then and later.
+  @Test(arguments: [false, true], [false, true])
+  func aTaskThatItsLastPersonHidGoesByItsNewPerson(wasMoved: Bool, annHides: Bool) async throws {
+    for (isHiddenLast, isBenFirst) in [(false, false), (false, true), (true, false), (true, true)] {
+      try await withPhones { server, ann, ben, other in
+        try ben.add("Rake", to: .second)
+        if wasMoved {
+          for list in [Person.owner, .second] { try ben.edit("Rake") { $0.list = list } }
+        }
+        #expect(try await server.settle(ben, ann, other) == [])
+        ann.time.set(20)
+        try ann.edit("Rake") { ($0.list, $0.isPrivate) = (.owner, annHides) }
+        ben.time.set(isHiddenLast ? 30 : 10)
+        try ben.edit("Rake") { $0.isPrivate = true }
+        #expect(
+          try await server.settle(isBenFirst ? ben : ann, isBenFirst ? ann : ben, other) == []
+        )
+
+        for isPrivate in [annHides, !annHides] {
+          if isPrivate != annHides {
+            ann.time.set(40)
+            try ann.edit("Rake") { $0.isPrivate = isPrivate }
+            #expect(try await server.settle(ann, ben, other) == [])
+          }
+          #expect(try ann.open(.owner) == ["Rake"])
+          #expect(try ann.task("Rake").isPrivate == isPrivate)
+          #expect(try ann.task("Rake").assignedBy == nil)
+          for phone in [ben, other] {
+            #expect(try phone.open(.owner) == (isPrivate ? [] : ["Rake"]))
+          }
+        }
+      }
+    }
+  }
+
+  // Ben's other phone has the build from before each person had a mark of their own. Each of his phones hides
+  // his task and shows it for the other, and hiding it on both at once doesn't show it.
+  @Test(arguments: [false, true])
+  func anOlderBuildHidesAndShowsTasksToo(wasMoved: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      other.link.hide([.task: [.hiddenByOwner, .hiddenBySecond]])
+      func sync(_ phones: TestPhone...) async {
+        for phone in phones { #expect(await phone.sync() == .synced) }
+      }
+      try ben.add("Gift", to: .second)
+      if wasMoved {
+        for list in [Person.owner, .second] { try ben.edit("Gift") { $0.list = list } }
+      }
+      await sync(ben, ann, other)
+
+      for (index, (first, second)) in [(ben, other), (other, ben)].enumerated() {
+        first.time.set(100 * index + 10)
+        try first.edit("Gift") { $0.isPrivate = true }
+        await sync(first, ann, second)
+        #expect(try ann.records().isEmpty)
+        #expect(try second.task("Gift").isPrivate)
+        second.time.set(100 * index + 20)
+        try second.edit("Gift") { $0.isPrivate = false }
+        await sync(second, ann, first)
+        #expect(try ann.open(.second) == ["Gift"])
+        #expect(try !first.task("Gift").isPrivate)
+      }
+
+      for (index, phone) in [ben, other].enumerated() {
+        phone.time.set(300 + index)
+        try phone.edit("Gift") { $0.isPrivate = true }
+      }
+      for phone in [ben, other, ann] {
+        await sync(phone)
+        #expect(try await server.feed(of: ann).records.isEmpty)
+      }
+      await sync(ben)
+      for phone in [ben, other] { #expect(try phone.task("Gift").isPrivate) }
+    }
+  }
 }

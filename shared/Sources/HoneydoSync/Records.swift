@@ -10,7 +10,7 @@ public let honeydo = SyncDefinition(
     readBy: Dictionary(uniqueKeysWithValues: Person.allCases.map { ($0.id, $0.feed) })
   ) { feed, task in
     // Until the server knows whose list a task is on, it can't tell who may see it.
-    guard let id = task.id(.list), let person = Person(id: id) else { return false }
+    guard let person = task.person else { return false }
     return person.feed == feed || !task.isPrivate
   },
   types: [.task]
@@ -19,30 +19,57 @@ public let honeydo = SyncDefinition(
 extension SyncRecord {
   // Whoever assigned the task to the person whose list it is on, or nil for one of that person's own,
   // which they may have moved there themselves.
+  //
+  // Whoever assigns a task writes their name with its list. An older name is from a move before its person
+  // chose their own list again. A later one is the other person's, who hid the task while it was still on
+  // theirs, as far as their phone knew. It says who assigned the task only until its person marks it.
   public var assigner: UUID? {
-    guard let assigner = id(.assignedBy), assigner != id(.list), !isHiddenOnList else { return nil }
+    guard let person, let choice = fields[.list]?.clock, let name = fields[.assignedBy]?.clock,
+      name >= choice, let assigner = id(.assignedBy), assigner != person.id
+    else { return nil }
+    if name > choice, let mark = fields[person.mark]?.clock, mark >= choice { return nil }
     return assigner
   }
 
-  // Whether a task is hidden from the person whose list it isn't on. One that someone assigned
-  // never is, even marked private, so making it private on one phone while another assigns it
-  // leaves it visible to whoever assigned it.
-  //
-  // Whoever moves a task to their own list goes on naming themselves as they mark it, so the mark of
-  // the person whose list it was on, made meanwhile, never hides it from that person.
+  // Whether a task is hidden from the person whose list it isn't on. The mark of the person whose list it
+  // is on decides, whatever the other made of it while it was on theirs. One that someone assigned never
+  // is, so making it private on one phone while another assigns it leaves it visible to both.
   public var isPrivate: Bool {
-    guard bool(.markedPrivate), assigner == nil else { return false }
-    return isHiddenOnList
-      || fields[.assignedBy].map { $0.clock == fields[.markedPrivate]?.clock } ?? true
+    guard assigner == nil, let person else { return false }
+    return bool(marker == person ? .markedPrivate : person.mark)
   }
 
-  // Whether the write that chose the list hid the task there too, after any name in `assignedBy`. Only the
-  // person whose list it is does both, so the mark is theirs, and the name is from a move before that.
-  private var isHiddenOnList: Bool {
-    guard bool(.markedPrivate), let choice = fields[.list]?.clock,
-      choice == fields[.markedPrivate]?.clock
-    else { return false }
-    return fields[.assignedBy].map { $0.clock < choice } ?? true
+  // Whose mark `private` is, or nil when nothing tells.
+  private var marker: Person? {
+    guard let mark = fields[.markedPrivate]?.clock else { return nil }
+    if let marker = Person.allCases.first(where: { fields[$0.mark]?.clock == mark }) {
+      return marker
+    }
+    // A build from before the marks wrote it. It named its person, if it knew of any name, or chose their
+    // list in the same edit.
+    if let marker = self.person(in: .assignedBy, with: .markedPrivate) { return marker }
+    return fields[.assignedBy] == nil || fields[.list]?.clock == mark ? person : nil
+  }
+
+  // The person whose list the task is on, or nil until that is known.
+  fileprivate var person: Person? {
+    guard let id = id(.list) else { return nil }
+    return Person(id: id)
+  }
+}
+
+extension Person {
+  // The field that says whether this person hides a task while it is on their list.
+  public var mark: FieldName {
+    switch self {
+    case .owner: .hiddenByOwner
+    case .second: .hiddenBySecond
+    }
+  }
+
+  // What this person's phone writes to hide a task on their list, or to show it again.
+  public func marking(_ isPrivate: Bool) -> [FieldName: FieldValue] {
+    [mark: .bool(isPrivate), .markedPrivate: .bool(isPrivate)]
   }
 }
 
@@ -57,7 +84,10 @@ extension RecordType {
       .list: .mutable(.member(Person.allCases.map(\.id))),
       // The person who assigned it. One that nobody did, or that names its own person, is theirs.
       .assignedBy: .mutable(.member(Person.allCases.map(\.id))),
+      // The last mark that either person made, for builds from before each had one of their own.
       .markedPrivate: .mutable(.bool),
+      .hiddenByOwner: .mutable(.bool),
+      .hiddenBySecond: .mutable(.bool),
       // Its place in the list, whose greatest comes first, compared as text.
       .position: .mutable(.digits(SyncLimits.position)),
       // Until then, it waits apart from its list.
@@ -145,6 +175,8 @@ extension FieldName {
   public static let assignedBy: FieldName = "assignedBy"
   // What someone chose, which an assigned task ignores: `isPrivate` tells whether it is hidden.
   public static let markedPrivate: FieldName = "private"
+  public static let hiddenByOwner: FieldName = "hiddenByOwner"
+  public static let hiddenBySecond: FieldName = "hiddenBySecond"
   public static let position: FieldName = "position"
   public static let start: FieldName = "start"
   public static let due: FieldName = "due"

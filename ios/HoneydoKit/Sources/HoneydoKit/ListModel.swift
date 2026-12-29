@@ -227,9 +227,9 @@ public final class ListModel {
     perform { try household.setChecked(item.id, of: task.id, checked) }
   }
 
-  // Goes on to a task's next turn without doing this one.
-  public func skip(_ task: TaskItem) {
-    perform { try household.skip(task) }
+  // Goes on to a task's next turn without doing the one that was asked about.
+  public func skip(_ question: SkipQuestion) {
+    perform { try household.skip(question) }
   }
 
   // What to ask before skipping a task, or nil for one with no next turn.

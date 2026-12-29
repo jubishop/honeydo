@@ -378,10 +378,9 @@ public final class TaskFormModel: Identifiable {
   // Whether the task being edited has a next turn to go on to.
   public var canSkip: Bool { task?.hasNext == true }
 
-  // Goes on to that without doing this one.
-  public func skip() {
-    guard let task else { return }
-    finish { try household.skip(task) }
+  // Goes on to that without doing the one that was asked about.
+  public func skip(_ question: SkipQuestion) {
+    finish { try household.skip(question) }
   }
 
   // What to ask before skipping the task, or nil for one that can't be. Skipping saves nothing else.

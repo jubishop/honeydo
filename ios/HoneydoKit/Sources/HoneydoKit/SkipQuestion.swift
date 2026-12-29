@@ -6,14 +6,19 @@ public struct SkipQuestion: Equatable, Sendable {
   public let title: String
   // When the next one comes.
   public internal(set) var message: String
+  let task: UUID
+  // The day of the turn it asks about, the only one that a yes skips, whatever the task is on by then.
+  let turn: Day?
 }
 
 extension Household {
   // Nil for a task with no next one to go on to.
   func skipQuestion(for task: TaskItem) -> SkipQuestion? {
-    guard task.hasNext, let next = task.repeats?.next(skipping: task.turn, at: now),
-      let day = next.date?.day(in: calendar)
-    else { return nil }
+    guard task.hasNext, let rule = task.repeats else { return nil }
+    // A form that has been open for days can have one that made way for this since.
+    let turn = rule.current(task.turn, at: now)
+    let next = rule.next(skipping: turn, at: now)
+    guard let day = next.date?.day(in: calendar) else { return nil }
     // When each missed turn is to do, the next can be one of them.
     let isMissed = day < Day(now, in: calendar)
     let comes =
@@ -25,7 +30,9 @@ extension Household {
       }
     return SkipQuestion(
       title: "Skip \u{201C}\(task.title)\u{201D}?",
-      message: "The next one \(comes) \(name(of: day))."
+      message: "The next one \(comes) \(name(of: day)).",
+      task: task.id,
+      turn: rule.day(of: turn)
     )
   }
 

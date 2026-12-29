@@ -129,7 +129,7 @@ struct RepeatTests {
       testDescription: "Checked off while its assigner skips this turn",
       actions: [
         .ben(at: 10) { ben, _ in try ben.complete("Dishes") },
-        .ann(at: 20) { ann, _ in try ann.household.skip(ann.task("Dishes")) },
+        .ann(at: 20) { ann, _ in try ann.skip("Dishes") },
       ],
       title: "Dishes",
       due: second,
@@ -223,7 +223,7 @@ struct RepeatTests {
       }
       for phone in [ann, ben] { #expect(await phone.sync() == .synced) }
       ben.time.set(10)
-      try ben.household.skip(ben.task("Dishes"))
+      try ben.skip("Dishes")
       #expect(try await run.server.settle(ben, ann) == [])
       #expect(try await run.heard() == [])
       for phone in [ann, ben] {

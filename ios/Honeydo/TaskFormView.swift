@@ -323,12 +323,12 @@ extension View {
   // Asks before going on to a task's next turn without doing this one.
   func skipAlert(
     _ question: Binding<SkipQuestion?>,
-    skip: @escaping () -> Void
+    skip: @escaping (SkipQuestion) -> Void
   ) -> some View {
     keyboardSafeAlert(item: question) { question in
       question.title
-    } actions: { _ in
-      Button("Skip", action: skip)
+    } actions: { question in
+      Button("Skip") { skip(question) }
       Button("Cancel", role: .cancel) {}
     } message: { question in
       Text(question.message)

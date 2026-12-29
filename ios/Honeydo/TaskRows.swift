@@ -83,7 +83,7 @@ struct TaskRow: View {
       }
     }
     .deletionAlert($deletionQuestion) { model.delete(task) }
-    .skipAlert($skipQuestion) { model.skip(task) }
+    .skipAlert($skipQuestion, skip: model.skip)
   }
 
   private var details: some View {

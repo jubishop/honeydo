@@ -151,20 +151,20 @@ extension Household {
     }
   }
 
-  // Goes on to the turn after the one that a repeating task was on as someone saw it, without doing that
-  // one. Nothing tells of it, in the history or to whoever assigned the task. Once the task is on another
-  // turn, as when the other person did that one meanwhile, this changes nothing.
-  func skip(_ seen: TaskItem) throws {
+  // Goes on to the turn after the one that someone was asked about, without doing that one. Nothing tells
+  // of it, in the history or to whoever assigned the task. Once the task is on another turn, as when the
+  // other person did that one meanwhile, this changes nothing.
+  func skip(_ question: SkipQuestion) throws {
     try store.edit { edit in
-      let (held, task) = try held(seen.id, in: edit)
-      guard task.hasNext, let rule = task.repeats,
-        rule.day(of: task.turn) == rule.day(of: seen.turn)
-      else { return }
+      let (held, task) = try held(question.task, in: edit)
+      guard task.hasNext, let rule = task.repeats, rule.day(of: task.turn) == question.turn else {
+        return
+      }
       let next = rule.next(
         skipping: held.record.writtenTurn,
         at: Date(milliseconds: edit.now)
       )
-      edit.write(.task, seen.id, try moveOn(held, to: next, at: edit.now, in: &edit))
+      edit.write(.task, task.id, try moveOn(held, to: next, at: edit.now, in: &edit))
     }
   }
 

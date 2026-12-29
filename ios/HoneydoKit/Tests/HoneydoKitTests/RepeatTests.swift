@@ -307,11 +307,20 @@ struct RepeatTests {
       )
       for title in ["Dishes", "Taxes", "Trash"] {
         let task = try household.task(title)
-        let before = try household.record(title)
         #expect(!task.hasNext && household.skipQuestion(for: task) == nil)
-        try household.skip(task)
-        #expect(try household.record(title) == before)
       }
+    }
+  }
+
+  // Someone turned Repeat off before the question was answered.
+  @Test func skippingLeavesATaskThatNoLongerRepeats() throws {
+    try withHousehold { household, _ in
+      try household.addRepeating("Trash", trash)
+      let question = try #require(household.skipQuestion(for: household.task("Trash")))
+      try household.edit("Trash") { $0.repeats = nil }
+      let before = try household.record("Trash")
+      try household.skip(question)
+      #expect(try household.record("Trash") == before)
     }
   }
 
@@ -930,8 +939,9 @@ struct RepeatModelTests {
       let task = try #require(model.list?.completed.first)
       #expect(task.timesDoneLabel == "Done 1 time" && task.countLabel == nil)
       #expect(model.lastDone(task) == "Today")
-      #expect(model.skipQuestion(for: task)?.message == "The next one is due Tue, Jan 5.")
-      model.skip(task)
+      let question = try #require(model.skipQuestion(for: task))
+      #expect(question.message == "The next one is due Tue, Jan 5.")
+      model.skip(question)
       #expect(model.failure == nil)
       #expect(try household.task("Trash").due == on("2027-01-05"))
     }
@@ -946,13 +956,12 @@ struct RepeatModelTests {
         household: household,
         viewer: Viewer(person: .owner, names: testNames)
       )
-      let task = try household.task("Trash")
-      let next = model.skipQuestion(for: task)?.message
-      #expect(next == "The next one is due Tue, Dec 29.")
-      if isSkipped { model.skip(task) } else { try household.check("Trash") }
+      let question = try #require(model.skipQuestion(for: household.task("Trash")))
+      #expect(question.message == "The next one is due Tue, Dec 29.")
+      if isSkipped { model.skip(question) } else { try household.check("Trash") }
       #expect(try household.task("Trash").due == on("2026-12-29"))
       let before = try household.record("Trash")
-      model.skip(task)
+      model.skip(question)
       #expect(model.failure == nil)
       #expect(try household.record("Trash") == before)
     }
@@ -1071,8 +1080,9 @@ struct RepeatFormTests {
       let again = form(household, try household.task("Trash"))
       #expect(again.history.map(\.date) == [noon] && again.history.map(\.countLabel) == [nil])
       #expect(again.canSkip)
-      #expect(again.skipQuestion?.message == "The next one is due Fri, Jan 8.")
-      again.skip()
+      let question = try #require(again.skipQuestion)
+      #expect(question.message == "The next one is due Fri, Jan 8.")
+      again.skip(question)
       #expect(again.failure == nil)
       #expect(try household.task("Trash").due == on("2027-01-08"))
     }
@@ -1084,15 +1094,31 @@ struct RepeatFormTests {
       try household.addRepeating("Trash", trash)
       let form = form(household, try household.task("Trash"))
       form.draft.note = "The blue bin"
+      let question = try #require(form.skipQuestion)
       #expect(
-        form.skipQuestion?.message
-          == "The next one is due Tue, Dec 29. Your unsaved changes will be lost."
+        question.message == "The next one is due Tue, Dec 29. Your unsaved changes will be lost."
       )
       try household.check("Trash")
-      form.skip()
+      form.skip(question)
       #expect(form.failure == nil)
       let task = try household.task("Trash")
       #expect(task.due == on("2026-12-29") && task.note.isEmpty)
+    }
+  }
+
+  // The turn that the form opened with has made way for another by the time it asks.
+  @Test func skippingFromAFormLeftOpenSkipsTheTurnItAsksAbout() throws {
+    try withHousehold { household, time in
+      try household.addRepeating("Trash", weekly([3], .move))
+      time.go(to: "2026-12-26")
+      let form = form(household, try household.task("Trash"))
+      #expect(form.task?.due == on("2026-12-22"))
+      time.go(to: "2026-12-30")
+      let question = try #require(form.skipQuestion)
+      #expect(question.message == "The next one is due Tue, Jan 5.")
+      form.skip(question)
+      #expect(form.failure == nil)
+      #expect(try household.task("Trash").due == on("2027-01-05"))
     }
   }
 

@@ -582,6 +582,32 @@ struct ProjectTests {
     }
   }
 
+  // Ann puts a task that Ben once hid into his project, and either of them takes it out again. It is still
+  // from her, and she still has it.
+  @Test(arguments: [false, true])
+  func aTaskThatLeavesAProjectStaysAssigned(isTakenOutByAnn: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addProject("Trip", "Book", to: .second)
+      try ben.add("Gift", to: .second, isPrivate: true)
+      ben.time.set(10)
+      try ben.edit("Gift") { $0.list = .owner }
+      try await settle(server, [ben, ann, other])
+      ann.time.set(20)
+      try ann.put("Gift", in: "Trip")
+      try await settle(server, [ann, ben, other])
+
+      let phone = isTakenOutByAnn ? ann : ben
+      phone.time.set(30)
+      try phone.put("Gift", in: nil)
+      try await settle(server, [ann, ben, other])
+      for phone in [ann, ben, other] {
+        #expect(try phone.shown(.second) == ["Gift", "Trip [Book]"])
+        #expect(try phone.task("Gift").assignedBy == .owner)
+        #expect(try !phone.task("Gift").isPrivate)
+      }
+    }
+  }
+
   // Ben puts a task into a hidden project after Ann, whose phone is offline too, moves it or the project that it
   // was in. It goes there, and she hears nothing of what he then writes on it.
   @Test(arguments: ["its project", "it onto her list", "it into her project"], [false, true])

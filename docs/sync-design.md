@@ -147,11 +147,13 @@ it.
   its clock, it is the mark of whomever `assignedBy` names on that clock, or else of
   the task's person, if `list` has that clock or nobody ever wrote `assignedBy`.
   Otherwise nothing tells whose it is, and the task's person's own mark counts.
-- **The other person's name in `assignedBy`** says that they assigned the task only if
-  `list` isn't later. Its person has then put it on their own list since, as by hiding
-  it in a project. A name later than `list` is from a hiding, on a phone that hadn't
-  heard that the task had left its list. It says nothing once the task's person has
-  made a mark at or after the time on the clock of `list`, as taking the task does.
+- **The other person's name in `assignedBy`** says that they assigned the task when it
+  has the clock of `list`. An older or later one does too, until the task's person
+  makes a mark at or after the time on that clock. So a task stays assigned when it
+  leaves a project for the same person's list, which writes `list` alone. But it is
+  its person's own once they put it into a hidden project, or took it while the other
+  person hid it, not having heard. A build from before the marks wrote `private` with
+  `list` in place of that mark.
 - **Older builds** go on reading a task as hidden, since hiding one still writes
   `private`, and the `assignedBy` that they look for beside it. When two phones
   changed a task apart, such a build can tell the task's own person that it is visible

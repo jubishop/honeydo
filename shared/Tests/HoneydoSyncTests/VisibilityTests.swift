@@ -97,6 +97,11 @@ struct VisibilityTests {
       isAssigned: true
     ),
     Marked(
+      testDescription: "Assigned after he had hidden it, then taken out of a project",
+      writes: [bens + byBen + ben.marking(true), bens + byAnn + shows, bens],
+      isAssigned: true
+    ),
+    Marked(
       testDescription:
         "Put into his hidden project after Ann took it, then hidden on his other phone",
       writes: [byAnn + ann.marking(false), bens + ben.marking(true), ben.marking(true)],

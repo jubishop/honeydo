@@ -20,15 +20,18 @@ extension SyncRecord {
   // Whoever assigned the task to the person whose list it is on, or nil for one of that person's own,
   // which they may have moved there themselves.
   //
-  // Whoever assigns a task writes their name with its list. An older name is from a move before its person
-  // chose their own list again. A later one is the other person's, who hid the task while it was still on
-  // theirs, as far as their phone knew. It says who assigned the task only until its person marks it.
+  // Whoever assigns a task writes their name with its list. A list chosen later leaves the task theirs, as
+  // when it leaves a project, unless its person marked it then, as by putting it into a hidden one. A later
+  // name is the other person's, who hid the task while it was still on theirs, as far as their phone knew.
+  // It says who assigned the task only until its person marks it.
   public var assigner: UUID? {
-    guard let person, let choice = fields[.list]?.clock, let name = fields[.assignedBy]?.clock,
-      name >= choice, let assigner = id(.assignedBy), assigner != person.id
+    guard let person, let choice = fields[.list]?.clock, let assigner = id(.assignedBy),
+      assigner != person.id
     else { return nil }
-    if name > choice, let mark = fields[person.mark]?.clock, mark >= choice { return nil }
-    return assigner
+    if fields[.assignedBy]?.clock == choice { return assigner }
+    if let mark = fields[person.mark]?.clock, mark >= choice { return nil }
+    // A build from before the marks chose the list and hid the task on it in one edit.
+    return fields[.markedPrivate]?.clock == choice ? nil : assigner
   }
 
   // Whether a task is hidden from the person whose list it isn't on. The mark of the person whose list it

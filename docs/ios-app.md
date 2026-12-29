@@ -519,7 +519,7 @@ cover the Xcode and Simulator quirks both apps meet, such as why the commands
 above remove `SDKROOT`, the keyboard deadlock, and what the accessibility audits
 get wrong.
 
-Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
+Honeydo's own tests showed more, in the iOS 27.3 Simulator, the first on
 2026-12-26 ([jubishop/honeydo#57](https://github.com/jubishop/honeydo/issues/57)):
 
 - **Audits at every text size:** the clipped-text and Dynamic Type checks lay the
@@ -552,8 +552,9 @@ Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
   starts for the voice service, `axassetsd`, which needs under a second of CPU time
   but runs at background priority. On a busy Mac that took up to nine minutes, during
   which each move fails, and starting VoiceOver again didn't help. So
-  `VoiceOverTests.swift` keeps trying its first move for 15 minutes, and gives each
-  test 45 (2026-12-28).
+  `VoiceOverTests.swift` keeps trying its first move for 15 minutes (2026-12-28). It
+  also allows each test 45, which counts only in a run that turns XCTest's time limits
+  on, as neither the test plan nor `bin/check-ios` does.
 - **Double taps for VoiceOver:** a Simulator can lose most of them for over three
   minutes on end. When VoiceOver is slow to answer a touch, the app gets the double
   tap's first tap as a raw touch too. A button then dims but passes over VoiceOver's

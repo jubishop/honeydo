@@ -63,6 +63,9 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   // Whether it is one to do again that was done before, so Completed shows the last time.
   public var wasDone: Bool { repeats != nil && !timesDone.isEmpty }
 
+  // Whether another turn comes after the one it is on, to which someone can skip.
+  public var hasNext: Bool { repeats != nil && !isCompleted }
+
   // How many times a repeating task was done, or nil when it never was.
   var timesDoneLabel: String? {
     switch timesDone.count {

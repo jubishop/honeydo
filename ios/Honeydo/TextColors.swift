@@ -16,4 +16,8 @@ extension ShapeStyle where Self == Color {
       }
     )
   }
+
+  // Behind the white symbol of a swiped row's Skip. It is the accent color's shade for light mode, since
+  // the one for dark mode is too light for white.
+  static var skip: Color { Color(red: 0.56, green: 0.33, blue: 0) }
 }

@@ -271,6 +271,11 @@ extension TestPhone {
     try household.setCompleted(task(title).id, true)
   }
 
+  // Skips the turn that a task is on, as someone who says yes at once does.
+  func skip(_ title: String) throws {
+    try household.skip(#require(household.skipQuestion(for: task(title))))
+  }
+
   func delete(_ title: String) throws { try household.delete(task(title).id) }
 
   // The titles of the deleted tasks on a person's list, the latest deleted first.

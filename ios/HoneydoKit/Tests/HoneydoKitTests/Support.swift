@@ -140,6 +140,9 @@ extension Household {
     return try #require(try store.read { db in try RecordColumns.fetch(.task, id: id, in: db) })
   }
 
+  // Skips the turn that a task is on, as someone who says yes at once does.
+  func skip(_ task: TaskItem) throws { try skip(#require(skipQuestion(for: task))) }
+
   // Adds a task, to the list of whoever uses the phone unless `list` says otherwise.
   func add(
     _ title: String,

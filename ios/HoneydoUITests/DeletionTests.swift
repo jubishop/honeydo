@@ -17,6 +17,8 @@ final class DeletionTests: XCTestCase {
     app.edit("Wash the car")
     app.askToDelete("Wash the car", inForm: true)
     app.cancelDeletion("Wash the car")
+    // It has no next one to skip to.
+    XCTAssertFalse(app.buttons["Skip"].exists)
     XCTAssertTrue(app.navigationBars["Edit Task"].exists)
     app.finishForm("Save")
     app.waitForTasks(["Water the plants", "Wash the car"])

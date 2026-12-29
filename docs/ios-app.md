@@ -56,9 +56,10 @@ task. The agent chose how on 2026-12-26, for
   that it opens a menu (agent, 2026-12-27, for
   [jubishop/honeydo#81](https://github.com/jubishop/honeydo/issues/81)).
 - **A tap** opens a task's form, whoever's it is. A swipe deletes a task, as does
-  a button in the form. Both ask first, in the words of HoneydoKit's
-  `DeletionQuestion`. For a repeating one, they ask whether only this turn goes,
-  and say where that moves it.
+  a button in the form, or skips to the next turn of one that has any. Both ask
+  first, in the words of HoneydoKit's `DeletionQuestion` and `SkipQuestion`, which
+  says when that turn comes (2026-12-28, for
+  [jubishop/honeydo#108](https://github.com/jubishop/honeydo/issues/108)).
 - **Deleted tasks** wait in a collapsed Recently Deleted group below Completed. An
   arrow, which VoiceOver also offers as an action of the row, puts one back. A tap
   on its title does nothing (agent, for
@@ -568,6 +569,17 @@ Honeydo's own tests showed more, in the iOS 27.3 Simulator, the first on
     the last switches there. While any of that row shows, the smallest text size moves
     it off the screen, and the check then records it as clipped every time but
     reports it only sometimes, often naming no element (2026-12-27).
+  - A repeating task's form has Skip above Delete Task. On one's own list, it read
+    right in all 11 audits with the middle of Skip 853 to 868 points down the
+    874-point screen, which leaves Delete Task just below that, and wrong in all 4
+    with Skip higher up. With a History row, or on the other person's list, it read
+    wrong at 853 to 862 too. So `RepeatTests.swift` audits it on one's own list
+    before the task has a history (2026-12-29).
+  - An alert's text is called partially unsupported in every run, though iOS lays it
+    out itself, so `performHoneydoAudit()` passes over that while an alert shows.
+    Audit one that a list's row asks, since large text can move a form's button off
+    the screen, which closes the alert it showed. The checks also close a swiped row,
+    so a test swipes it again after an audit (2026-12-29).
 - **VoiceOver's first start:** in a Simulator that booted lately, VoiceOver waits as it
   starts for the voice service, `axassetsd`, which needs under a second of CPU time
   but runs at background priority. On a busy Mac that took up to nine minutes, during

@@ -79,22 +79,25 @@ final class ScheduleFormTests: XCTestCase {
     app.edit(kitchen)
     app.repeatAfterDone()
     app.openSchedule()
-    XCTAssertTrue(app.buttons["This task"].isSelected)
-    XCTAssertFalse(app.buttons[kitchen].exists)
-    XCTAssertEqual(app.buttons["Return the drill"].text, "Completed \u{00B7} https://example.com")
+    XCTAssertTrue(app.choice("This task").isSelected)
+    XCTAssertFalse(app.choice(kitchen).exists)
+    XCTAssertEqual(
+      app.choice("Return the drill").text,
+      "Completed \u{00B7} https://toolshed.example/drills"
+    )
     try app.performHoneydoAudit()
     let search = app.searchFields.firstMatch
     search.tap()
     search.typeText("dentist")
-    XCTAssertTrue(app.buttons["Return the drill"].waitForNonExistence(timeout: 10))
-    app.buttons["Book the dentist"].tap()
+    XCTAssertTrue(app.choice("Return the drill").waitForNonExistence(timeout: 10))
+    app.choice("Book the dentist").tap()
     XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.buttons["Schedule, Book the dentist"].exists)
     app.expectSummary(
       "Book the dentist starts 1 week after this is checked off. "
         + "Nothing comes after Book the dentist."
     )
-    app.scrollRepeat(to: 420)
+    app.scrollRepeat(to: 600)
     try app.auditForm()
     app.finishForm("Save")
     app.show("Sam's")
@@ -123,7 +126,7 @@ final class ScheduleFormTests: XCTestCase {
     try app.auditForm()
 
     app.flip("Due Date")
-    app.scroll(app.switches["Due Date"], to: 420)
+    app.scroll(app.switches["Due Date"], to: 343)
     try app.auditForm()
     let source = app.buttons["Starts 3 days after \(kitchen)"]
     for _ in 0..<4 where !source.isHittable { app.swipeDown() }
@@ -187,8 +190,8 @@ final class ScheduleLargestTextTests: XCTestCase {
     app.edit(kitchen)
     app.repeatAfterDone()
     app.openSchedule()
-    app.reveal(app.buttons[bathroom])
-    app.buttons[bathroom].tap()
+    app.reveal(app.choice(bathroom))
+    app.choice(bathroom).tap()
     XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 10))
     app.finishForm("Save")
     app.edit(bathroom)
@@ -207,6 +210,12 @@ extension XCUIApplication {
     buttons.matching(identifier: "task")
       .matching(NSPredicate(format: "label == %@ AND value CONTAINS 'Template'", title))
       .firstMatch
+  }
+
+  // The row of a task in the list to pick from.
+  @MainActor
+  fileprivate func choice(_ title: String) -> XCUIElement {
+    buttons.matching(identifier: "choice")[title]
   }
 
   // Has the task of the form that is open repeat after it's done.
@@ -235,7 +244,7 @@ extension XCUIApplication {
     repeatAfterDone()
     setInterval(3, "days")
     openSchedule()
-    buttons[title].tap()
+    choice(title).tap()
     XCTAssertTrue(navigationBars["Schedule"].waitForNonExistence(timeout: 10))
   }
 

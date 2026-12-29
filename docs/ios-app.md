@@ -606,6 +606,10 @@ Honeydo's own tests showed more, in the iOS 27.3 Simulator, the first on
     with Skip higher up. With a History row, or on the other person's list, it read
     wrong at 853 to 862 too. So `RepeatTests.swift` audits it on one's own list
     before the task has a history (2026-12-29).
+  - The checks can also leave the form up to 45 points from where a test scrolled it,
+    so a height counts by what three runs from there read. A template's form with both
+    dates on reads right with Due Date scrolled to 320 to 365, and one that schedules
+    another task with Repeat's choices at 560 to 640 (2026-12-29).
   - An alert's text is called partially unsupported in every run, though iOS lays it
     out itself, so `performHoneydoAudit()` passes over that while an alert shows.
     Audit one that a list's row asks, since large text can move a form's button off

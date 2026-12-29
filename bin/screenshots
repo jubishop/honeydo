@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Remake every screenshot in docs/screenshots/, which the README and the website's Honeydo page show.
+
+It runs the Screenshots test plan, ios/HoneydoUITests/ScreenshotTests.swift, on Honeydo Dev in a Simulator that it
+makes and deletes. The app shows a made-up household from its in-process fake server, at a fixed time. Each screenshot
+is kept under the name its test gives it, at two thirds of its size, and one that no test takes any more is deleted.
+"""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SCREENSHOTS = ROOT / "docs/screenshots"
+# Its screen, 1206 by 2622 pixels, is the one that the website frames.
+DEVICE = "iPhone 18 Pro"
+SIZE = (804, 1748)
+# As in Apple's own pictures: the time that the tests have the app at too, and nothing low or missing.
+STATUS_BAR = ("--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active", "--wifiBars", "3", "--cellularMode",
+              "active", "--cellularBars", "4", "--operatorName", "", "--batteryState", "discharging", "--batteryLevel",
+              "100")
+# What xcresulttool adds to an attachment's name.
+ADDED = re.compile(r"_\d+_[0-9A-F-]{36}\.png$")
+
+
+def run(*command):
+    subprocess.run(command, cwd=ROOT, check=True)
+
+
+def xcodebuild(udid, *arguments):
+    # SDKROOT from a shell would make clang warn as it links the tests.
+    run("env", "-u", "SDKROOT", "xcodebuild", "-project", "ios/Honeydo.xcodeproj", "-scheme", "Honeydo",
+        "-testPlan", "Screenshots", "-destination", f"platform=iOS Simulator,id={udid}",
+        "-derivedDataPath", "ios/build/DerivedData", "-quiet", *arguments)
+
+
+def take(udid, results):
+    """Run the tests, with their screenshots in this result bundle."""
+    xcodebuild(udid, "build-for-testing")
+    run("xcrun", "simctl", "bootstatus", udid, "-b")
+    run("xcrun", "simctl", "status_bar", udid, "override", *STATUS_BAR)
+    xcodebuild(udid, "-parallel-testing-enabled", "NO", "-collect-test-diagnostics", "never",
+               "-resultBundlePath", str(results), "test-without-building")
+
+
+def keep(results, folder):
+    """Replace the screenshots with those in the result bundle, by way of this folder."""
+    run("xcrun", "xcresulttool", "export", "attachments", "--path", str(results), "--output-path", str(folder))
+    taken = {}
+    for test in json.loads((folder / "manifest.json").read_text()):
+        for attachment in test["attachments"]:
+            name = attachment["suggestedHumanReadableName"]
+            if ADDED.search(name):
+                taken[ADDED.sub("", name)] = folder / attachment["exportedFileName"]
+    if not taken:
+        sys.exit("bin/screenshots: the tests kept no screenshot.")
+    SCREENSHOTS.mkdir(exist_ok=True)
+    for name, file in sorted(taken.items()):
+        run("sips", "--resampleHeightWidth", str(SIZE[1]), str(SIZE[0]), str(file),
+            "--out", str(SCREENSHOTS / f"{name}.png"))
+    for old in SCREENSHOTS.glob("*.png"):
+        if old.stem not in taken:
+            old.unlink()
+    print(f"Kept {len(taken)} screenshots in {SCREENSHOTS.relative_to(ROOT)}.")
+
+
+def main():
+    argparse.ArgumentParser(prog="bin/screenshots", description=__doc__,
+                            formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    udid = subprocess.run([ROOT / "bin/new-simulator", "honeydo-screenshots", "--device-type", DEVICE], check=True,
+                          stdout=subprocess.PIPE, text=True).stdout.strip()
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            results = Path(folder, "Screenshots.xcresult")
+            take(udid, results)
+            keep(results, Path(folder, "attachments"))
+    finally:
+        run("xcrun", "simctl", "delete", udid)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"bin/screenshots: {Path(error.cmd[0]).name} failed with status {error.returncode}.")

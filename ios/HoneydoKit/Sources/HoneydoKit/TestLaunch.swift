@@ -12,8 +12,8 @@ public struct TestLaunch: Equatable, Sendable {
   public let animates: Bool
   // `HONEYDO_NOW=<milliseconds since the Unix epoch>`: the app's fixed time.
   let now: Date?
-  // `HONEYDO_FAKE_SERVER=<accepting, sample-tasks, offline, or update-required>`: sync with an
-  // in-process fake server instead of the network.
+  // `HONEYDO_FAKE_SERVER=<one of FakeServer's names>`: sync with an in-process fake server instead of the
+  // network.
   let fakeServer: FakeServer?
   // `HONEYDO_NOTIFICATIONS=<allowed or denied>`: notifications that never reach iOS, which then asks
   // the person nothing.

@@ -31,7 +31,7 @@ struct TestLaunchTests {
     }
   }
 
-  @Test(arguments: FakeServer.allCases)
+  @Test(arguments: FakeServer.allCases.filter { $0 != .showcase })
   func aFakeServerAnswersAsItsNameSays(server: FakeServer) async throws {
     let launch = TestLaunch(environment: ["HONEYDO_FAKE_SERVER": server.rawValue], variant: .dev)
     let household = try syncingHousehold(of: .owner)
@@ -51,7 +51,7 @@ struct TestLaunchTests {
       names = nil
     }
     switch server {
-    case .accepting, .sampleTasks, .sampleProjects:
+    case .accepting, .sampleTasks, .sampleProjects, .showcase:
       #expect(outcome == .synced)
       #expect(names == testNames)
     case .offline: #expect(outcome == .offline && names == nil)
@@ -70,6 +70,56 @@ struct TestLaunchTests {
     let photos = try (household.list(.owner).open + household.list(.second).open)
       .compactMap(\.photo)
     #expect(photos.count == (holdsSamples ? 2 : 0))
+  }
+
+  // Everything the screenshots show is there, as of any time.
+  @Test func theShowcaseFillsEveryGroup() async throws {
+    let household = try syncingHousehold(of: .owner)
+    let launch = TestLaunch(
+      environment: [
+        "HONEYDO_FAKE_SERVER": "showcase",
+        "HONEYDO_NOW": String(household.now.milliseconds),
+      ],
+      variant: .dev
+    )
+    let engine = SyncEngine(
+      store: household.store,
+      server: testServer,
+      transport: launch.transport,
+      reporter: RecordingReporter()
+    )
+    #expect(await engine.sync() == .synced)
+    #expect(await engine.movePhoto(.download) == .moved)
+    #expect(
+      try household.open(.owner) == [
+        "Buy paint for the hall", "Weekend at the cabin", "Clean the kitchen",
+        "Return the library books", "Take out the recycling", "Book the car service",
+        "Order Sam's birthday present", "Fix the squeaky door",
+      ]
+    )
+    #expect(
+      try household.upcoming(.owner) == ["Cover the patio furniture", "Renew the passports"]
+    )
+    #expect(
+      try household.completed(.owner) == [
+        "Replace the smoke alarm battery", "Hang the new shelves", "Clean the kitchen",
+      ]
+    )
+    let (own, others) = (try household.list(.owner), try household.list(.second))
+    #expect(own.deleted.map(\.title) == ["Sell the old bikes"])
+    #expect(own.open.filter { $0.photo != nil }.map(\.title) == ["Buy paint for the hall"])
+    #expect(own.open.filter(\.isPrivate).map(\.title) == ["Order Sam's birthday present"])
+    #expect(own.open.filter(\.isProject).map(\.tasksLabel) == ["2 of 6"])
+    #expect(own.open.compactMap(\.checklistLabel) == ["1 of 3", "1 of 3"])
+    let kitchen = try #require(own.open.first { $0.title == "Clean the kitchen" })
+    #expect(
+      kitchen.history(in: household.calendar).map(\.countLabel) == [
+        "3 of 3", "2 of 3", "1 of 3", "3 of 3", "3 of 3",
+      ]
+    )
+    #expect(others.open.count == 7)
+    #expect(others.open.filter { $0.assignedBy == .owner }.count == 2)
+    #expect(others.completed.map(\.title) == ["Order the cat food"])
   }
 
   @Test func freshDataEmptiesTheDatabase() throws {

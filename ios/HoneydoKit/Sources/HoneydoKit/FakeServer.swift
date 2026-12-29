@@ -12,6 +12,8 @@ enum FakeServer: String, Sendable, CaseIterable {
   case sampleTasks = "sample-tasks"
   // The same, but holds the projects in `SampleProjects`.
   case sampleProjects = "sample-projects"
+  // The same, but holds the tasks in `ShowcaseTasks` and their photo.
+  case showcase
   // The phone has no network connection.
   case offline
   // The server no longer serves this build.
@@ -29,6 +31,11 @@ enum FakeServer: String, Sendable, CaseIterable {
     case .sampleProjects:
       NamingTransport(
         sync: FakeServerTransport(.accepting, holding: SampleProjects.records(at: now))
+      )
+    case .showcase:
+      NamingTransport(
+        sync: FakeServerTransport(.accepting, holding: ShowcaseTasks.records(at: now)),
+        photo: SamplePicture.ofPaint
       )
     case .offline: FakeServerTransport(.offline)
     case .updateRequired: FakeServerTransport(.updateRequired)

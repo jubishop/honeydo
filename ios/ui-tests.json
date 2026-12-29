@@ -8,9 +8,6 @@
   "covers": {
     "AssignTests": [
       "ios/Honeydo/TaskFormView.swift",
-      "ios/Honeydo/TaskRows.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/PersonNames.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
@@ -19,25 +16,17 @@
     ],
     "ChecklistTests": [
       "ios/Honeydo/ChecklistViews.swift",
-      "ios/Honeydo/ListView.swift",
-      "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ChecklistForm.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Checklists.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/HeldTask.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift"
     ],
     "ChecklistFormTests": [
       "ios/Honeydo/ChecklistViews.swift",
       "ios/Honeydo/KeyboardSafety.swift",
-      "ios/Honeydo/TaskFormView.swift",
-      "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ChecklistForm.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/Checklists.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift"
+      "ios/HoneydoKit/Sources/HoneydoKit/Checklists.swift"
     ],
     "ChecklistTypingTests": [
       "ios/Honeydo/ChecklistViews.swift",
@@ -47,25 +36,18 @@
     "DeletionTests": [
       "ios/Honeydo/KeyboardSafety.swift",
       "ios/Honeydo/ListView.swift",
-      "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/DeletionQuestion.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/HeldTask.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/SkipQuestion.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift",
       "shared/Sources/HoneydoSync/Turn.swift"
     ],
     "DueTests": [
       "ios/Honeydo/KeyboardSafety.swift",
       "ios/Honeydo/TaskFormView.swift",
-      "ios/Honeydo/TaskRows.swift",
       "ios/Honeydo/TextColors.swift",
       "ios/Honeydo/TimeChanges.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Due.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "shared/Sources/HoneydoSync/Day.swift",
       "shared/Sources/HoneydoSync/Due.swift"
@@ -82,14 +64,12 @@
     ],
     "LaunchTests": [
       "ios/Honeydo/HoneydoApp.swift",
-      "ios/Honeydo/ListView.swift",
       "ios/Honeydo/RequirementView.swift",
       "ios/Honeydo/RootView.swift",
       "ios/Honeydo/SyncViews.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/AppDatabase.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/AppLaunch.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/AppModel.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/HeldActions.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Household.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/PersonNames.swift",
@@ -100,24 +80,15 @@
     "NoteTests": [
       "ios/Honeydo/KeyboardSafety.swift",
       "ios/Honeydo/NoteField.swift",
-      "ios/Honeydo/TaskFormView.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/NoteLinks.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift"
+      "ios/HoneydoKit/Sources/HoneydoKit/NoteLinks.swift"
     ],
     "NotificationTests": [
       "ios/Honeydo/HoneydoApp.swift",
-      "ios/Honeydo/ListView.swift",
       "ios/Honeydo/RootView.swift",
       "ios/Honeydo/SystemNotifications.swift",
-      "ios/Honeydo/TaskFormView.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/AppModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/FakeNotificationSystem.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Notification*",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "shared/Sources/HoneydoSync/Push.swift"
     ],
     "OrderTests": [
@@ -125,17 +96,13 @@
       "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Move.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/Position.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift"
+      "ios/HoneydoKit/Sources/HoneydoKit/Position.swift"
     ],
     "OtherListTests": [
       "ios/Honeydo/ListView.swift",
-      "ios/Honeydo/TaskRows.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/PersonNames.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift",
       "shared/Sources/HoneydoSync/Turn.swift"
     ],
     "OwnListTests": [
@@ -152,42 +119,27 @@
     "PhotoTests": [
       "Packages/AppSync/Sources/AppSync/PhotoAddress.swift",
       "Packages/AppSyncPhone/Sources/*",
-      "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskPhotoViews.swift",
-      "ios/Honeydo/TaskRows.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/PhotoPreparation.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/SamplePicture.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskPhotos.swift"
     ],
     "PrivateTests": [
-      "ios/Honeydo/TaskFormView.swift",
-      "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "shared/Sources/HoneydoSync/Records.swift"
     ],
     "ProjectTests": [
       "ios/Honeydo/ProjectView.swift",
-      "ios/Honeydo/TaskFormView.swift",
-      "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/DeletionQuestion.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/HeldTask.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Projects.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/SampleProjects.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift",
       "shared/Sources/HoneydoSync/Projects.swift"
     ],
     "RepeatingProjectTests": [
       "ios/Honeydo/HistoryView.swift",
       "ios/Honeydo/ProjectView.swift",
-      "ios/Honeydo/TaskFormView.swift",
-      "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/HeldTask.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Projects.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Repeats.swift",
@@ -201,21 +153,13 @@
     ],
     "RepeatTests": [
       "ios/Honeydo/HistoryView.swift",
-      "ios/Honeydo/ListView.swift",
       "ios/Honeydo/RepeatSection.swift",
-      "ios/Honeydo/TaskFormView.swift",
-      "ios/Honeydo/TaskRows.swift",
       "ios/Honeydo/TextColors.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/DeletionQuestion.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Due.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Repeat*",
       "ios/HoneydoKit/Sources/HoneydoKit/SkipQuestion.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskHistory.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift",
       "shared/Sources/HoneydoSync/Day.swift",
       "shared/Sources/HoneydoSync/ItemHistory.swift",
       "shared/Sources/HoneydoSync/RepeatRule.swift",
@@ -229,7 +173,6 @@
     ],
     "LargestTextTests": [
       "ios/Honeydo/RepeatSection.swift",
-      "ios/Honeydo/TaskFormView.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/RepeatText.swift"
     ],
     "RepeatYearlyTests": [
@@ -240,22 +183,16 @@
     "SettingsTests": [
       "Packages/AppSyncPhone/Sources/*",
       "ios/Honeydo/KeyboardSafety.swift",
-      "ios/Honeydo/ListView.swift",
       "ios/Honeydo/RootView.swift",
       "ios/Honeydo/SettingsView.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/AppModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/FakeNotificationSystem.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/NotificationsModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/SettingsModel.swift"
     ],
     "StartTests": [
-      "ios/Honeydo/ListView.swift",
       "ios/Honeydo/TaskFormView.swift",
-      "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Due.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift",
       "shared/Sources/HoneydoSync/Day.swift",
@@ -277,13 +214,9 @@
     "VoiceOverTests": [
       "ios/Honeydo/ChecklistViews.swift",
       "ios/Honeydo/HistoryView.swift",
-      "ios/Honeydo/ListView.swift",
       "ios/Honeydo/NoteField.swift",
       "ios/Honeydo/ProjectView.swift",
-      "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ChecklistForm.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Move.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/NoteLinks.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/PersonNames.swift",

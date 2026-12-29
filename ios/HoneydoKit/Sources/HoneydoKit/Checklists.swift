@@ -28,7 +28,7 @@ extension SyncRecord {
 extension Household {
   func setChecked(_ item: UUID, of id: UUID, _ checked: Bool) throws {
     try store.edit { edit in
-      let held = try held(id, in: edit).held
+      let held = try heldTask(id, in: edit).held
       guard held.record.items(.checklist)[item] != nil else { throw Failure.missingItem }
       guard held.checkedItems(at: now)?.contains(item) != checked else { return }
       try keepMissedTurns(of: held, by: now, in: &edit)
@@ -57,14 +57,14 @@ extension Household {
     let kept = Set(draft.map(\.id))
     var held = record.items(.checklist)
     for id in held.keys where texts[id] != nil && !kept.contains(id) {
-      edit.remove(.task, record.id, .checklist, item: id)
+      edit.remove(record.type, record.id, .checklist, item: id)
       held[id] = nil
     }
     let draft = draft.filter { texts[$0.id] == nil || held[$0.id] != nil }
     for item in draft where item.text != texts[item.id] {
       var values: [FieldName: FieldValue] = [.text: .string(item.text)]
       if item.isChecked { values[.done] = .bool(true) }
-      edit.write(.task, record.id, .checklist, item: item.id, values)
+      edit.write(record.type, record.id, .checklist, item: item.id, values)
     }
 
     // The fewest that the person must have added or moved to get this order.
@@ -99,7 +99,7 @@ extension Household {
       using: &random
     )
     for (id, key) in keys {
-      edit.write(.task, record.id, .checklist, item: id, [.position: .string(key)])
+      edit.write(record.type, record.id, .checklist, item: id, [.position: .string(key)])
     }
   }
 }

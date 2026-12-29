@@ -69,7 +69,7 @@ struct DeletedTaskTests {
       try household.add(draft)
       let trash = try household.task("Trash").id
       try household.setCompleted(trash, true)
-      let question = household.deletion(of: try household.task("Trash"))
+      let question = try household.deletion(of: household.task("Trash"))
       #expect(
         question.message == "No more will come. Either of you can put it back for 30 days."
       )

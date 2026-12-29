@@ -113,6 +113,30 @@ public struct AppDatabase: Sendable {
       // Builds before this one skipped both in the tasks they pulled.
       try SyncTables.reconcile(in: db)
     }
+    migrator.registerMigration("templates") { db in
+      try SyncTables.createRecords(
+        of: "template",
+        [
+          "title": .text, "note": .text, "list": .text, "assignedBy": .text, "private": .integer,
+          "hiddenByOwner": .integer, "hiddenBySecond": .integer, "position": .text,
+          "start": .text, "due": .text, "notifyAt": .text, "repeats": .text, "checklist": .text,
+          "isProject": .integer, "project": .text, "photo": .text, "notifyWhenStarts": .integer,
+          "notifyWhenDue": .integer, "notifyWhenDone": .integer, "deleted": .integer,
+          "deletedBy": .text,
+        ],
+        in: db
+      )
+      try SyncTables.addFields(
+        [
+          "template": .text, "timesPutBack": .integer, "scheduled": .integer, "skipped": .integer,
+          "takenBack": .integer,
+        ],
+        to: "task",
+        in: db
+      )
+      // Builds before this one skipped the templates, and these fields, in what they pulled.
+      try SyncTables.reconcile(in: db)
+    }
     return migrator
   }
 }

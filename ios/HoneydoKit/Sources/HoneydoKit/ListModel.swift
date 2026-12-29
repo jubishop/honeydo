@@ -18,26 +18,32 @@ public final class ListModel {
   public struct Lists: Equatable, Sendable {
     fileprivate let own: TaskList
     fileprivate let other: TaskList
+    fileprivate let chains: Chains
 
     fileprivate init(for person: Person, of household: Household, in db: Database) throws {
       let lists = try household.lists(in: db)
       own = lists[person]
       other = lists[person.other]
+      chains = lists.chains
     }
 
     // When the time alone next changes either list: a task starts, the next turn of one that nobody did
-    // comes, or a deleted one goes for good. Nil when none waits to.
-    fileprivate func nextChange(in calendar: Calendar) -> Date? {
+    // comes, a deleted one goes for good, or a new day has a template wait longer. Nil when none waits to.
+    fileprivate func nextChange(at now: Date, in calendar: Calendar) -> Date? {
       let starts = [own, other].compactMap { $0.upcoming.first?.start?.date(in: calendar) }
       let turns = [own, other].flatMap { $0.open + $0.upcoming }.compactMap(\.nextTurn)
       let ends = [own, other].compactMap { $0.deleted.last?.end }
-      return (starts + turns + ends).min()
+      let waits = [own, other].contains { !$0.templates.isEmpty }
+      let days = waits ? [Day(now, in: calendar).adding(days: 1).start(in: calendar)] : []
+      return (starts + turns + ends + days).min()
     }
 
     fileprivate func task(_ id: UUID) -> TaskItem? { own.task(id) ?? other.task(id) }
 
-    // The projects that a task can go into.
-    fileprivate var projects: [TaskItem] { own.projects + other.projects }
+    // The projects that a task can go into, and those of templates, which take new ones of their own.
+    fileprivate var projects: [TaskItem] {
+      own.projects + other.projects + (own.templates + other.templates).filter(\.isProject)
+    }
   }
 
   public private(set) var state = State.loading
@@ -111,9 +117,9 @@ public final class ListModel {
     state = .shown(lists)
     // One that was deleted, or hidden by the other person, closes.
     if !path.allSatisfy({ lists.task($0)?.isProject == true }) { path = [] }
-    form?.follow(lists.task, projects: lists.projects)
+    form?.follow(lists.task, projects: lists.projects, chains: lists.chains)
     openTapped()
-    awaitChange(lists.nextChange(in: household.calendar))
+    awaitChange(lists.nextChange(at: household.now, in: household.calendar))
   }
 
   // Shows the lists again at this time.
@@ -161,6 +167,11 @@ public final class ListModel {
     guard let id = tapped, case .shown(let lists) = state, let task = lists.task(id) else {
       return
     }
+    show(task)
+  }
+
+  // Opens a task or template on its list, in place of the form that is open.
+  private func show(_ task: TaskItem) {
     form = nil
     person = task.list
     path = [task.project?.id].compactMap(\.self)
@@ -201,17 +212,25 @@ public final class ListModel {
 
   // A second tap can come before the first one's form shows, and changes nothing.
   private func openForm(for task: TaskItem?, on list: Person, in project: UUID? = nil) {
-    guard form == nil else { return }
-    var projects: [TaskItem] = []
-    if case .shown(let lists) = state { projects = lists.projects }
+    guard form == nil, case .shown(let lists) = state else { return }
     form = TaskFormModel(
       household: household,
       viewer: viewer,
       task: task,
       list: list,
       project: project,
-      projects: projects
-    ) { [weak self] in self?.form = nil }
+      projects: lists.projects,
+      chains: lists.chains,
+      onOpen: { [weak self] in self?.showLinked($0) },
+      onClose: { [weak self] in self?.form = nil }
+    )
+  }
+
+  // Opens what an open form names in its place, or only closes that when it is gone by now.
+  private func showLinked(_ id: UUID) {
+    form = nil
+    guard case .shown(let lists) = state, let task = lists.task(id) else { return }
+    show(task)
   }
 
   public func setCompleted(_ task: TaskItem, _ completed: Bool) {
@@ -234,7 +253,12 @@ public final class ListModel {
 
   // What to ask before skipping a task, or nil for one with no next turn.
   public func skipQuestion(for task: TaskItem) -> SkipQuestion? {
-    household.skipQuestion(for: task)
+    household.skipQuestion(for: task, in: chains)
+  }
+
+  private var chains: Chains {
+    guard case .shown(let lists) = state else { return Chains() }
+    return lists.chains
   }
 
   // Deletes a task. A repeating one goes with every turn.
@@ -243,7 +267,9 @@ public final class ListModel {
   }
 
   // What to ask before deleting a task.
-  public func deletion(of task: TaskItem) -> DeletionQuestion { household.deletion(of: task) }
+  public func deletion(of task: TaskItem) -> DeletionQuestion {
+    household.deletion(of: task, in: chains)
+  }
 
   // Puts a deleted task back where it was. A tap on its notification, made while it was gone, no longer
   // opens it.
@@ -315,7 +341,7 @@ public final class ListModel {
   }
 
   public func isOverdue(_ task: TaskItem) -> Bool {
-    guard !task.isCompleted, let due = task.due else { return false }
+    guard !task.isCompleted, !task.isTemplate, let due = task.due else { return false }
     return due.isOverdue(at: household.now, in: household.calendar)
   }
 
@@ -333,7 +359,7 @@ public final class ListModel {
 
   // The day a repeating task was last done, as of now, or nil when it never was.
   public func lastDone(_ task: TaskItem) -> String? {
-    task.timesDone.last.map { time in
+    task.lastTime.map { time in
       Due.time(time).day(in: household.calendar).text(at: household.now, in: household.calendar)
     }
   }

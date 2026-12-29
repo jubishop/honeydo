@@ -7,7 +7,18 @@ extension TaskFormModel {
     case never
     case onSchedule
     case afterDone
+
+    public var label: String {
+      switch self {
+      case .never: "Never"
+      case .onSchedule: "On a schedule"
+      case .afterDone: "After it's done"
+      }
+    }
   }
+
+  // The ways that the form offers. A template would start another repeat with each entry if it had one.
+  public var repeatChoices: [Repeats] { isTemplate ? [.never, .afterDone] : Repeats.allCases }
 
   // Turning it on for a task with no date gives it a due date, which the repeat sets from then on.
   public var repeats: Repeats {
@@ -22,11 +33,13 @@ extension TaskFormModel {
       guard newValue != repeats else { return }
       leftRules[repeats] = draft.repeats
       if repeats == .onSchedule { leftTurn = draft.turn }
+      if repeats == .afterDone { leftPick = draft.picked }
+      draft.picked = newValue == .afterDone ? leftPick : nil
       guard newValue != .never else {
         draft.repeats = nil
         return
       }
-      if draft.turn.date == nil { hasDueDate = true }
+      giveDate()
       if let rule = leftRules[newValue] {
         draft.repeats = rule
         // Dates chosen meanwhile are changes to the turn that the schedule gave.
@@ -41,13 +54,19 @@ extension TaskFormModel {
     }
   }
 
-  // A repeating task needs a date.
+  // A task that comes back by itself needs a date.
+  private func giveDate() {
+    guard draft.turn.date == nil, draft.picked == nil else { return }
+    hasDueDate = true
+    dueForRepeat = draft.due
+  }
+
   func dateRemoved() {
     chosenDay = nil
-    guard draft.turn.date == nil else { return }
+    guard draft.turn.date == nil, draft.picked == nil else { return }
     draft.repeats = nil
     // The next date it gets sets the days again.
-    leftRules = [:]
+    (leftRules, leftPick) = ([:], nil)
   }
 
   // How many days, weeks, months, or years lie between turns.
@@ -189,6 +208,18 @@ extension TaskFormModel {
   // What the rule comes to, such as "Due every Tuesday and Friday.", or nil for a task that doesn't
   // repeat.
   public var repeatSummary: String? {
-    draft.repeats?.summary(of: draft.turn(over: original), in: household.calendar)
+    guard draft.pick == nil, !isTemplate else { return scheduleSummary }
+    return draft.repeats?.summary(of: draft.turn(over: original), in: household.calendar)
+  }
+
+  // Has it schedule another task, by the ID of that one's template, or itself for nil.
+  public func pick(_ template: UUID?) {
+    draft.picked = template
+    if template == nil {
+      if !isTemplate { giveDate() }
+    } else if let due = dueForRepeat, draft.due == due {
+      draft.due = nil
+      dueForRepeat = nil
+    }
   }
 }

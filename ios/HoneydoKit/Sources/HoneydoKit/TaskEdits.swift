@@ -38,6 +38,9 @@ public struct TaskDraft: Equatable, Sendable {
     var isTooLong: Bool { SyncText.trimmed(text).count > SyncLimits.item.upperBound }
   }
 
+  // Whether it is a template's, and not a task's in one, so its dates are as far from `Day.that` as an entry's
+  // are from the day that its wait ends.
+  public private(set) var isTemplate = false
   // Whether it is a project, which holds tasks in place of a checklist. Only a new one's can change.
   public var isProject = false
   public var title = ""
@@ -83,8 +86,11 @@ public struct TaskDraft: Equatable, Sendable {
       otherReminders?.whenDue = isTime
     }
   }
-  // How it repeats, which needs a date.
+  // How it repeats, which needs a date unless `picked` says otherwise.
   public var repeats: RepeatRule?
+  // The template that checking it off schedules, as long after as `repeats` says, or nil for the task itself.
+  // One that is still to be made has the ID that it will get.
+  var picked: UUID?
   // The day that the schedule gave the turn, when the date is another, and the dates that later turns go
   // on from, when they aren't the same.
   private(set) var movedFrom: Day?
@@ -118,6 +124,7 @@ public struct TaskDraft: Equatable, Sendable {
 
   // What the form holds as this person opens a task in it.
   init(_ task: TaskItem, for person: Person) {
+    isTemplate = task.isTemplate && task.project == nil
     isProject = task.isProject
     title = task.title
     note = task.note
@@ -126,7 +133,10 @@ public struct TaskDraft: Equatable, Sendable {
     isPrivate = task.isPrivate
     start = task.start
     due = task.due
-    repeats = task.repeats
+    repeats =
+      task.pick.map { RepeatRule(every: $0.every, .done($0.unit), zone: $0.zone) }
+      ?? task.repeats
+    picked = task.pick?.template
     notifyWhenStarts = task.notifyWhenStarts && hasStartTime
     notifyWhenDue = task.notifyWhenDue && hasDueTime
     notifyAt = task.notifyAt
@@ -142,6 +152,15 @@ public struct TaskDraft: Equatable, Sendable {
       (movedFrom, usual) = (newValue.movedFrom, newValue.usual)
     }
   }
+
+  // The other task that checking it off schedules, if any.
+  var pick: Pick? {
+    guard let picked, let repeats, case .done(let unit) = repeats.basis else { return nil }
+    return Pick(template: picked, every: repeats.every, unit, zone: repeats.zone)
+  }
+
+  // What a record holds of either.
+  fileprivate var scheduling: FieldValue { pick?.value ?? repeats?.value ?? .null }
 
   // Works out what a change to one of its dates does to later turns.
   private mutating func follow(_ last: Turn) {
@@ -175,7 +194,7 @@ public struct TaskDraft: Equatable, Sendable {
       (draft.movedFrom, draft.usual) = (turn.movedFrom, turn.usual)
     } else {
       // Each date turns off the switch that needs it.
-      draft.repeats = nil
+      (draft.repeats, draft.picked) = (nil, nil)
       draft.turn = Turn()
       // The project says that, whatever the form's switch did while a list was picked.
       draft.isPrivate = original.isPrivate
@@ -217,7 +236,8 @@ extension Household {
       values[.title] = .string(draft.title)
       if draft.isProject { values[.isProject] = .bool(true) }
       if !draft.note.isEmpty { values[.note] = .string(draft.note) }
-      if let rule = draft.repeats { values[.repeats] = rule.value }
+      if draft.repeats != nil { values[.repeats] = draft.scheduling }
+      if let pick = draft.pick { try makeTemplate(of: pick, in: &edit) }
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
       if draft.notifyWhenStarts { values[.notifyWhenStarts] = .bool(true) }
       if draft.notifyWhenDue { values[.notifyWhenDue] = .bool(true) }
@@ -234,10 +254,15 @@ extension Household {
           values.merge(draft.list.marking(true)) { $1 }
         }
       }
-      let task = SyncRecord(type: .task, id: UUID())
-      edit.write(.task, task.id, values)
+      let isInTemplate = try draft.project.flatMap { try fetchTemplate($0, in: edit.db) } != nil
+      let task = SyncRecord(type: isInTemplate ? .template : .task, id: UUID())
+      edit.write(task, values)
       write(draft.checklist, over: [], to: task, in: &edit)
     }
+  }
+
+  private func makeTemplate(of pick: Pick, in edit: inout RecordEdit) throws {
+    try makeTemplate(pick.template, in: chains(in: edit.db), by: pick.calendar, in: &edit)
   }
 
   // Writes what the person changed in the form, which leaves alone what another phone changed since
@@ -252,7 +277,7 @@ extension Household {
       // The dates of a missed turn that made way for the next are written nowhere, so an edit that
       // bears on any of them writes them all.
       if let start = record.tookOver(at: now),
-        draft.turn != original.turn || draft.repeats != original.repeats
+        draft.turn != original.turn || draft.scheduling != original.scheduling
           || draft.list != original.list
       {
         values = saved.turn.values
@@ -264,7 +289,10 @@ extension Household {
         try keepMissedTurns(of: held, by: now, in: &edit)
         if let start = project.tookOver(at: now) { uncheck(held, asOf: start, in: &edit) }
       }
-      if draft.repeats != original.repeats { values[.repeats] = draft.repeats?.value ?? .null }
+      if draft.scheduling != original.scheduling { values[.repeats] = draft.scheduling }
+      if let pick = draft.pick, draft.picked != original.picked {
+        try makeTemplate(of: pick, in: &edit)
+      }
       // The day that a turn was moved from counts only while it is as new as the date, so each new date
       // takes it along.
       let isDated = draft.due != original.due || draft.turn.date != original.turn.date
@@ -345,7 +373,21 @@ extension Household {
       if draft.usual != original.usual || (isNew && !draft.usual.isEmpty) {
         values[.usual] = draft.turn.values[.usual]
       }
-      if !values.isEmpty { edit.write(.task, id, values) }
+      if record.isTemplate, held.project == nil {
+        let (dates, last) = (
+          TemplateDates(draft.turn, in: calendar), TemplateDates(original.turn, in: calendar)
+        )
+        for field in Turn.dates { values[field] = dates == last ? nil : dates.values[field] }
+        values[.position] = nil
+      }
+      var after = record
+      after.merge(values.mapValues { SyncField($0, clock: edit.clock) })
+      if after.isPrivate != record.isPrivate {
+        var chains = try chains(in: edit.db)
+        if values[.repeats] != nil { chains = chains.setting(draft.pick, of: id) }
+        takeAlong(with: after, in: chains, in: &edit)
+      }
+      edit.write(record, values)
       // The project's history has the titles of its tasks too.
       if draft.checklist != original.checklist
         || (held.project != nil && draft.title != original.title)
@@ -357,10 +399,11 @@ extension Household {
   }
 
   // Completes a task, or puts it back where it was on its list. A repeating one moves to its next
-  // turn, and is put back on the last one that was done.
+  // turn, and is put back on the last one that was done. One that schedules another makes that one's next
+  // entry, and takes it away again.
   func setCompleted(_ id: UUID, _ completed: Bool) throws {
     try store.edit { edit in
-      let (held, task) = try held(id, in: edit)
+      let (held, task) = try heldTask(id, in: edit)
       if let rule = task.repeats, !task.isCompleted {
         if completed {
           let person = Person(id: edit.member)
@@ -372,37 +415,11 @@ extension Household {
       }
       guard task.isCompleted != completed else { return }
       if held.project != nil { try keepMissedTurns(of: held, by: now, in: &edit) }
-      edit.write(.task, id, completed ? Self.completion(in: edit) : [.completedAt: .null])
-    }
-  }
-
-  // What completing an ordinary task writes.
-  static func completion(in edit: RecordEdit) -> [FieldName: FieldValue] {
-    [.completedAt: .integer(edit.now), .completedBy: .id(edit.member)]
-  }
-
-  // Deletes a task, which either person can then put back for a while. A project goes with all its tasks,
-  // which come back with it.
-  func delete(_ id: UUID) throws {
-    try store.edit { edit in
-      let held = try held(id, in: edit).held
-      if held.project != nil { try keepMissedTurns(of: held, by: now, in: &edit) }
-      var values: [FieldName: FieldValue] = [
-        .deleted: .bool(true), .deletedBy: .id(edit.member),
-      ]
-      if held.record.isProject { values[.deletedTasks] = .idSet(Set(held.tasks.map(\.id))) }
-      edit.write(.task, id, values)
-    }
-  }
-
-  // Puts a deleted task back where it was, with everything it held. One that the other person has put
-  // back by now stays as it is.
-  func restore(_ id: UUID) throws {
-    try store.edit { edit in
-      guard let held = try fetchTask(id, in: edit.db) else { throw Failure.missing }
-      guard held.record.deleted else { return }
-      guard DeletedTask(held, holding: [], at: now) != nil else { throw Failure.missing }
-      edit.write(.task, id, [.deleted: .bool(false)])
+      if completed {
+        try complete(held, in: &edit)
+      } else {
+        try putBack(held, in: &edit)
+      }
     }
   }
 
@@ -416,6 +433,7 @@ extension Household {
         try move(id, before: next, in: project.id, in: &edit)
         return
       }
+      guard !moved.isTemplate else { throw Failure.missing }
       guard !isAhead(moved.start) else { return }
       let shown = try list(of: moved.list, in: edit.db).open
       var tasks = shown.filter { $0.id != id }
@@ -446,7 +464,7 @@ extension Household {
     in project: UUID,
     in edit: inout RecordEdit
   ) throws {
-    guard let held = try fetchTask(project, in: edit.db) else { throw Failure.missing }
+    guard let held = try fetchEither(project, in: edit.db) else { throw Failure.missing }
     let shown = held.tasks.map(\.id)
     var order = shown.filter { $0 != id }
     var place = order.endIndex
@@ -466,7 +484,7 @@ extension Household {
       at: edit.clock.time,
       using: &random
     )
-    for (id, key) in keys { edit.write(.task, id, [.position: .string(key)]) }
+    for (id, key) in keys { edit.write(held.record.type, id, [.position: .string(key)]) }
   }
 
   // Puts the open tasks with due dates on top of a person's list, the soonest first. Those due
@@ -501,7 +519,7 @@ extension Household {
   // Every date of a task, as the form shows them.
   private static func dates(of draft: TaskDraft) -> [FieldName: FieldValue] {
     draft.turn.values.merging([
-      .repeats: draft.repeats?.value ?? .null, .snoozedUntil: .null,
+      .repeats: draft.scheduling, .snoozedUntil: .null,
       .notifyWhenStarts: .bool(draft.notifyWhenStarts),
       .notifyWhenDue: .bool(draft.notifyWhenDue),
     ]) { $1 }

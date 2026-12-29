@@ -23,12 +23,31 @@ extension SyncRecord {
       // The other person's own goes into the project that they hid, once their phone hears of it.
       return assigner != nil || id(.list) == person.id ? .list : .nowhere
     }
-    if project.deleted { return project.tasksDeletedAlong.contains(id) ? .nowhere : .list }
+    if project.isDeleted { return project.tasksDeletedAlong.contains(id) ? .nowhere : .list }
     if isPrivate == project.isPrivate { return .project }
     // A visible one of the same person's is hidden with it. One that they hid themselves, as while the other
     // person put it into a project that both see, stays hidden, and so out of it.
     let isOwn = assigner == nil && id(.list) == project.id(.list)
     return project.isPrivate && isOwn ? .project : .list
+  }
+}
+
+extension RecordEdit {
+  // Writes fields of a task or template, without those that its type doesn't have.
+  mutating func write(
+    _ record: SyncRecord,
+    _ values: [FieldName: FieldValue],
+    clock: SyncClock? = nil
+  ) {
+    let values = values.filter { record.type.rule($0.key) != nil }
+    if !values.isEmpty { write(record.type, record.id, values, clock: clock) }
+  }
+
+  // The clock of a write that no person asked for: only just later than what it replaces in these fields, so
+  // it loses to whatever someone did since that this phone hasn't heard of.
+  func justAfter(_ record: SyncRecord, writing fields: some Sequence<FieldName>) -> SyncClock {
+    let last = fields.compactMap { record.fields[$0]?.clock }.max() ?? zero
+    return SyncClock(time: last.time, counter: last.counter + 1, phone: phone)
   }
 }
 
@@ -43,8 +62,8 @@ extension Household {
     as draft: TaskDraft,
     in edit: RecordEdit
   ) throws -> [FieldName: FieldValue] {
-    guard let project = try fetchTask(id, in: edit.db), project.record.isProject,
-      !project.record.deleted, project.record.integer(.completedAt) == nil,
+    guard let project = try fetchEither(id, in: edit.db), project.record.isProject,
+      !project.record.isDeleted, project.record.integer(.completedAt) == nil,
       let list = project.list
     else { throw Failure.missingProject }
     guard project.allTasks.count < SyncLimits.projectTasks else { throw Failure.fullProject }
@@ -58,6 +77,8 @@ extension Household {
     where held.map({ $0.record.value(field) != .null }) ?? false {
       values[field] = .null
     }
+    // It is no entry there, and may come to show to someone who can't see its template.
+    if held?.record.id(.template) != nil { values[.template] = .null }
     let isPrivate = project.record.isPrivate
     if held?.record.id(.list) != list.id {
       values[.list] = .id(list.id)
@@ -96,9 +117,9 @@ extension Household {
   ) {
     for task in project.allTasks {
       if let list {
-        edit.write(.task, task.id, Self.copy(on: list, by: edit.member, isPrivate: isPrivate))
+        edit.write(task, Self.copy(on: list, by: edit.member, isPrivate: isPrivate))
       } else if task.assigner == nil, let person = project.list {
-        edit.write(.task, task.id, task.mark(isPrivate, by: person))
+        edit.write(task, task.mark(isPrivate, by: person))
       }
     }
   }
@@ -122,12 +143,15 @@ extension Household {
     let ids = try String.fetchAll(
       db,
       sql: """
-        SELECT DISTINCT project FROM task WHERE project IS NOT NULL ORDER BY project
+        SELECT project FROM task WHERE project IS NOT NULL
+        UNION SELECT project FROM template WHERE project IS NOT NULL ORDER BY project
         """
     )
     return try ids.compactMap(UUID.init(uuidString:))
       .filter { id in
-        guard let project = try fetchTask(id, in: db), !project.record.deleted else { return false }
+        guard let project = try fetchEither(id, in: db), !project.record.isDeleted else {
+          return false
+        }
         return project.allTasks.contains { $0.differs(from: project.record) }
       }
   }
@@ -138,7 +162,7 @@ extension Household {
   func settleProjects() throws {
     try store.edit(byPerson: false) { edit in
       for id in try unsettledProjects(in: edit.db) {
-        guard let project = try fetchTask(id, in: edit.db), let list = project.list else {
+        guard let project = try fetchEither(id, in: edit.db), let list = project.list else {
           continue
         }
         let isPrivate = project.record.isPrivate
@@ -148,9 +172,7 @@ extension Household {
             task.id(.list) == list.id
             ? task.mark(isPrivate, by: list)
             : Self.copy(on: list, by: mover, isPrivate: isPrivate)
-          let last = values.keys.compactMap { task.fields[$0]?.clock }.max() ?? edit.zero
-          let clock = SyncClock(time: last.time, counter: last.counter + 1, phone: edit.phone)
-          edit.write(.task, task.id, values, clock: clock)
+          edit.write(task, values, clock: edit.justAfter(task, writing: values.keys))
         }
       }
     }

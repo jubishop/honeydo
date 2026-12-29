@@ -1,0 +1,168 @@
+import AppSync
+import AppSyncPhone
+import Foundation
+import HoneydoSync
+
+// Making a template from a task, and an entry from a template. Each is a whole copy of what the other is at that
+// moment, with nothing checked off, and shares nothing with it from then on.
+extension Household {
+  // Makes the template of a task, unless it has one that lasts. One that has ended is made anew.
+  func makeTemplate(_ id: UUID, in chains: Chains, by calendar: Calendar, in edit: inout RecordEdit)
+    throws
+  {
+    guard !chains.lasting(at: now, in: self.calendar).contains(id) else { return }
+    guard let original = chains.original(of: id) else { throw Failure.missing }
+    let isNew = try edit.fetch(.template, id) == nil
+    try copy(
+      original,
+      to: SyncRecord(type: .template, id: id),
+      with: chains.templateValues(for: original, at: now, in: calendar),
+      clock: isNew ? .making(at: edit.now, on: edit.phone) : nil,
+      in: &edit
+    )
+  }
+
+  // Makes the entry that checking off or skipping another calls for, as of when someone did that. The wait for
+  // it begins on `day`, or without one, on the day of that time. Another phone may have made it already, or yet
+  // make it, from the same template, so nothing here replaces what a person did to it. A pick that doesn't count,
+  // as when this phone lacks the template, makes nothing.
+  func makeNext(
+    after record: SyncRecord,
+    waitingFrom day: Day? = nil,
+    at time: Int,
+    in edit: inout RecordEdit
+  ) throws {
+    guard let pick = record.pick, let template = try fetchTemplate(pick.template, in: edit.db),
+      let list = template.list, template.record.fields[.title] != nil,
+      template.record.isPrivate == record.isPrivate
+    else { return }
+    let day = day ?? Day(Date(milliseconds: time), in: pick.calendar)
+    let turn = template.record.templateDates.turn(on: pick.day(after: day), in: pick.calendar)
+    var values = turn.values.filter { Turn.dates.contains($0.key) }
+    values[.template] = .id(template.id)
+    values[.repeats] = template.record.pick?.value ?? .null
+    values[.position] = .string(try positionOnTop(of: list, startingAt: turn.start, in: edit))
+    try copy(
+      template,
+      to: SyncRecord(type: .task, id: record.nextEntryID),
+      with: values,
+      clock: .making(at: time, on: edit.phone),
+      in: &edit
+    )
+    edit.write(.task, record.id, [.scheduled: .integer(record.timesPutBack)])
+  }
+
+  // Copies a task or template, with the tasks of a project, to another record. `values` are what it holds in
+  // place of the dates and the rest. Without a clock, it replaces all that the record held.
+  private func copy(
+    _ held: HeldTask,
+    to copy: SyncRecord,
+    with values: [FieldName: FieldValue],
+    clock: SyncClock?,
+    in edit: inout RecordEdit
+  ) throws {
+    let belonging = held.record.belonging
+    try self.copy(
+      held.record,
+      to: copy,
+      with: belonging.merging(values) { $1 },
+      clock: clock,
+      in: &edit
+    )
+    var copies: Set<UUID> = []
+    for task in held.tasks {
+      let id = copy.copyID(of: task.id)
+      copies.insert(id)
+      let place: [FieldName: FieldValue] = [
+        .project: .id(copy.id), .position: task.value(.position),
+      ]
+      try self.copy(
+        task,
+        to: SyncRecord(type: copy.type, id: id),
+        with: belonging.merging(place) { $1 },
+        clock: clock,
+        in: &edit
+      )
+    }
+    guard clock == nil, let last = try fetchEither(copy.id, in: edit.db) else { return }
+    for task in last.tasks where !copies.contains(task.id) {
+      edit.write(task, [.deleted: .bool(true)])
+    }
+  }
+
+  private func copy(
+    _ record: SyncRecord,
+    to copy: SyncRecord,
+    with values: [FieldName: FieldValue],
+    clock: SyncClock?,
+    in edit: inout RecordEdit
+  ) throws {
+    let last = clock == nil ? try edit.fetch(copy.type, copy.id) : nil
+    var values = record.content.merging(values) { $1 }
+    if last?.deleted == true { values[.deleted] = .bool(false) }
+    edit.write(copy, values, clock: clock)
+    var items: Set<UUID> = []
+    for (id, item) in record.items(.checklist) where item.fields[.text] != nil {
+      var id = id
+      // Nothing brings back one that was removed.
+      while last?.hasRemoved(id) == true { id = RecordID.derived(key: "item:\(id)") }
+      items.insert(id)
+      edit.write(
+        copy.type,
+        copy.id,
+        .checklist,
+        item: id,
+        [.text: item.value(.text), .position: item.value(.position)],
+        clock: clock
+      )
+    }
+    for id in (last?.items(.checklist) ?? [:]).keys where !items.contains(id) {
+      edit.remove(copy.type, copy.id, .checklist, item: id)
+    }
+  }
+}
+
+extension Chains {
+  // What a template that is made from a task, as that is now, holds beside its words. It leaves out how the
+  // task repeats by itself, and a pick that doesn't count.
+  func templateValues(
+    for original: HeldTask,
+    at now: Date,
+    in calendar: Calendar
+  ) -> [FieldName: FieldValue] {
+    var values = TemplateDates(original.record.turn(at: now), in: calendar).values
+    values[.repeats] = scheduled(by: original.record)?.pick.value ?? .null
+    return values
+  }
+}
+
+extension SyncRecord {
+  // What a copy of it says, beside its checklist.
+  var content: [FieldName: FieldValue] {
+    var values: [FieldName: FieldValue] = [
+      .title: .string(string(.title)), .note: .string(string(.note)), .photo: value(.photo),
+    ]
+    if isProject { values[.isProject] = .bool(true) }
+    for field in [FieldName.notifyWhenStarts, .notifyWhenDue, .notifyWhenDone] {
+      values[field] = .bool(bool(field))
+    }
+    return values
+  }
+
+  // Whose list a copy of it is on, and who may see that.
+  var belonging: [FieldName: FieldValue] {
+    guard let list = id(.list).flatMap(Person.init(id:)) else { return [:] }
+    return list.marking(isPrivate)
+      .merging([.list: .id(list.id), .assignedBy: .id(assigner ?? list.id)]) { $1 }
+  }
+
+  fileprivate func hasRemoved(_ item: UUID) -> Bool {
+    guard case .items(let items) = value(.checklist) else { return false }
+    return items[item]?.isRemoved == true
+  }
+}
+
+extension HeldTask {
+  // Whether nobody has changed what a template made since it did, the tasks of a project included.
+  var isAsMade: Bool { record.isAsMade && deletedTasks.isEmpty && tasks.allSatisfy(\.isAsMade) }
+}

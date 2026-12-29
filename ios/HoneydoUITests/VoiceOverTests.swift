@@ -165,7 +165,10 @@ extension XCUIElement {
   // `afterLoss` does before each repeat. When VoiceOver is slow to answer a touch, the app gets the first
   // tap's raw touch too, so a button passes over VoiceOver's press, and then the raw touch is cancelled.
   // A Simulator can lose most double taps that way for minutes on end. Nothing tells of it but what
-  // didn't change, and one that lands shows within two seconds.
+  // didn't change, and one that lands shows within two seconds. When both touches press, the second can
+  // open something over this, and then no repeat reaches it.
+  // `bin/check-ios` knows both failures by their first words, and runs the test once more on another
+  // Simulator.
   @MainActor
   fileprivate func doubleTap<Value: Equatable>(
     until other: XCUIElement,
@@ -178,8 +181,11 @@ extension XCUIElement {
     while true {
       doubleTap()
       if other.wait(for: property, toEqual: value, timeout: 5) { return }
+      guard isHittable else {
+        return XCTFail("VoiceOver failed to double tap: something covers the element.", line: line)
+      }
       guard Date.now < deadline else {
-        return XCTFail("Double taps changed nothing in 6 minutes.", line: line)
+        return XCTFail("VoiceOver failed to double tap: nothing changed in 6 minutes.", line: line)
       }
       try afterLoss?()
     }

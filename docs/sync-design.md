@@ -734,15 +734,15 @@ took the push.
   been done more times than before, by a write since it was assigned. So moving an
   older build's `completedAt` into the history tells nobody again. Nor does putting
   a repeating project back, which gives its tasks back what completed them.
-- **A task in a repeating project** counts as done once more when it has a later
-  completion than any the server knew of, in a later turn. When the same push
-  finishes the project, which clears `completedAt`, `turnChecks` still has it. A
-  later turn began between the two completions if `turnChecks` has a turn done then,
-  if the project's dates were written then, or if a missed turn made way then, by
-  those dates or, once they are newer, by the missed turns in `itemHistory`. So one
-  done twice in a turn, as on two phones, counts once. Nor does a completion count
-  again when a phone that hasn't heard that someone took it back finishes the project
-  with it.
+- **A task in a repeating project** counts as done once more when it has a completion
+  from after the last write to `completedAt` that the server knew of and, if that
+  write completed it, from a later turn. When the same push finishes the project,
+  which clears `completedAt`, `turnChecks` still has it. A later turn began since that
+  write if `turnChecks` has a turn done since, if the project's dates were written
+  since, or if a missed turn made way since, by those dates or, once they are newer,
+  by the missed turns in `itemHistory`. So one done twice in a turn, as on two phones,
+  counts once. Nor does a completion count again when a phone that hasn't heard that
+  someone took it back finishes the project with it.
 - **Told to nobody, since the push doesn't show it:** what was done in a turn that
   made way or was skipped before the phone synced, as nothing says who did it. Nor
   does anything say that a turn made way once the project no longer repeats that way,

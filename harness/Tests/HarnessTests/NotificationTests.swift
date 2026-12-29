@@ -425,6 +425,36 @@ struct NotificationTests {
     }
   }
 
+  // Ben did the dishes the day before he puts them into his project, where they stay done for the turn it is on.
+  // He unchecks them and does them again in that turn before his phone syncs, which counts as once.
+  @Test func aTaskThatCameDoneAndIsDoneAgainInThatTurnTellsNobodyAgain() async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await Self.assignInAProject(by: ann, to: ben, on: run.server, isDaily: true) {
+        $0.notifyWhenDone = true
+        $0.project = nil
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      ben.time.set(20)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [Self.done])
+      let day = 24 * 3600
+      run.clock.advance(by: .seconds(day))
+      ben.time.set(day + 20)
+      let kitchen = try ben.task("Kitchen").id
+      try ben.edit("Dishes") { $0.project = kitchen }
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try ann.task("Dishes").isCompleted)
+      ben.time.set(day + 30)
+      try ben.household.setCompleted(ben.task("Dishes").id, false)
+      ben.time.set(day + 40)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [])
+    }
+  }
+
   // Both phones have Ben's project, and only Ann's the dishes that she then adds to it. The turns of a daily one
   // that nobody did make way.
   private static func assignInAProject(

@@ -49,8 +49,8 @@ Swift part of Honeydo under the settings in `.project-starter.json`:
 3. A Release build of the app for the Simulator.
 4. The `Honeydo` test plan, which runs HoneydoKit's tests again on iOS, the
    hosted tests, and the UI tests, in an iPhone Simulator that it creates and
-   deletes afterward. With `--landing`, only the UI tests run that the change
-   since `origin/main` could affect.
+   deletes afterward. With `--landing`, only the UI tests run that the map below
+   selects for the change since `origin/main`.
 
 [`ios/ui-tests.json`](../ios/ui-tests.json) maps each UI test class to files, as
 [landing checks](ios-app/README.md#landing-checks) describes. A file selects only

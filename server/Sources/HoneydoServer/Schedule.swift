@@ -184,9 +184,10 @@ extension SyncRecord {
   }
 
   // Whether what completed a project's task was there before something cleared it, and so was told of then.
-  // Putting a repeating project back on its last turn gives its tasks back what they had.
+  // Putting a repeating project back on its last turn gives its tasks back what they had, and one may have left
+  // the project by the time the server hears, which leaves `project` written.
   fileprivate func isGivenBack(since before: SyncRecord?) -> Bool {
-    guard projectID != nil, let completion = integer(.completedAt),
+    guard fields[.project] != nil, let completion = integer(.completedAt),
       let clearing = before?.fields[.completedAt]?.clock.time
     else { return false }
     return completion < clearing
@@ -250,15 +251,17 @@ extension Transaction {
   }
 
   // Whether a project's task that was completed was so again in a later turn. The one that it was completed
-  // in made way for the next with no write to clear it.
+  // in made way for the next with no write to clear it. The same push may have moved it out of that project.
   private func isDoneAgain(_ task: SyncRecord, since before: SyncRecord?) async throws -> Bool {
-    guard let project = task.projectID, let completion = task.integer(.completedAt),
+    guard let completion = task.integer(.completedAt),
       let last = before?.integer(.completedAt), completion > last,
-      let written = before?.fields[.completedAt]?.clock.time,
-      let start = try await record(.task, project)?
-        .tookOver(at: Date(milliseconds: completion))
+      let written = before?.fields[.completedAt]?.clock.time
     else { return false }
-    return written < start.milliseconds
+    for project in Set([before?.projectID, task.projectID].compactMap(\.self)) {
+      let start = try await record(.task, project)?.tookOver(at: Date(milliseconds: completion))
+      if let start, written < start.milliseconds { return true }
+    }
+    return false
   }
 
   // Brings every task's notifications up to date, as when the server starts, since a release from

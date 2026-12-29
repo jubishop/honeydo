@@ -229,6 +229,15 @@ struct ProjectTests {
           #expect(try await run.pushes().compactMap(\.title).isEmpty)
           run.advance(by: 24 * hour)
         }
+        // He takes it out too before his phone syncs.
+        let time = noon + 3 * 24 * hour
+        try await run.ben.edit(
+          dig,
+          at: time + 1,
+          [.completedAt: .integer(time + 1), .completedBy: .id(Person.second.id)],
+          then: run.ben.write(dig, at: time + 2, Self.takenOut)
+        )
+        #expect(try await run.pushes().compactMap(\.title) == ["Ben finished a task"])
       }
     }
   }
@@ -258,6 +267,41 @@ struct ProjectTests {
         try await run.expectSent([])
         try await run.ben.edit(dig, at: noon + 4, [.completedAt: .null])
         try await run.ben.complete(dig, at: noon + 5)
+        #expect(try await run.pushes().map(\.title) == ["Ben finished a task"])
+      }
+    }
+  }
+
+  // Ann takes it out before the server hears that Ben put the project back, or he does before his phone syncs.
+  @Test(arguments: Person.allCases)
+  func aTaskGivenBackItsCompletionAsItIsTakenOutTellsNobodyAgain(by person: Person) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        try await run.ann.assign(garden, "Garden", to: .second, at: noon, Self.project)
+        try await run.ann.assign(
+          dig,
+          "Dig",
+          to: .second,
+          at: noon,
+          [.project: .id(garden), .notifyWhenDone: .bool(true)]
+        )
+        try await run.ben.complete(dig, at: noon + 1)
+        #expect(try await run.pushes().map(\.title) == ["Ben finished a task"])
+        try await run.ben.edit(dig, at: noon + 2, [.completedAt: .null])
+        let phone = person == .owner ? run.ann : run.ben
+        let takenOut = phone.write(dig, at: noon + 4, Self.takenOut)
+        if person == .owner { #expect(try await phone.push(takenOut).isEmpty) }
+        try await run.ben.edit(
+          dig,
+          at: noon + 3,
+          [.completedAt: .integer(noon + 1), .completedBy: .id(Person.second.id)],
+          then: person == .second ? takenOut : nil
+        )
+        try await run.expectSent([])
+        try await run.ben.edit(dig, at: noon + 5, [.completedAt: .null])
+        try await run.ben.complete(dig, at: noon + 6)
         #expect(try await run.pushes().map(\.title) == ["Ben finished a task"])
       }
     }

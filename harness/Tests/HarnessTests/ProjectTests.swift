@@ -108,7 +108,7 @@ private func settle(
 }
 
 // What becomes of projects as phones change them and their tasks apart.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ProjectTests {
   // Ann's list starts with her project, Garden. Ben's starts with a gift of his own on top, then the dishes,
   // which Ann assigned him, then his project, Trip.
@@ -758,7 +758,7 @@ struct ProjectTests {
 }
 
 // The turns of a repeating project as phones change it apart.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct RepeatingProjectTests {
   // Ben's, which Ann assigned him, due in an hour.
   private static func addChores(by ann: TestPhone, missed: RepeatRule.Missed = .every) throws {

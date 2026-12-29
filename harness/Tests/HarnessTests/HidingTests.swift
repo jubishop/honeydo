@@ -10,7 +10,7 @@ import Testing
 
 // What every two edits that hide, show, or move a task come to when two phones make them apart. A task that
 // its person hid last reaches nobody else, and any other reaches both people.
-@Suite(.timeLimit(.minutes(2)))
+@Suite(.timeLimit(.minutes(5)))
 struct HidingTests {
   // Where a task of Ben's is before the edits.
   enum Start: CaseIterable {

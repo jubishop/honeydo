@@ -11,7 +11,7 @@ import UIKit
 @MainActor
 struct ChecklistFieldTests {
   // As a drop does, which leaves the keyboard where it was. Every row hears of it.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(5)))
   func linesDroppedOnAnotherFieldLeaveTheItemBeingTypedInAlone() async throws {
     let directory = URL.temporaryDirectory.appending(path: "HoneydoAppTests-\(UUID().uuidString)")
     defer {

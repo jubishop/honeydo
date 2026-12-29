@@ -48,7 +48,7 @@ struct SentryReporterTests {
     let events = try await capture.items(ofType: "event", count: 4)
     let prints = try events.map { try #require(try $0.json()["fingerprint"] as? [String]) }
     #expect(
-      prints.sorted { $0[0] < $1[0] } == [
+      prints.sorted { $0.lexicographicallyPrecedes($1) } == [
         ["SyncFailure", "GRDB.DatabaseError 13"], ["SyncRefused", "401 APP_KEY_INVALID"],
         ["SyncRejected", "task OUTSIDE_LIMITS"], ["SyncUnreadable", "/v1/changes"],
       ]

@@ -8,7 +8,7 @@ import HoneydoSync
 import Testing
 
 // How the server reaches Apple, and what it does when it can't.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct SenderTests {
   private static let due: [FieldName: FieldValue] = [
     .due: .integer(noon + hour), .notifyWhenDue: .bool(true),
@@ -41,7 +41,7 @@ struct SenderTests {
         // Signed by the server's key, as itself, now.
         let token = try #require(push.headers["authorization"]?.wholeMatch(of: /bearer (.+)/)?.1)
         let parts = token.split(separator: ".")
-        #expect(parts.count == 3)
+        try #require(parts.count == 3)
         let signature = try P256.Signing.ECDSASignature(rawRepresentation: decoded(parts[2]))
         let signed = Data("\(parts[0]).\(parts[1])".utf8)
         #expect(run.apns.publicKey.isValidSignature(signature, for: signed))

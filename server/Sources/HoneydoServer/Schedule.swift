@@ -184,9 +184,10 @@ extension SyncRecord {
   }
 
   // Whether what completed a project's task was there before something cleared it, and so was told of then.
-  // Putting a repeating project back on its last turn gives its tasks back what they had.
+  // Putting a repeating project back on its last turn gives its tasks back what they had, and one may have left
+  // the project by the time the server hears, which leaves `project` written.
   fileprivate func isGivenBack(since before: SyncRecord?) -> Bool {
-    guard projectID != nil, let completion = integer(.completedAt),
+    guard fields[.project] != nil, let completion = integer(.completedAt),
       let clearing = before?.fields[.completedAt]?.clock.time
     else { return false }
     return completion < clearing
@@ -215,12 +216,13 @@ extension Transaction {
       return write.clock > last.clock
     }
     // Whether whoever the task is assigned to had something to do with a write, rather than its person
-    // from before. Each assignment writes `list`, while hiding a task can write `assignedBy` too.
+    // from before. Only an assignment writes `notifyNow`, and each one does. Taking a task out of a
+    // project writes `list` too, though it stays assigned as it was, and hiding one, `assignedBy`.
     func isSinceAssigned(_ field: FieldName) -> Bool {
       guard let write = task.fields[field] else { return false }
-      return task.fields[.list].map { write.clock > $0.clock } ?? true
+      return task.fields[.notifyNow].map { write.clock > $0.clock } ?? true
     }
-    let isAssignment = task.fields[.list]?.clock != before?.fields[.list]?.clock
+    let isAssignment = task.fields[.notifyNow]?.clock != before?.fields[.notifyNow]?.clock
     let (timesDone, timesBefore) = (task.timesDone, before?.timesDone ?? 0)
     try await update(
       task,
@@ -230,7 +232,7 @@ extension Transaction {
       isPutBack: timesDone < timesBefore
     )
     guard let person = task.id(.list), let assigner = task.assigner else { return }
-    if task.isOpen, task.bool(.notifyNow), isNew(.list) {
+    if task.isOpen, task.bool(.notifyNow), isNew(.notifyNow) {
       try await notify(person, .assigned, of: task, at: now)
     }
     // Checking off a repeating task writes its history, and an older build only `completedAt`, which
@@ -249,15 +251,17 @@ extension Transaction {
   }
 
   // Whether a project's task that was completed was so again in a later turn. The one that it was completed
-  // in made way for the next with no write to clear it.
+  // in made way for the next with no write to clear it. The same push may have moved it out of that project.
   private func isDoneAgain(_ task: SyncRecord, since before: SyncRecord?) async throws -> Bool {
-    guard let project = task.projectID, let completion = task.integer(.completedAt),
+    guard let completion = task.integer(.completedAt),
       let last = before?.integer(.completedAt), completion > last,
-      let written = before?.fields[.completedAt]?.clock.time,
-      let start = try await record(.task, project)?
-        .tookOver(at: Date(milliseconds: completion))
+      let written = before?.fields[.completedAt]?.clock.time
     else { return false }
-    return written < start.milliseconds
+    for project in Set([before?.projectID, task.projectID].compactMap(\.self)) {
+      let start = try await record(.task, project)?.tookOver(at: Date(milliseconds: completion))
+      if let start, written < start.milliseconds { return true }
+    }
+    return false
   }
 
   // Brings every task's notifications up to date, as when the server starts, since a release from

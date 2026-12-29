@@ -765,6 +765,9 @@ took the push.
   - What a phone on a build from before [`passed`](#projects--2026-12-28) did in a turn
     that made way or was skipped before it synced, as nothing says who did it. So too
     what it did again, when nothing it sends says that a turn ended in between.
+  - What was done after the other person's phone, with its clock set ahead, ended the
+    project's turn, until the real time passes that phone's. Completions are compared by
+    each phone's own time. [#121](https://github.com/jubishop/honeydo/issues/121) tracks it.
 - **A task that left its project** by the time the server hears counts as it would
   there, both when the project gave it back a completion and when it was done again.
 - **Waking:** the sender sleeps until the next time in either table, the next

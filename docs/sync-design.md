@@ -743,11 +743,17 @@ took the push.
   by the missed turns in `itemHistory`. So one done twice in a turn, as on two phones,
   counts once. Nor does a completion count again when a phone that hasn't heard that
   someone took it back finishes the project with it.
-- **Told to nobody, since the push doesn't show it:** what was done in a turn that
-  made way or was skipped before the phone synced, as nothing says who did it. Nor
-  does anything say that a turn made way once the project no longer repeats that way,
-  or that one was skipped once the project's dates are newer.
-  [#114](https://github.com/jubishop/honeydo/issues/114) tracks both.
+- **Told to nobody:** [#114](https://github.com/jubishop/honeydo/issues/114) tracks
+  each of these.
+  - What was done in a turn that made way or was skipped before the phone synced, as
+    nothing says who did it.
+  - What was done again, when nothing says that a turn ended in between: one that made
+    way, once the project no longer repeats that way, or one that was skipped, once the
+    project's dates are newer. So too when the push brings the task before the
+    project's new dates, as it does when its first edit skips the turn or unchecks the
+    task, unless `turnChecks` or the old dates tell of the turn's end.
+  - What was done before the other person's phone, which hadn't heard, finished the
+    project and synced first, since that cleared the task later.
 - **A task that left its project** by the time the server hears counts as it would
   there, both when the project gave it back a completion and when it was done again.
 - **Waking:** the sender sleeps until the next time in either table, the next

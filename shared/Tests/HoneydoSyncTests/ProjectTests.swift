@@ -73,4 +73,27 @@ struct ProjectTests {
     checks.remove(time(11))
     #expect(checks[time(11)] == nil && checks[time(10)] != nil)
   }
+
+  // Those that nobody did leave the ones that putting the project back restores, and it never finds them.
+  @Test func keepsTheTurnsThatNobodyDidApart() throws {
+    var checks = TurnChecks()
+    for turn in 1...10 {
+      checks.add(time(turn), completedAt: time(turn), completer: .second, checked: [])
+    }
+    let done = checks
+    for turn in 11...21 { checks.pass(time(turn), completedAt: time(turn - 1), completer: .owner) }
+    checks = try #require(TurnChecks(checks.value))
+    #expect(checks.turns == done.turns && checks[time(12)] == nil)
+    let passed = checks.ended.dropFirst(10)
+    #expect(passed.map(\.done) == (12...21).map { time($0) })
+    #expect(passed.allSatisfy { $0.completer == .owner && $0.completedAt == $0.done - 60_000 })
+
+    // A build from before them keeps only the rest.
+    guard case .object(var members) = checks.value else {
+      Issue.record("Not an object")
+      return
+    }
+    members["passed"] = nil
+    #expect(TurnChecks(.object(members)) == done)
+  }
 }

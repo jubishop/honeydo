@@ -22,7 +22,7 @@ struct NotificationTests {
     let benFirst: [String]
   }
 
-  private static let done = "Ann: Ben finished a task"
+  static let done = "Ann: Ben finished a task"
 
   private static let outcomes: [Outcome] = [
     Outcome(
@@ -457,7 +457,7 @@ struct NotificationTests {
 
   // Both phones have Ben's project, and only Ann's the dishes that she then adds to it. The turns of a daily one
   // that nobody did make way.
-  private static func assignInAProject(
+  static func assignInAProject(
     by ann: TestPhone,
     to ben: TestPhone,
     on server: TestServer,

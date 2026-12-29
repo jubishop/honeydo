@@ -4,6 +4,22 @@ import Foundation
 import GRDB
 import HoneydoSync
 
+extension SyncRecord {
+  // The `turnChecks` of a project's task once a turn ended by a time with nobody doing it, with who completed
+  // the task before then. They have one entry for a turn, so they stay as they are once they have it.
+  fileprivate func turnChecks(passedBy end: Int) -> TurnChecks {
+    var checks = turnChecks
+    guard !checks.ended.contains(where: { $0.done >= end }) else { return checks }
+    let isBefore = fields[.completedAt].map { $0.clock.time < end } ?? false
+    checks.pass(
+      end,
+      completedAt: isBefore ? integer(.completedAt) : nil,
+      completer: isBefore ? completer(in: .completedAt) : nil
+    )
+    return checks
+  }
+}
+
 // What becomes of a repeating task when a turn of it is done or skipped.
 extension Household {
   // Moves a repeating task to its next turn, and adds the time that this one was done to its history,
@@ -52,12 +68,12 @@ extension Household {
   }
 
   // Keeps what is checked off of a project's task on the task, for putting the project back on the turn that
-  // was done at a time.
+  // was done at a time, and for the server, as for one that nobody did.
   private func keepChecks(of held: HeldTask, at time: Int, in edit: inout RecordEdit) {
     let date = Date(milliseconds: time)
     let (completedAt, checked) = (held.completedAt(at: date), held.checkedItems(at: date) ?? [])
-    guard completedAt != nil || !checked.isEmpty else { return }
-    var checks = held.record.turnChecks
+    let start = held.project?.tookOver(at: date)?.milliseconds
+    var checks = start.map(held.record.turnChecks(passedBy:)) ?? held.record.turnChecks
     checks.add(
       time,
       completedAt: completedAt,
@@ -65,6 +81,25 @@ extension Household {
       checked: checked
     )
     edit.write(.task, held.id, [.turnChecks: checks.value])
+  }
+
+  // Keeps who completed a project's task in a turn that ended by a time with nobody doing it, before an edit
+  // clears or replaces that. The server may not have heard of it, and tells whoever assigned the task. One that
+  // this phone knows nobody to have completed gets an entry too, since the server may know better, and then goes
+  // by it to tell the next time from that one. The write is only just later than the one it adds to, so it loses
+  // to what another phone kept meanwhile for putting the project back. The server reads it all the same.
+  func keepPassedTurn(of task: SyncRecord, endedBy end: Int, in edit: inout RecordEdit) {
+    let checks = task.turnChecks(passedBy: end)
+    guard checks != task.turnChecks else { return }
+    let last = task.fields[.turnChecks]?.clock ?? edit.zero
+    let clock = SyncClock(time: last.time, counter: last.counter + 1, phone: edit.phone)
+    edit.write(.task, task.id, [.turnChecks: checks.value], clock: clock)
+  }
+
+  // The same for a project's task that is completed again, if the turn it was done in has made way by a time.
+  func keepPassedTurn(of held: HeldTask, by time: Date, in edit: inout RecordEdit) {
+    guard let start = held.project?.tookOver(at: time) else { return }
+    keepPassedTurn(of: held.record, endedBy: start.milliseconds, in: &edit)
   }
 
   // Takes the last time that a repeating task was done out of its history, with the items it had then, and
@@ -124,6 +159,7 @@ extension Household {
     let isInProject = held.project != nil
     for task in held.record.isProject ? held.allTasks : [held.record] {
       if held.record.isProject || isInProject {
+        if let clock { keepPassedTurn(of: task, endedBy: clock.time, in: &edit) }
         edit.write(.task, task.id, [.completedAt: .null], clock: clock)
       }
       for item in task.items(.checklist).keys {
@@ -164,6 +200,9 @@ extension Household {
         skipping: held.record.writtenTurn,
         at: Date(milliseconds: edit.now)
       )
+      for task in held.allTasks {
+        keepPassedTurn(of: task, endedBy: edit.clock.time, in: &edit)
+      }
       edit.write(.task, task.id, try moveOn(held, to: next, at: edit.now, in: &edit))
     }
   }

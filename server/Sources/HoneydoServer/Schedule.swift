@@ -193,11 +193,18 @@ extension SyncRecord {
     return completion < clearing
   }
 
-  // When the task was done the last time that is known, or nil if it never was. A project that is finished clears
-  // `completedAt` on its tasks, whose `turnChecks` then hold it.
+  // When the task was done the last time that is known, or nil if it never was. The end of a project's turn
+  // clears `completedAt` on its tasks, whose `turnChecks` then hold it.
   fileprivate var lastDone: Int? {
-    ([integer(.completedAt), history.done.last] + turnChecks.turns.map(\.completedAt))
+    ([integer(.completedAt), history.done.last] + turnChecks.ended.map(\.completedAt))
       .compactMap(\.self).max()
+  }
+
+  // When the last write came that is known to have completed it, or nil if none is. One that cleared it since
+  // leaves `completedBy`, which older builds don't write.
+  fileprivate var lastCompletion: Int? {
+    let written: [FieldName] = isCompleted ? [.completedAt, .completedBy] : [.completedBy]
+    return ([lastDone] + written.map { fields[$0]?.clock.time }).compactMap(\.self).max()
   }
 
   // When the turn that a repeating project was on at a time began, as far as its record tells, or nil. Its dates
@@ -271,8 +278,7 @@ extension Transaction {
     if !isDone {
       let assignment = task.fields[.notifyNow]?.clock.time ?? 0
       isDone = try await isDoneInNewTurn(
-        task,
-        since: before,
+        change,
         after: max(restore, assignment),
         besides: assigner
       )
@@ -281,34 +287,35 @@ extension Transaction {
   }
 
   // Whether someone besides this person completed a project's task, after a time, and the server hadn't heard of
-  // it. If the project was finished since, only `turnChecks` tells. The same push may have moved the task out of
+  // it. If the turn has ended since, only `turnChecks` tells, or when another phone ended it and synced first,
+  // only what the push brought, which lost to that phone's writes. The same push may have moved the task out of
   // that project, and brings the project's record before the task's or after it.
   private func isDoneInNewTurn(
-    _ task: SyncRecord,
-    since before: SyncRecord?,
+    _ change: RecordChange,
     after time: Int,
     besides person: UUID
   ) async throws -> Bool {
-    let (turns, wasCompleted) = (task.turnChecks.turns, before?.isCompleted == true)
+    let (before, task) = (change.before, change.after)
+    guard task.fields[.project] != nil else { return false }
+    let turns = task.turnChecks.ended + change.pushed.turnChecks.ended
     var completions = turns.filter { $0.completer?.id != person }.compactMap(\.completedAt)
-    // One of an open task is told of without this, unless it was given back.
-    if wasCompleted, task.completer?.id != person, let completion = task.integer(.completedAt) {
-      completions.append(completion)
+    for copy in [task, change.pushed] where copy.completer(in: .completedAt)?.id != person {
+      if let completion = copy.integer(.completedAt) { completions.append(completion) }
     }
-    // The server heard of those from before it last had the task completed or cleared. A phone that hasn't heard
-    // that someone put the task back keeps one when it finishes the project.
+    // The server heard of those from before the last write that it knew to complete the task. Someone may have put
+    // the task back since, and a phone that hasn't heard keeps one when it finishes the project.
+    let known = before?.lastCompletion ?? 0
+    completions.removeAll { $0 <= max(time, known) }
+    guard let latest = completions.max() else { return false }
     let written = before?.fields[.completedAt]?.clock.time ?? 0
-    completions.removeAll { $0 <= max(time, written) }
-    guard wasCompleted, !completions.isEmpty else { return !completions.isEmpty }
-    // A turn that made way left it completed, and it is completed again in a later one with no write to clear it
-    // first. What it had counts for the turn that it was written in. That can be later than the one it was done in,
-    // as when it came into the project done.
-    for turn in turns where turn.done > written {
-      if completions.contains(where: { $0 >= turn.done }) { return true }
-    }
+    if known == 0 || (before?.isCompleted != true && latest > written) { return true }
+    // The server had the task completed then, as when a turn made way, or another phone cleared it later, not
+    // having heard. So it counts only if a turn ended in between. What the server knew of counts for the turn that
+    // it was written in, which can be later than the one it was done in, as when it came into the project done.
+    if turns.contains(where: { known < $0.done && $0.done <= latest }) { return true }
     for id in Set([before?.projectID, task.projectID].compactMap(\.self)) {
       guard let project = try await record(.task, id) else { continue }
-      if completions.contains(where: { project.turnStart(at: $0) ?? 0 > written }) { return true }
+      if completions.contains(where: { project.turnStart(at: $0) ?? 0 > known }) { return true }
     }
     return false
   }
@@ -372,8 +379,8 @@ extension Transaction {
           !isAssignment && task.isOpen && task.assigner != nil && task.bool(.notifyNow)
             && person == task.id(.list)
         case .done:
-          !isAssignment && !isPutBack && task.isLive && task.lastDone != nil
-            && task.bool(.notifyWhenDone) && person == task.assigner
+          !isAssignment && !isPutBack && task.isLive && task.bool(.notifyWhenDone)
+            && person == task.assigner
         }
       // One sent to someone else, as before the task was assigned, told its person nothing.
       if isWanted || (sent && person == task.id(.list)) { known.insert(time) }

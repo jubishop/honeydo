@@ -3,8 +3,9 @@ import XCTest
 final class VoiceOverTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
-    // The first of these to run in a Simulator can wait minutes for VoiceOver, as `firstMove` says.
-    executionTimeAllowance = 25 * 60
+    // The first of these to run in a Simulator can wait minutes for VoiceOver, as `firstMove` says, and
+    // then for each of its double taps to land.
+    executionTimeAllowance = 35 * 60
   }
 
   // XCTest can't choose one of a row's actions, so HoneydoKit's tests cover what they do.
@@ -117,17 +118,13 @@ final class VoiceOverTests: XCTestCase {
     let heard = try voiceOver.moveForward(to: "Note")
     XCTAssertEqual(heard.last?.contains("Before noon"), true, "\(heard)")
     XCTAssertEqual(heard.last?.contains("Actions available"), true, "\(heard)")
-    app.note.doubleTap()
     // In about one launch of ten, no double tap on a text field does anything, SwiftUI's own included,
     // until VoiceOver starts again, sometimes twice.
-    let keyboard = app.keyboards.firstMatch
-    for _ in 0..<4 where !keyboard.waitForExistence(timeout: 5) {
+    try app.note.doubleTap(until: app.keyboards.firstMatch, \.exists, is: true) {
       try voiceOver.disable()
       try voiceOver.enable()
       _ = try voiceOver.moveForward(to: "Note")
-      app.note.doubleTap()
     }
-    XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
     XCTAssertEqual(app.state, .runningForeground)
   }
 
@@ -164,23 +161,28 @@ final class VoiceOverTests: XCTestCase {
 }
 
 extension XCUIElement {
-  // Double taps this for VoiceOver until another element's property reads as it then should. Now and
-  // then a Simulator loses double taps, up to 14 in a row over a minute: the app gets the first tap's
-  // raw touch too, so a button passes over VoiceOver's press, and then the raw touch is cancelled.
-  // Nothing tells of it but what didn't change.
+  // Double taps this for VoiceOver until another element's property reads as it then should, doing what
+  // `afterLoss` does before each repeat. When VoiceOver is slow to answer a touch, the app gets the first
+  // tap's raw touch too, so a button passes over VoiceOver's press, and then the raw touch is cancelled.
+  // A Simulator can lose most double taps that way for minutes on end. Nothing tells of it but what
+  // didn't change, and one that lands shows within two seconds.
   @MainActor
   fileprivate func doubleTap<Value: Equatable>(
     until other: XCUIElement,
     _ property: KeyPath<XCUIElement, Value>,
     is value: Value,
-    line: UInt = #line
-  ) {
-    let deadline = Date.now + 180
-    repeat {
+    line: UInt = #line,
+    afterLoss: (() throws -> Void)? = nil
+  ) rethrows {
+    let deadline = Date.now + 6 * 60
+    while true {
       doubleTap()
-      if other.wait(for: property, toEqual: value, timeout: 10) { return }
-    } while Date.now < deadline
-    XCTFail("Double taps changed nothing for three minutes.", line: line)
+      if other.wait(for: property, toEqual: value, timeout: 5) { return }
+      guard Date.now < deadline else {
+        return XCTFail("Double taps changed nothing in 6 minutes.", line: line)
+      }
+      try afterLoss?()
+    }
   }
 }
 

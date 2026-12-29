@@ -193,6 +193,33 @@ extension SyncRecord {
     return completion < clearing
   }
 
+  // When the task was completed the last time that is known, or nil if it never was. A project that is finished
+  // clears that on its tasks, whose `turnChecks` then hold it.
+  fileprivate var lastCompleted: Int? {
+    ([integer(.completedAt)] + turnChecks.turns.map(\.completedAt)).compactMap(\.self).max()
+  }
+
+  // The same, or when a repeating task was last checked off.
+  fileprivate var lastDone: Int? { [lastCompleted, history.done.last].compactMap(\.self).max() }
+
+  // When the turn that a repeating project was on at a time began, as far as its record tells, or nil. Its dates
+  // can be of a later one by now, whether that was finished, skipped, or moved. Those were written then, and
+  // `itemHistory` has each earlier turn that made way with something checked off.
+  fileprivate func turnStart(at time: Int) -> Int? {
+    guard let rule = repeats else { return nil }
+    let date = Date(milliseconds: time)
+    let missed = (itemHistory?.keys ?? [])
+      .compactMap { key in
+        if case .missed(let day) = key { day } else { nil }
+      }
+    // The latest first, since there can be thousands.
+    let madeWay = missed.sorted(by: >).lazy
+      .compactMap { rule.missed(from: rule.moved(writtenTurn, to: $0), by: date).first?.ends }
+      .first
+    return [dateWritten, tookOver(at: date)?.milliseconds, madeWay?.milliseconds]
+      .compactMap(\.self).filter { $0 <= time }.max()
+  }
+
   // The turn that a notification of a repeating task is about, or nil for an ordinary task's.
   func turn(of time: Int, at now: Int) -> PushTurn? {
     let day =
@@ -223,43 +250,64 @@ extension Transaction {
       return task.fields[.notifyNow].map { write.clock > $0.clock } ?? true
     }
     let isAssignment = task.fields[.notifyNow]?.clock != before?.fields[.notifyNow]?.clock
-    let (timesDone, timesBefore) = (task.timesDone, before?.timesDone ?? 0)
     try await update(
       task,
       at: now,
       restore: restore,
       isAssignment: isAssignment,
-      isPutBack: timesDone < timesBefore
+      isPutBack: (task.lastDone ?? 0) < (before?.lastDone ?? 0)
     )
     guard let person = task.id(.list), let assigner = task.assigner else { return }
     if task.isOpen, task.bool(.notifyNow), isNew(.notifyNow) {
       try await notify(person, .assigned, of: task, at: now)
     }
+    guard task.isLive, task.bool(.notifyWhenDone) else { return }
     // Checking off a repeating task writes its history, and an older build only `completedAt`, which
     // the next phone to see it moves into the history without a second notification. Whoever assigned
     // the task isn't told of what they did themselves.
     let completions: [FieldName] = task.isCompleted ? [.completedAt, .history] : [.history]
-    var isDone = timesDone > timesBefore && !task.isGivenBack(since: before)
-    if !isDone { isDone = try await isDoneAgain(task, since: before) }
-    if task.isLive, isDone,
-      task.bool(.notifyWhenDone),
-      task.completer?.id != assigner,
-      completions.contains(where: { isNew($0) && isSinceAssigned($0) })
-    {
-      try await notify(assigner, .done, of: task, at: now)
+    var isDone =
+      task.timesDone > before?.timesDone ?? 0 && !task.isGivenBack(since: before)
+      && task.completer?.id != assigner
+      && completions.contains { isNew($0) && isSinceAssigned($0) }
+    if !isDone {
+      let assignment = task.fields[.notifyNow]?.clock.time ?? 0
+      isDone = try await isDoneInNewTurn(
+        task,
+        since: before,
+        after: max(restore, assignment),
+        besides: assigner
+      )
     }
+    if isDone { try await notify(assigner, .done, of: task, at: now) }
   }
 
-  // Whether a project's task that was completed was so again in a later turn. The one that it was completed
-  // in made way for the next with no write to clear it. The same push may have moved it out of that project.
-  private func isDoneAgain(_ task: SyncRecord, since before: SyncRecord?) async throws -> Bool {
-    guard let completion = task.integer(.completedAt),
-      let last = before?.integer(.completedAt), completion > last,
-      let written = before?.fields[.completedAt]?.clock.time
-    else { return false }
-    for project in Set([before?.projectID, task.projectID].compactMap(\.self)) {
-      let start = try await record(.task, project)?.tookOver(at: Date(milliseconds: completion))
-      if let start, written < start.milliseconds { return true }
+  // Whether someone besides this person completed a project's task, after a time, in a turn that the server
+  // hadn't heard of it being completed in. If the project was finished since, only `turnChecks` tells. And one
+  // that was completed in a turn that made way is completed again with no write to clear it first. The same push
+  // may have moved the task out of that project, and brings the project's record before the task's or after it.
+  private func isDoneInNewTurn(
+    _ task: SyncRecord,
+    since before: SyncRecord?,
+    after time: Int,
+    besides person: UUID
+  ) async throws -> Bool {
+    let (turns, last) = (task.turnChecks.turns, before?.lastCompleted)
+    var completions = turns.filter { $0.completer?.id != person }.compactMap(\.completedAt)
+    // One of an open task is told of without this, unless it was given back.
+    if before?.isCompleted == true, task.completer?.id != person,
+      let completion = task.integer(.completedAt)
+    {
+      completions.append(completion)
+    }
+    completions.removeAll { $0 <= max(time, last ?? 0) }
+    guard let last, !completions.isEmpty else { return !completions.isEmpty }
+    for turn in turns where turn.done > last {
+      if completions.contains(where: { $0 >= turn.done }) { return true }
+    }
+    for id in Set([before?.projectID, task.projectID].compactMap(\.self)) {
+      guard let project = try await record(.task, id) else { continue }
+      if completions.contains(where: { project.turnStart(at: $0) ?? 0 > last }) { return true }
     }
     return false
   }
@@ -323,7 +371,7 @@ extension Transaction {
           !isAssignment && task.isOpen && task.assigner != nil && task.bool(.notifyNow)
             && person == task.id(.list)
         case .done:
-          !isAssignment && !isPutBack && task.isLive && task.timesDone > 0
+          !isAssignment && !isPutBack && task.isLive && task.lastDone != nil
             && task.bool(.notifyWhenDone) && person == task.assigner
         }
       // One sent to someone else, as before the task was assigned, told its person nothing.

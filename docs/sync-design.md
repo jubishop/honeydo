@@ -699,7 +699,7 @@ took the push.
 | Chosen | At `notifyAt` | The same person |
 | Snoozed | At `snoozedUntil` | The same person |
 | Assigned | At once, when a push brings a new assignment with `notifyNow` on | The same person |
-| Done | At once, when a push completes an assigned task, or adds to its history, with `notifyWhenDone` on, unless `completedBy` says that its assigner did it | `assignedBy` |
+| Done | At once, when a push completes an assigned task, or adds to its history or `turnChecks`, with `notifyWhenDone` on, unless `completedBy` says that its assigner did it | `assignedBy` |
 
 - **Moving and canceling:** a changed time replaces the waiting notification.
   Completing or deleting the task drops what waits, and moving it to the other list
@@ -729,10 +729,18 @@ took the push.
 - **"Done" comes once for each time done.** A push tells of it when the task has
   been done more times than before, by a write since it was assigned. So moving an
   older build's `completedAt` into the history tells nobody again. Nor does putting
-  a repeating project back, which gives its tasks back what completed them. A task in
-  one that is done again after a missed turn made way, which clears nothing, counts
-  as done once more. Both hold for a task that has left the project by the time the
-  server hears.
+  a repeating project back, which gives its tasks back what completed them.
+- **A task in a repeating project** counts as done once more when it has a later
+  completion than any the server knew of, in a later turn. When the same push
+  finishes the project, which clears `completedAt`, `turnChecks` still has it. A
+  later turn began between the two completions if `turnChecks` has a turn done then,
+  if the project's dates were written then, or if a missed turn made way then, by
+  those dates or, once they are newer, by the missed turns in `itemHistory`. So one
+  done twice in a turn, as on two phones, counts once. What was done in a turn that
+  made way or was skipped before the phone synced tells nobody, since the push
+  doesn't say who did it.
+- **A task that left its project** by the time the server hears counts as it would
+  there, both when the project gave it back a completion and when it was done again.
 - **Waking:** the sender sleeps until the next time in either table, the next
   midnight on any registered phone, or a commit.
 

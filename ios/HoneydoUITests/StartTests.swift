@@ -75,6 +75,9 @@ final class StartTests: XCTestCase {
     dates.element(boundBy: 1).tap()
     XCTAssertTrue(app.datePickers.firstMatch.waitForNonExistence(timeout: 10))
 
+    // The start is above what the due date scrolled to.
+    app.swipeDown()
+    app.scroll(dates.element(boundBy: 0), to: 300)
     dates.element(boundBy: 0).tap()
     XCTAssertTrue(days["Thursday, June 4"].waitForExistence(timeout: 10))
     XCTAssertFalse(days["Friday, June 5"].isEnabled)

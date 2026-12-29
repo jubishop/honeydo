@@ -20,8 +20,9 @@ public final class ListModel {
     fileprivate let other: TaskList
 
     fileprivate init(for person: Person, of household: Household, in db: Database) throws {
-      own = try household.list(of: person, in: db)
-      other = try household.list(of: person.other, in: db)
+      let lists = try household.lists(in: db)
+      own = lists[person]
+      other = lists[person.other]
     }
 
     // When the time alone next changes either list: a task starts, the next turn of one that nobody did
@@ -34,11 +35,16 @@ public final class ListModel {
     }
 
     fileprivate func task(_ id: UUID) -> TaskItem? { own.task(id) ?? other.task(id) }
+
+    // The projects that a task can go into.
+    fileprivate var projects: [TaskItem] { own.projects + other.projects }
   }
 
   public private(set) var state = State.loading
   // Whose list shows.
   public var person: Person
+  // The project whose tasks show in place of the list, if any, by its ID, as a navigation path.
+  public var path: [UUID] = []
   // The form for a new task or one being edited, while it is open.
   public var form: TaskFormModel?
   public var failure: String?
@@ -103,7 +109,9 @@ public final class ListModel {
   // follow the task's.
   private func show(_ lists: Lists) {
     state = .shown(lists)
-    form?.follow(lists.task)
+    // One that was deleted, or hidden by the other person, closes.
+    if !path.allSatisfy({ lists.task($0)?.isProject == true }) { path = [] }
+    form?.follow(lists.task, projects: lists.projects)
     openTapped()
     awaitChange(lists.nextChange(in: household.calendar))
   }
@@ -155,27 +163,55 @@ public final class ListModel {
     }
     form = nil
     person = task.list
+    path = [task.project?.id].compactMap(\.self)
     open(task)
   }
 
-  // Opens the form for a new task, which starts on the list that shows.
-  public func add() {
-    tapped = nil
-    openForm(for: nil, on: person)
+  // The project whose tasks show, or nil while the list does.
+  public var project: TaskItem? { path.last.flatMap(project) }
+
+  // A project on either list, or nil for one that is gone.
+  public func project(_ id: UUID) -> TaskItem? {
+    guard case .shown(let lists) = state else { return nil }
+    return lists.task(id)
   }
 
-  // Opens a task to edit.
+  // Opens the form for a new task, which starts on the list that shows, or in the project that does.
+  public func add() {
+    tapped = nil
+    let project = project
+    openForm(for: nil, on: project?.list ?? person, in: project?.id)
+  }
+
+  // Shows the tasks of a project, or opens a task to edit.
   public func open(_ task: TaskItem) {
+    guard task.isProject else {
+      edit(task)
+      return
+    }
+    tapped = nil
+    path = [task.id]
+  }
+
+  // Opens a task, or a project itself, to edit.
+  public func edit(_ task: TaskItem) {
     tapped = nil
     openForm(for: task, on: task.list)
   }
 
   // A second tap can come before the first one's form shows, and changes nothing.
-  private func openForm(for task: TaskItem?, on list: Person) {
+  private func openForm(for task: TaskItem?, on list: Person, in project: UUID? = nil) {
     guard form == nil else { return }
-    form = TaskFormModel(household: household, viewer: viewer, task: task, list: list) {
-      [weak self] in self?.form = nil
-    }
+    var projects: [TaskItem] = []
+    if case .shown(let lists) = state { projects = lists.projects }
+    form = TaskFormModel(
+      household: household,
+      viewer: viewer,
+      task: task,
+      list: list,
+      project: project,
+      projects: projects
+    ) { [weak self] in self?.form = nil }
   }
 
   public func setCompleted(_ task: TaskItem, _ completed: Bool) {
@@ -233,9 +269,9 @@ public final class ListModel {
     update(lists)
   }
 
-  // Moves an open task on the list that shows as a drag reports it.
-  public func moveTask(at offsets: IndexSet, to place: Int) {
-    guard let ids = list?.open.map(\.id),
+  // Moves an open task on the list that shows, or one in the project that does, as a drag reports it.
+  public func moveTask(at offsets: IndexSet, to place: Int, in project: TaskItem? = nil) {
+    guard let ids = (project?.tasks ?? list?.open)?.map(\.id),
       let (id, next) = Move.drag(from: offsets, to: place, in: ids)
     else { return }
     move(id, before: next)
@@ -248,15 +284,19 @@ public final class ListModel {
     perform { try household.move(id, before: next) }
   }
 
-  // The ways an open task on the list that shows can move from where it is.
-  public func moves(of task: TaskItem) -> [Move] {
-    guard let list else { return [] }
-    return Move.all(of: task.id, in: list.open.map(\.id))
-  }
+  // The ways an open task on the list that shows, or one in the project that does, can move from where it
+  // is.
+  public func moves(of task: TaskItem) -> [Move] { Move.all(of: task.id, in: order(of: task)) }
 
   public func move(_ task: TaskItem, _ move: Move) {
-    guard let ids = list?.open.map(\.id), ids.contains(task.id) else { return }
+    let ids = order(of: task)
+    guard ids.contains(task.id) else { return }
     self.move(task.id, before: move.next(for: task.id, in: ids))
+  }
+
+  // The tasks that one is in order among.
+  private func order(of task: TaskItem) -> [UUID] {
+    ((task.project == nil ? list?.open : project?.tasks) ?? []).map(\.id)
   }
 
   // Whether a task is still to start, as of now.

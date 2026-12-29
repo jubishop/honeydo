@@ -20,14 +20,20 @@ PREFIX = "Honeydo check: "
 
 
 def test_tasks(db):
-    """Return the title of each deleted test task by its ID."""
-    titles = {}
-    for task, text in db.execute("SELECT id, fields FROM records WHERE type = 'task' ORDER BY id"):
-        fields = json.loads(text)
-        title = fields.get("title", {}).get("value") or ""
-        if title.startswith(PREFIX) and fields.get("deleted", {}).get("value") is True:
-            titles[task] = title
-    return titles
+    """Return the title of each deleted test task by its ID, those that went with their project included."""
+    tasks = {task: json.loads(text) for task, text
+             in db.execute("SELECT id, fields FROM records WHERE type = 'task' ORDER BY id")}
+
+    def value(task, field):
+        return tasks.get(task, {}).get(field, {}).get("value")
+
+    def is_deleted(task):
+        project = value(task, "project")
+        return (value(task, "deleted") is True
+                or value(project, "deleted") is True and task in (value(project, "deletedTasks") or []))
+
+    return {task: value(task, "title") for task in tasks
+            if (value(task, "title") or "").startswith(PREFIX) and is_deleted(task)}
 
 
 def erase(db, tasks):

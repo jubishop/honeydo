@@ -4,7 +4,7 @@ import Foundation
 import HoneydoSync
 
 // An entry of a repeating task's history: a time that it was done, or a turn that nobody finished, with
-// the items that it had then.
+// the items that it had then or, for a project, its tasks and theirs.
 public struct HistoryEntry: Identifiable, Hashable, Sendable {
   // Its place in the history.
   public let id: Int
@@ -62,56 +62,25 @@ extension ItemHistory {
       if case .missed = key { true } else { false }
     }
   }
-
-  mutating func add(_ key: Key, _ checklist: [ChecklistItem]) {
-    add(key, checklist.map { Item(text: $0.text, isChecked: $0.isChecked) })
-  }
-}
-
-extension SyncRecord {
-  // What was checked off in each past turn, by a time, or nil when this build can't read what the task
-  // holds. A missed turn makes way with no write, so until an edit writes what was checked off for it, that
-  // comes from the checks themselves.
-  func itemHistory(at now: Date) -> ItemHistory? {
-    guard var history = itemHistory else { return nil }
-    guard items(.checklist).values.contains(where: { $0.bool(.done) }) else { return history }
-    let written = Set(history.keys)
-    var start = 0
-    for turn in repeats?.missed(from: writtenTurn, by: now) ?? [] {
-      guard let end = turn.ends?.milliseconds else { break }
-      let checked = checkedItems(from: start, to: end)
-      start = end
-      if checked.isEmpty { continue }
-      if written.contains(.missed(turn.day)) {
-        // Some of these can have come from the other phone since it was written.
-        history.check(texts(of: checked, before: end), onMissed: turn.day)
-      } else {
-        history.add(.missed(turn.day), checklist(checked: checked))
-      }
-    }
-    return history
-  }
-
-  // The texts of these items, without those reworded since a time, which had another then.
-  private func texts(of checked: Set<UUID>, before end: Int) -> [String] {
-    items(.checklist)
-      .compactMap { id, item in
-        guard checked.contains(id), let text = item.fields[.text], text.clock.time < end else {
-          return nil
-        }
-        return item.string(.text)
-      }
-  }
 }
 
 extension Household {
-  // Writes what was checked off for the turns missed by a time, before an edit changes the items or checks
-  // that tell of it. The write is only just later than the one it adds to, so it loses to any made since
-  // that this phone hasn't heard of, such as when the other person checks off the task. When both phones
-  // add to the same one, the write that knows of more checks is the later.
-  func keepMissedTurns(of record: SyncRecord, by time: Date, in edit: inout RecordEdit) {
-    guard let held = record.itemHistory, let history = record.itemHistory(at: time) else { return }
-    let added = history.countChecked - held.countChecked
+  // Writes what was checked off for the turns missed by a time, before an edit changes what tells of it. A
+  // task in a project goes by the project's turns, and so do that project's other tasks. The write is only
+  // just later than the one it adds to, so it loses to any made since that this phone hasn't heard of, such
+  // as when the other person checks off the task. When both phones add to the same one, the write that knows
+  // of more checks is the later.
+  func keepMissedTurns(of held: HeldTask, by time: Date, in edit: inout RecordEdit) throws {
+    var turned = held
+    if let project = held.project {
+      guard let whole = try fetchTask(project.id, in: edit.db) else { return }
+      turned = whole
+    }
+    let record = turned.record
+    guard let written = record.itemHistory, let history = turned.itemHistory(at: time) else {
+      return
+    }
+    let added = history.countChecked - written.countChecked
     guard added > 0 else { return }
     let last = record.fields[.itemHistory]?.clock ?? edit.zero
     let clock = SyncClock(time: last.time, counter: last.counter + added, phone: edit.phone)

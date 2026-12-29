@@ -61,17 +61,21 @@ vanish unnoticed.
 ### The other list behind the title — 2026-12-27
 
 **Decision:** The top of the screen names only the list that shows, "My List" or,
-for the other person's, "Sam's List". A tap on that title opens a menu of the two,
-with a check on the one that shows. Settings stays one tap away, on the gear.
+for the other person's, "Her List" on the owner's phone and "His List" on the
+second person's (2026-12-28). A tap on that title opens a menu of the two, with a
+check on the one that shows. Settings stays one tap away, on the gear. Everywhere
+else keeps the name, such as "Sam's" in the task form's List menu.
 
 **Why:** The owner looks at their own list nearly all the time, so the other
 person's shouldn't always take up the middle of the bar, as it did in a control
-that showed both.
+that showed both. The owner found a title with a name in it, "Sam's List", too long.
 
 **Rejected:** a corner menu holding the other list and Settings, which the agent
 recommended because it hides the switch further; a row for the other list at the
 end of one's own; and that corner menu with every button moved to the bottom, the
-only one that would have left room for more tasks.
+only one that would have left room for more tasks. On 2026-12-28, also "Hers" and
+"His" in the form's List menu, which the agent recommended so that both menus
+speak the same way.
 
 ### Either person can change any task — 2026-12-26
 
@@ -173,7 +177,7 @@ today (agent).
 **Why:** The owner chose photos and [private tasks](#private-tasks--2026-12-25)
 from the extras the agent offered, and left out groups or tags. Repeating tasks,
 which the agent had recommended, waited until the owner asked for them on
-2026-12-26.
+2026-12-26, and [projects](#projects--2026-12-27) until 2026-12-27.
 
 ### Links in a note — 2026-12-27
 
@@ -380,6 +384,77 @@ For completing and deleting:
 the finished one, and bring back a task they deleted while it was being checked
 off (agent).
 
+### Projects — 2026-12-27
+
+**Decision:** A list can hold projects, such as a trip or a room to paint, each
+with tasks of its own.
+
+- **A project opens on its own screen,** and is separate from a
+  [checklist](#checklists--2026-12-26), which any task in it can have too.
+- **A task in a project** has no dates and doesn't repeat. The project can do both.
+- **A project belongs to one person's list,** with every task in it.
+- **A task can go** into a project, out of it, or from one to another, on either
+  list. One that goes into the other person's project is assigned to them.
+- **A new project** starts from a Task / Project switch at the top of the form for a
+  new task.
+- **A project has no headings** among its tasks.
+
+The rest is the agent's. For what each holds:
+
+- **A project** has what a task has, such as a note, a photo, and notifications,
+  but tasks in place of a checklist, and never another project. It holds up to 200
+  tasks.
+- **A task in a project** has a title, a note, a checklist, and a photo. It is
+  private exactly when its project is.
+- **A task doesn't become a project.** Someone adds the project and moves tasks
+  into it.
+
+On the list and the project's screen:
+
+- **The project's row** shows how many of its tasks are done, such as "1 of 3", and
+  a tap opens it. Its tasks show only there, below a row that opens the project's
+  form.
+- **A new task,** or one moved in, goes at the end, and a drag moves it anywhere. A
+  completed one stays in its place, dimmed.
+- **Completing the last task** leaves the project open. Completing a project with
+  tasks left asks nothing and leaves them as they are, and nothing can be added to
+  it until it is put back.
+- **The badge** counts a project once, by its own due date.
+
+For moving:
+
+- **The form's List menu** has both lists, each with its projects beneath. A task
+  moved out onto a list goes on top.
+- **Going into a project** removes the task's dates, repeat, and timed
+  notifications. The form hides those once a project is picked, and picking a list
+  again before saving brings them back. The times that a repeating task was done
+  stay in its history.
+- **A task put into the other person's project** is marked as from whoever put it
+  there, and offers "Right now" and "When it's done".
+- **Moving a project** to the other list assigns it with all its tasks, which
+  notify nobody of their own.
+- **A private project** isn't offered for a task that the other person assigned, and
+  a project that holds one can't be made private. A private task that goes into a
+  project the other person sees becomes visible, which the form says first.
+
+For a [repeating](#repeating-tasks--2026-12-26) project:
+
+- **Each turn** starts with every task and checklist item in it unchecked, and
+  putting the last one back brings the checks back.
+- **The history** has the tasks of each turn, checked off or not, with their items
+  beneath. A turn that nobody finished is there if anything in it was checked off.
+  They read as they did then, whatever is renamed, moved out, or deleted later.
+
+For deleting:
+
+- **A project goes with its tasks,** which the question says, and putting it back
+  brings them back.
+- **One task of a project** goes to Recently Deleted, which names its project. It
+  goes back there, or onto the list once the project is gone.
+
+**Why:** Some work has more parts than a checklist suits, with notes, photos, and
+steps of their own, and would crowd the list.
+
 ### Private tasks — 2026-12-25
 
 **Decision:** Someone can mark a task on their own list private, which hides it
@@ -444,7 +519,8 @@ at once and sync when connected.
 
 **Decision:** v1 has no groups or tags, Siri, or widgets, nor other extensions
 (agent). Each can become its own issue later, as
-[repeating tasks](#repeating-tasks--2026-12-26) did.
+[repeating tasks](#repeating-tasks--2026-12-26) and
+[projects](#projects--2026-12-27) did.
 
 **Why:** The core lists ship first, and use shows what is missing.
 

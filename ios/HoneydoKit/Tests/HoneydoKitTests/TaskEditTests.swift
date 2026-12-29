@@ -216,7 +216,7 @@ struct TaskEditTests {
       #expect(try household.task("All dishes").due == nil)
 
       try household.edit("All dishes") { $0.isPrivate = true }
-      #expect(try household.record("All dishes").latestFields == [.markedPrivate])
+      #expect(try household.record("All dishes").latestFields == [.markedPrivate, .hiddenByOwner])
       #expect(try household.task("All dishes").isPrivate)
       try household.edit("All dishes") { $0.isPrivate = false }
       #expect(try !household.task("All dishes").isPrivate)
@@ -283,7 +283,7 @@ struct TaskEditTests {
       let record = try household.record("Dentist")
       #expect(
         record.latestFields
-          == Self.switches.union([.list, .position, .assignedBy, .markedPrivate])
+          == Self.switches.union([.list, .position, .assignedBy, .markedPrivate, .hiddenByOwner])
       )
       #expect(record.bool(.notifyWhenDue) && record.integer(.notifyAt) == milliseconds(noon))
       #expect(!record.bool(.notifyWhenDone) && record.integer(.snoozedUntil) == nil)
@@ -303,7 +303,10 @@ struct TaskEditTests {
       for isPrivate in [true, false, true] {
         try household.edit("Dentist") { $0.isPrivate = isPrivate }
         #expect(try household.task("Dentist").isPrivate == isPrivate)
-        #expect(try household.record("Dentist").latestFields == [.markedPrivate, .assignedBy])
+        #expect(
+          try household.record("Dentist").latestFields
+            == [.markedPrivate, .hiddenByOwner, .assignedBy]
+        )
       }
       // In the same edit too.
       try household.edit("Gift") {
@@ -335,6 +338,34 @@ struct TaskEditTests {
       draft.isPrivate = true
       try household.save(draft, over: opened, to: gift.id)
       #expect(try household.record("Gift") == assigned)
+    }
+  }
+
+  // Sam took it and assigned it back while the form was open.
+  @Test func neverHidesATaskThatWasAssignedMeanwhile() throws {
+    try withHousehold { household, time in
+      try household.add("Gift")
+      let gift = try household.task("Gift")
+      let opened = try household.draft(of: gift)
+      time.advance(by: 60)
+      let assignment: [FieldName: FieldValue] = [
+        .list: .id(Person.owner.id), .assignedBy: .id(Person.second.id),
+        .markedPrivate: .bool(false),
+      ]
+      let clock = SyncClock(time: milliseconds(noon) + 60_000, counter: 0, phone: UUID())
+      try household.store.receive([
+        SyncRecord(
+          type: .task,
+          id: gift.id,
+          fields: assignment.mapValues { SyncField($0, clock: clock) }
+        )
+      ])
+      let assigned = try household.record("Gift")
+      var draft = opened
+      draft.isPrivate = true
+      try household.save(draft, over: opened, to: gift.id)
+      #expect(try household.record("Gift") == assigned)
+      #expect(try household.task("Gift").assignedBy == .second)
     }
   }
 

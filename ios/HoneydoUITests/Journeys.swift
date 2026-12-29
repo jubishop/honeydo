@@ -8,6 +8,11 @@ extension XCUIApplication {
   // garden", which starts in three days, on their own list. That one has a history, of a turn done five
   // days ago and one left unfinished three days before. The first two have the same photo. The drill's
   // note is a web address, an email address, and "Before noon", each on a line of its own.
+  // From "sample-projects", Sam has assigned Alex the project "Open the cabin", due a day from now and
+  // each week, and has the project "Beach trip" on their own list, with the task "Book the hotel". The
+  // first has "Air out the rooms", which Sam completed, "Check the pipes", with one of its two items
+  // checked off, and "Sweep the porch", and a history of a turn done six days ago and one left unfinished a
+  // week before.
   // Feedback goes nowhere. iOS asks nothing about notifications, which are "allowed" or "denied".
   // `tapped` is the ID of a task whose notification launches the app. `locked` launches it as before
   // the phone's first unlock after a restart. `textSize` launches it at that text size.
@@ -50,8 +55,15 @@ extension XCUIApplication {
   @MainActor
   func listChoice(_ name: String) -> XCUIElement { navigationBars.buttons[listTitle(name)] }
 
-  // What the title and its menu call a list, which the form calls "Mine" or, for one, "Sam's".
-  private func listTitle(_ name: String) -> String { name == "Mine" ? "My List" : "\(name) List" }
+  // What the title and its menu call a list, which the form calls "Mine", "Sam's", or "Alex's".
+  private func listTitle(_ name: String) -> String {
+    switch name {
+    case "Mine": "My List"
+    case "Sam's": "Her List"
+    case "Alex's": "His List"
+    default: preconditionFailure("No list is called \(name)")
+    }
+  }
 
   // Switches to a list from the title's menu, which has a check on the one that shows.
   @MainActor
@@ -155,12 +167,13 @@ extension XCUIApplication {
       )
   }
 
-  // Swipes a task's row to delete it, or taps the button in the form that shows it, which asks first.
+  // Swipes a task's or project's row to delete it, or taps the button in the form that shows it, which asks
+  // first.
   @MainActor
-  func askToDelete(_ title: String, inForm: Bool = false) {
+  func askToDelete(_ title: String, inForm: Bool = false, kind: String = "Task") {
     if inForm {
-      reveal(buttons["Delete Task"])
-      buttons["Delete Task"].tap()
+      reveal(buttons["Delete \(kind)"])
+      buttons["Delete \(kind)"].tap()
     } else {
       task(title).swipeLeft()
       buttons["Delete"].tap()
@@ -173,11 +186,11 @@ extension XCUIApplication {
     alerts["Delete \u{201C}\(title)\u{201D}?"]
   }
 
-  // Deletes a task, and says so when asked.
+  // Deletes a task or project, and says so when asked.
   @MainActor
-  func delete(_ title: String, inForm: Bool = false) {
-    askToDelete(title, inForm: inForm)
-    alerts.buttons["Delete Task"].tap()
+  func delete(_ title: String, inForm: Bool = false, kind: String = "Task") {
+    askToDelete(title, inForm: inForm, kind: kind)
+    alerts.buttons["Delete \(kind)"].tap()
     XCTAssertTrue(deletionQuestion(title).waitForNonExistence(timeout: 10))
   }
 
@@ -188,6 +201,20 @@ extension XCUIApplication {
     descendants(matching: .any).matching(identifier: "deleted task")
       .matching(NSPredicate(format: "label == %@", title))
       .firstMatch
+  }
+
+  // Opens a project's tasks from its row.
+  @MainActor
+  func openProject(_ title: String) {
+    task(title).tap()
+    XCTAssertTrue(navigationBars[title].waitForExistence(timeout: 10))
+  }
+
+  // Goes back from a project's tasks to the list that the project is on.
+  @MainActor
+  func closeProject(_ title: String) {
+    navigationBars[title].buttons["BackButton"].tap()
+    XCTAssertTrue(navigationBars[title].waitForNonExistence(timeout: 10))
   }
 
   // Opens the history of "Plan the garden", of the sample tasks.

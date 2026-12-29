@@ -28,13 +28,13 @@ struct AppDatabaseTests {
   }
 
   // The builds before start dates, repeating tasks, the days that turns were moved from, what later turns
-  // have in place of a moved one's dates, who completed a task, who deleted one, checklists, and what was
-  // checked off in past turns, whose last migrations these are, kept their tasks without them, so the phone
-  // pulls them all again.
+  // have in place of a moved one's dates, who completed a task, who deleted one, checklists, what was
+  // checked off in past turns, projects, and each person's own mark of what is private, whose last migrations
+  // these are, kept their tasks without them, so the phone pulls them all again.
   @Test(
     arguments: [
       "personNames", "starts", "repeats", "movedTurns", "usualDates", "completers", "deleters",
-      "checklists",
+      "checklists", "itemHistories", "projects",
     ]
   )
   func anUpdateBringsTheNewFieldsOfTasksThePhoneHeld(migration: String) throws {

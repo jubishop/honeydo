@@ -138,7 +138,7 @@ final class RepeatFormTests: XCTestCase {
     app.reveal(app.buttons["Friday"])
     app.buttons["Friday"].tap()
     app.expectSummary("Due every Tuesday and Friday.")
-    app.scrollRepeat(to: 420)
+    app.scrollRepeat(to: 620)
     try app.auditRepeat()
 
     app.setInterval(1, "month")
@@ -146,7 +146,7 @@ final class RepeatFormTests: XCTestCase {
     app.buttons["Last day"].tap()
     app.buttons["22"].tap()
     app.expectSummary("Due on the last day of every month.")
-    app.scrollRepeat(to: 440)
+    app.scrollRepeat(to: 480)
     XCTAssertTrue(app.buttons["Date, Dec 31, 2026"].exists)
     try app.auditRepeat()
     app.finishForm("Add")
@@ -210,7 +210,7 @@ final class RepeatYearlyTests: XCTestCase {
     app.setInterval(3, "years")
     app.expectSummary("Due 3 years after it's checked off.")
     XCTAssertFalse(app.buttons["Add Date"].exists)
-    app.scrollRepeat(to: 500)
+    app.scrollRepeat(to: 420)
     try app.auditRepeat()
     app.finishForm("Save")
     XCTAssertTrue(
@@ -287,10 +287,10 @@ extension XCUIApplication {
   @MainActor
   fileprivate func auditRepeat() throws {
     let below = [
-      "After", "If one is missed", "Keep it overdue", "Move to the new date", "Do every one",
-      "Remove",
-      "Add Date", "Notify", "When it starts", "Add a start time to use this.", "When it's due",
-      "Add a due time to use this.", "At another time", "Private", "Sam can't see a private task.",
+      "Date", "Every", "After", "If one is missed", "Keep it overdue", "Move to the new date",
+      "Do every one", "Remove", "Add Date", "Notify", "When it starts",
+      "Add a start time to use this.", "When it's due", "Add a due time to use this.",
+      "At another time", "Private", "Sam can't see a private task.",
     ]
     // The summary, the dates, and the interval, such as "3 years".
     let words = staticTexts.allElementsBoundByIndex.map(\.label)

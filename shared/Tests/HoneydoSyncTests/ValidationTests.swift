@@ -42,6 +42,12 @@ struct ValidationTests {
     .array([key, .integer(list), checked])
   }
 
+  // One turn of a project, for one of its tasks.
+  private static func turnChecks(_ others: [String: JSONValue] = [:]) -> JSONValue {
+    let turn: [String: JSONValue] = ["done": .integer(5), "checked": .array([])]
+    return .object(["turns": .array([.object(turn.merging(others) { $1 })])])
+  }
+
   // A checklist of one item with these fields.
   private static func checklist(_ fields: [String: JSONValue]) -> JSONValue {
     .object([
@@ -76,6 +82,7 @@ struct ValidationTests {
       ("title", .string("Call the plumber")), ("title", .string(text(200))),
       ("title", .string("  \(text(200))\n")), ("note", .string("")), ("note", .string(text(5_000))),
       ("list", owner), ("assignedBy", owner), ("private", .bool(true)),
+      ("hiddenByOwner", .bool(true)), ("hiddenBySecond", .bool(false)),
       ("position", .string("5")), ("position", .string("1798156800000500001")),
       ("position", .string(String(repeating: "9", count: 100))),
       ("start", .string("2026-12-25")), ("start", .integer(1_798_156_800_000)), ("start", .null),
@@ -105,6 +112,21 @@ struct ValidationTests {
       ),
       ("itemHistory", itemHistory([])),
       ("itemHistory", itemHistory([turn(.integer(5)), turn(.string("2026-12-25"))])),
+      // A task with an item beneath it, then one without.
+      (
+        "itemHistory",
+        itemHistory(
+          [turn(.integer(5), checked: .string("7"))],
+          lists: [.array([.array([.integer(1), .array([.integer(0)])]), .integer(0)])]
+        )
+      ),
+      ("isProject", .bool(true)), ("project", owner), ("project", .null),
+      ("turnChecks", .object([:])), ("turnChecks", turnChecks()),
+      (
+        "turnChecks",
+        turnChecks(["completedAt": .integer(4), "completedBy": owner, "checked": .array([owner])])
+      ),
+      ("deletedTasks", .array([])), ("deletedTasks", .array([owner])),
       ("checklist", .object([:])),
       (
         "checklist",
@@ -144,6 +166,7 @@ struct ValidationTests {
   @Test(
     arguments: [
       ("title", .null), ("list", .null), ("assignedBy", .null), ("private", .null),
+      ("hiddenByOwner", .null), ("hiddenBySecond", owner),
       ("position", .string("")), ("position", .string("12a")), ("position", .integer(5)),
       ("start", .string("tomorrow")), ("due", .string("tomorrow")),
       ("due", .string("2026-02-29")), ("due", .number(1.5)),
@@ -172,6 +195,23 @@ struct ValidationTests {
       ("itemHistory", itemHistory([turn(.integer(5), checked: .string("x"))])),
       ("itemHistory", itemHistory([], lists: [.array([.integer(2)])])),
       ("itemHistory", itemHistory([], lists: [.array([.array([.integer(0)])])])),
+      (
+        "itemHistory",
+        itemHistory([], lists: [.array([.array([.integer(0), .array([.integer(2)])])])])
+      ),
+      (
+        "itemHistory",
+        itemHistory(
+          [turn(.integer(5), checked: .string("11"))],
+          lists: [.array([.array([.integer(1), .array([.integer(0)])])])]
+        )
+      ),
+      ("isProject", .null), ("project", .string("Garden")),
+      ("turnChecks", .null), ("turnChecks", .object(["done": .integer(5)])),
+      ("turnChecks", turnChecks(["done": .string("2026-12-25")])),
+      ("turnChecks", turnChecks(["completedBy": stranger])),
+      ("turnChecks", turnChecks(["checked": .array([.integer(5)])])),
+      ("deletedTasks", .null), ("deletedTasks", .array([owner, owner])),
       ("checklist", .null), ("checklist", checklist(["done": .string("yes")])),
       ("completedBy", .null),
       ("photo", .string("photo.jpg")), ("completedAt", .bool(true)),

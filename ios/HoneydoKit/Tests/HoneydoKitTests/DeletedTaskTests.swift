@@ -188,6 +188,7 @@ struct DeletedListTests {
         let question = DeletionQuestion(
           title: "Delete \u{201C}\(title)\u{201D}?",
           message: "\(who) can put it back for 30 days.",
+          button: "Delete Task",
           offersTurn: false
         )
         let task = try household.task(title)

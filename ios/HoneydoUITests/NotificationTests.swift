@@ -30,18 +30,19 @@ final class NotificationTests: XCTestCase {
     )
     let app = XCUIApplication.honeydo(now: noon)
     app.choose("Alex")
-    app.startTask("Pick up the cake")
+    // Return ends typing, whose keyboard would cover much of the form.
+    app.startTask("Pick up the cake\n")
+    app.reveal(app.switches["Private"])
     XCTAssertTrue(app.staticTexts["Notify"].exists)
     XCTAssertFalse(app.switches["Right now"].exists)
     XCTAssertFalse(app.switches["When it's done"].exists)
-    // Return ends typing, whose keyboard would cover much of the form.
-    app.typeText("\n")
+    app.swipeDown()
     app.putOnList("Sam's")
-    XCTAssertTrue(app.staticTexts["Notify Sam"].waitForExistence(timeout: 10))
     try app.performHoneydoAudit(pushedOff: [
-      "Repeat", "Notify Sam", "When it starts", "Add a start time to use this.", "When it's due",
-      "Add a due time to use this.",
+      "Add Item", "Add Photo", "Start Date", "Due Date", "Repeat", "Notify Sam", "When it starts",
+      "Add a start time to use this.", "When it's due", "Add a due time to use this.",
     ])
+    app.reveal(app.staticTexts["Notify Sam"])
     let whenDue = app.formSwitch("When it's due, Add a due time to use this.")
     XCTAssertFalse(whenDue.isEnabled)
     XCTAssertEqual(whenDue.text, "0")

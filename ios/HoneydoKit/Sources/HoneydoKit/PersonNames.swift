@@ -71,9 +71,13 @@ public struct Viewer: Hashable, Sendable {
     [person, person.other].map { PersonChoice(person: $0, label: label(of: $0)) }
   }
 
-  // What a list's own title calls it.
+  // What a list's own title calls it, by pronoun since a name makes the title too long.
   func title(of list: Person) -> String {
-    list == person ? "My List" : "\(names[list])'s List"
+    guard list != person else { return "My List" }
+    return switch list {
+    case .owner: "His List"
+    case .second: "Her List"
+    }
   }
 
   // The two lists by title, their own first.

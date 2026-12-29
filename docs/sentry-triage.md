@@ -27,7 +27,7 @@ error's type, not its domain and code.
 
 The app reports each problem once a launch, so event counts understate it. It
 reports nothing when the phone is offline, its build is too old for the server,
-or a request times out or gets a 5xx: look for a 5xx in the server's reports.
+or a request gets no answer or a 5xx: look for a 5xx in the server's reports.
 
 The user is the person's ID, one of the two in
 `shared/Sources/HoneydoSync/Person.swift`. MetricKit's reports of an earlier run

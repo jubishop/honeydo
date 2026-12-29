@@ -57,8 +57,8 @@ struct ListView: View {
     }
   }
 
-  // The name of the list that shows, which opens a menu of both. The bar's own title menu would make room
-  // for a long name by moving the buttons beside it into another menu, and often doesn't tell VoiceOver
+  // The title of the list that shows, which opens a menu of both. The bar's own title menu would make room
+  // for a long title by moving the buttons beside it into another menu, and often doesn't tell VoiceOver
   // that it opens one.
   private var title: some View {
     Menu {
@@ -77,7 +77,7 @@ struct ListView: View {
       .frame(minHeight: 44)
       .glassEffect(.regular.interactive(), in: .capsule)
     }
-    // In the default style, a long name isn't cut short, and runs beneath the buttons beside it.
+    // In the default style, a long title isn't cut short, and runs beneath the buttons beside it.
     .menuStyle(.button)
     .buttonStyle(.plain)
   }

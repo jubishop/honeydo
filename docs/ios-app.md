@@ -50,7 +50,7 @@ task. The agent chose how on 2026-12-26, for
 - **The title** at the top names the list that shows, and a tap on it opens a menu
   of both, with a check on that one, as the owner
   [decided](product-brief.md#the-other-list-behind-the-title--2026-12-27). It is a
-  `Menu` of the app's own, which cuts a long name short: iOS's title menu instead
+  `Menu` of the app's own, which cuts a long title short: iOS's title menu instead
   moves the buttons beside one into another menu, and often doesn't tell VoiceOver
   that it opens a menu (agent, 2026-12-27, for
   [jubishop/honeydo#81](https://github.com/jubishop/honeydo/issues/81)).

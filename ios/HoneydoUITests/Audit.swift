@@ -127,7 +127,7 @@ extension XCUIApplication {
   // Whether this is the title of the lists, not something below their bar with the same label.
   @MainActor
   private func isListTitle(_ element: XCUIElement) -> Bool {
-    guard ["My List", "Alex's List", "Sam's List"].contains(element.label) else { return false }
+    guard ["My List", "Her List", "His List"].contains(element.label) else { return false }
     let bar = navigationBars[element.label]
     return bar.exists && bar.frame.contains(element.frame)
   }

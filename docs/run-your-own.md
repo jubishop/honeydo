@@ -103,6 +103,8 @@ app, the server, and both together.
 2. **Build the server** with `bin/build-server`, on Linux or in the
    [container](development-workflow.md#static-binary) that the workflow page
    shows. It writes one static program, `honeydo-server`, to `.build/server/`.
+   That container is deleted with everything in it when its command ends, so
+   share a folder with it and have the command copy the program there last.
 3. **Run it as a service** that starts with the machine, as a user of its own,
    with these settings. `honeydo-server --help` describes them all:
 

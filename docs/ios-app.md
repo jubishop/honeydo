@@ -553,13 +553,31 @@ Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
   but runs at background priority. On a busy Mac that took up to nine minutes, during
   which each move fails, and starting VoiceOver again didn't help. So
   `VoiceOverTests.swift` keeps trying its first move for 15 minutes, and gives each
-  test 25 (2026-12-28).
-- **Double taps for VoiceOver:** now and then a Simulator loses them, up to 14 in a
-  row over a minute, even when a test first waits 3 seconds. The app gets the first
-  tap's raw touch as well as VoiceOver's press, so a button dims but passes over the
-  press, and iOS then cancels the raw touch. A two-tap `tap(withNumberOfTaps:)` is
-  lost the same way. Send them with `doubleTap(until:_:is:)` in
-  `VoiceOverTests.swift`, which repeats one that changed nothing (2026-12-27).
+  test 35 (2026-12-28).
+- **Double taps for VoiceOver:** a Simulator can lose most of them for over three
+  minutes on end. When VoiceOver is slow to answer a touch, the app gets the double
+  tap's first tap as a raw touch too. A button then dims but passes over VoiceOver's
+  press, and iOS cancels the raw touch (2026-12-28).
+  - **Cause:** in Simulators that otherwise lost none, pausing VoiceOver's process,
+    `vot`, for 100 to 400 ms at a time lost 16 of 18, and letting it run only in
+    macOS's background band lost 5 of 7. Pausing `backboardd`, which routes touches,
+    lost none of 35. What slows VoiceOver in a check wasn't found.
+  - **What ends it:** VoiceOver answering in time again, after which the next double
+    tap or two land. Runs of up to 14 losses over a minute ended by themselves, and
+    the longest seen, 17 over three minutes, ended with its test. Moving VoiceOver,
+    starting it again, or waiting 3 seconds before a double tap didn't end one.
+  - **What doesn't avoid it:** `tap(withNumberOfTaps:)` is lost the same way.
+    VoiceOver's keyboard command for a press, Control-Option-Space, does nothing in
+    the Simulator, though Control-Option-Right Arrow does move VoiceOver.
+  - **It can press twice:** the raw touch can press too, and then VoiceOver's press
+    lands on whatever that opened. With VoiceOver paused, one double tap opened a
+    task's form and then its history. No repeat reached the row below it.
+  - **What the tests do:** `doubleTap(until:_:is:)` in `VoiceOverTests.swift`
+    repeats one that changed nothing after 5 seconds, for 6 minutes, unless something
+    covers what it taps. It then fails with "VoiceOver failed to double tap". From
+    [jubishop/project-starter#304](https://github.com/jubishop/project-starter/issues/304)
+    on, `bin/check-ios` runs a test that fails in those words once more, on another
+    Simulator.
   - In about one launch of ten, repeating one on a text field doesn't help until
     VoiceOver starts again, so `testEditsANoteThatOffersItsLinks` starts it again
     (2026-12-27).

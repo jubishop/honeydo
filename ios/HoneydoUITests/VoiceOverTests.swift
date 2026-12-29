@@ -62,8 +62,12 @@ final class VoiceOverTests: XCTestCase {
     XCTAssertEqual(heard.last?.hasPrefix("Order seeds Not checked"), true, "\(heard)")
     app.buttons["Order seeds"].doubleTap(until: count, \.text, is: "2 of 2 done, expanded")
 
-    app.task("Plan the garden")
-      .doubleTap(until: app.buttons["Uncheck Order seeds"], \.exists, is: true)
+    let item = app.buttons["Uncheck Order seeds"]
+    try app.task("Plan the garden")
+      .doubleTap(until: item, \.exists, is: true) {
+        // One that presses twice opens the form and then, from there, the history.
+        try voiceOver.tapWhileOff(app.navigationBars["Done 1 time"].buttons["BackButton"])
+      }
     heard = try voiceOver.moveForward(to: "Item Order seeds")
     XCTAssertTrue(heard.contains { $0.contains("Uncheck Order seeds") }, "\(heard)")
     let actions = try voiceOver.actions(until: "Move to Top", in: app)
@@ -81,7 +85,11 @@ final class VoiceOverTests: XCTestCase {
     var heard = try voiceOver.moveForward(to: "Open the cabin")
     XCTAssertEqual(heard.last?.contains("Project, 1 of 3 done"), true, "\(heard)")
     let edit = app.buttons["Edit Project"]
-    app.task("Open the cabin").doubleTap(until: edit, \.exists, is: true)
+    try app.task("Open the cabin")
+      .doubleTap(until: edit, \.isHittable, is: true) {
+        // One that presses twice opens the project and then its form, over this button.
+        try voiceOver.tapWhileOff(app.navigationBars["Edit Project"].buttons["Cancel"])
+      }
     heard = try voiceOver.moveForward(to: "Sweep the porch")
     XCTAssertTrue(heard.contains { $0.contains("Put Back Air out the rooms") }, "\(heard)")
     let actions = try voiceOver.actions(until: "Move to Top", in: app)
@@ -162,32 +170,34 @@ final class VoiceOverTests: XCTestCase {
 
 extension XCUIElement {
   // Double taps this for VoiceOver until another element's property reads as it then should, doing what
-  // `afterLoss` does before each repeat. When VoiceOver is slow to answer a touch, the app gets the first
-  // tap's raw touch too, so a button passes over VoiceOver's press, and then the raw touch is cancelled.
-  // A Simulator can lose most double taps that way for minutes on end. Nothing tells of it but what
-  // didn't change, and one that lands shows within two seconds. When both touches press, the second can
-  // open something over this, and then no repeat reaches it.
-  // `bin/check-ios` knows both failures by their first words, and runs the test once more on another
-  // Simulator.
+  // `recover` does after each that changed nothing. When VoiceOver is slow to answer a touch, the app gets
+  // the first tap's raw touch too, so a button passes over VoiceOver's press, and then the raw touch is
+  // cancelled. A Simulator can lose most double taps that way for minutes on end. Nothing tells of it but
+  // what didn't change, and one that lands shows within two seconds. Both touches can press too, and when
+  // the second opens something over what the first did, `recover` has to close it.
+  // From jubishop/project-starter#304 on, `bin/check-ios` knows both failures by their first words, and
+  // runs the test once more on another Simulator.
   @MainActor
   fileprivate func doubleTap<Value: Equatable>(
     until other: XCUIElement,
     _ property: KeyPath<XCUIElement, Value>,
     is value: Value,
     line: UInt = #line,
-    afterLoss: (() throws -> Void)? = nil
+    recover: (() throws -> Void)? = nil
   ) rethrows {
     let deadline = Date.now + 6 * 60
     while true {
       doubleTap()
       if other.wait(for: property, toEqual: value, timeout: 5) { return }
+      try recover?()
       guard isHittable else {
+        // What this opens covers it too, and a busy Mac can take a while to show the rest.
+        if other.wait(for: property, toEqual: value, timeout: 10) { return }
         return XCTFail("VoiceOver failed to double tap: something covers the element.", line: line)
       }
       guard Date.now < deadline else {
         return XCTFail("VoiceOver failed to double tap: nothing changed in 6 minutes.", line: line)
       }
-      try afterLoss?()
     }
   }
 }
@@ -217,6 +227,15 @@ extension XCUIVoiceOverService {
     }
     XCTAssertEqual(heard.last?.hasPrefix(title), true, "\(heard)")
     return heard
+  }
+
+  // Taps a button, if it is there, with VoiceOver off, since a plain tap only moves VoiceOver.
+  @MainActor
+  fileprivate func tapWhileOff(_ button: XCUIElement) throws {
+    guard button.exists else { return }
+    try disable()
+    button.tap()
+    try enable()
   }
 
   // The actions of the row that VoiceOver is on, each of which swiping up says, up to this one.

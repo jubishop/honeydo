@@ -130,7 +130,7 @@ extension SyncRecord {
   public var deleter: Person? { deleted ? person(in: .deletedBy, with: .deleted) : nil }
 
   // The person that a field names, if the same write set this other one.
-  private func person(in field: FieldName, with other: FieldName) -> Person? {
+  func person(in field: FieldName, with other: FieldName) -> Person? {
     guard let clock = fields[other]?.clock, clock == fields[field]?.clock else { return nil }
     return id(field).flatMap(Person.init(id:))
   }

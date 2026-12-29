@@ -82,6 +82,7 @@ struct ValidationTests {
       ("title", .string("Call the plumber")), ("title", .string(text(200))),
       ("title", .string("  \(text(200))\n")), ("note", .string("")), ("note", .string(text(5_000))),
       ("list", owner), ("assignedBy", owner), ("private", .bool(true)),
+      ("hiddenByOwner", .bool(true)), ("hiddenBySecond", .bool(false)),
       ("position", .string("5")), ("position", .string("1798156800000500001")),
       ("position", .string(String(repeating: "9", count: 100))),
       ("start", .string("2026-12-25")), ("start", .integer(1_798_156_800_000)), ("start", .null),
@@ -165,6 +166,7 @@ struct ValidationTests {
   @Test(
     arguments: [
       ("title", .null), ("list", .null), ("assignedBy", .null), ("private", .null),
+      ("hiddenByOwner", .null), ("hiddenBySecond", owner),
       ("position", .string("")), ("position", .string("12a")), ("position", .integer(5)),
       ("start", .string("tomorrow")), ("due", .string("tomorrow")),
       ("due", .string("2026-02-29")), ("due", .number(1.5)),

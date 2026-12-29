@@ -54,8 +54,9 @@ Swift part of Honeydo under the settings in `.project-starter.json`:
 
 [`ios/ui-tests.json`](../ios/ui-tests.json) maps each UI test class to the files
 it exercises, as [landing checks](ios-app/README.md#landing-checks) describes. A
-new class needs its entry there. A TestFlight release first runs `bin/check-ios`
-alone, which runs every UI test.
+new class needs its entry there. When a change breaks a class that its files
+don't select, add them to that class's entry. A TestFlight release first runs
+`bin/check-ios` alone, which runs every UI test.
 
 A pass is recorded for the committed files that `checkedPaths` names, those
 folders and the [`app-sync` bundle](app-sync/README.md)'s packages except their

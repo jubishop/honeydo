@@ -25,7 +25,8 @@ struct DefinitionTests {
   @Test func readsAFieldNeverWrittenAsEmpty() {
     let expected: [String: FieldValue] = [
       "title": .string(""), "note": .string(""), "list": .null, "assignedBy": .null,
-      "private": .bool(false), "position": .string(""), "start": .null, "due": .null,
+      "private": .bool(false), "hiddenByOwner": .bool(false), "hiddenBySecond": .bool(false),
+      "position": .string(""), "start": .null, "due": .null,
       "repeats": .null, "movedFrom": .null, "usual": .null, "history": .object([:]),
       "itemHistory": .object([:]), "checklist": .items([:]), "isProject": .bool(false),
       "project": .null, "turnChecks": .object([:]), "deletedTasks": .ids([]), "photo": .null,

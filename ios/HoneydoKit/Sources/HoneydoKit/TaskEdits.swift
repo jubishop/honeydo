@@ -231,7 +231,7 @@ extension Household {
         if draft.list.id != edit.member {
           values.merge(assignment(as: draft, in: edit)) { $1 }
         } else if draft.isPrivate {
-          values[.markedPrivate] = .bool(true)
+          values.merge(draft.list.marking(true)) { $1 }
         }
       }
       let task = SyncRecord(type: .task, id: UUID())
@@ -320,21 +320,17 @@ extension Household {
           values[.list] = .id(draft.list.id)
           values.merge(assignment(as: draft, in: edit)) { $1 }
         } else if draft.list.id == edit.member, saved.assignedBy == nil {
-          values.merge([.markedPrivate: .bool(draft.isPrivate), .assignedBy: .id(edit.member)]) {
-            $1
-          }
+          values.merge(draft.list.marking(draft.isPrivate)) { $1 }
+          values[.assignedBy] = .id(edit.member)
         }
         if record.isProject {
           let isPrivate = draft.list.id == edit.member && draft.isPrivate
           copy(of: held, movedTo: draft.list, isPrivate: isPrivate, in: &edit)
         }
       } else if draft.isPrivate != original.isPrivate, draft.list.id == edit.member,
-        saved.list == draft.list
+        saved.list == draft.list, saved.assignedBy == nil
       {
-        values[.markedPrivate] = .bool(draft.isPrivate)
-        if saved.assignedBy == nil {
-          values.merge(record.mark(draft.isPrivate, by: edit.member)) { $1 }
-        }
+        values.merge(record.mark(draft.isPrivate, by: draft.list)) { $1 }
         copy(of: held, movedTo: nil, isPrivate: draft.isPrivate, in: &edit)
       }
       // One that shows on a list has the dates that the form shows there, whatever it was given while it
@@ -490,15 +486,16 @@ extension Household {
   // What putting a task on another list writes beside its list and place, with every switch as the form
   // shows it. The person's name says that they assigned it or, on their own list, that it is theirs.
   func assignment(as draft: TaskDraft, in edit: RecordEdit) -> [FieldName: FieldValue] {
-    [
-      .assignedBy: .id(edit.member),
-      .markedPrivate: .bool(draft.list.id == edit.member && draft.isPrivate),
+    let isOwn = draft.list.id == edit.member
+    let values: [FieldName: FieldValue] = [
+      .assignedBy: .id(edit.member), .markedPrivate: .bool(false),
       .notifyWhenStarts: .bool(draft.notifyWhenStarts),
       .notifyWhenDue: .bool(draft.notifyWhenDue),
       .notifyAt: draft.notifyAt.map(FieldValue.integer) ?? .null,
       .notifyNow: .bool(draft.notifyNow), .notifyWhenDone: .bool(draft.notifyWhenDone),
       .snoozedUntil: .null,
     ]
+    return isOwn ? values.merging(draft.list.marking(draft.isPrivate)) { $1 } : values
   }
 
   // Every date of a task, as the form shows them.

@@ -47,6 +47,109 @@ struct VisibilityTests {
     }
   }
 
+  // The writes that made a task on Ben's list, the oldest first, whatever phones made them, and what they
+  // come to.
+  struct Marked: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    let writes: [[FieldName: FieldValue]]
+    var isAssigned = false
+    var isPrivate = false
+  }
+
+  private static let (ann, ben) = (Person.owner, Person.second)
+  private static let (bens, byAnn, byBen): (Write, Write, Write) = (
+    [.list: .id(ben.id)], [.assignedBy: .id(ann.id)], [.assignedBy: .id(ben.id)]
+  )
+  // What a build from before each person had a mark of their own writes.
+  private static let (hides, shows): (Write, Write) = (
+    [.markedPrivate: .bool(true)], [.markedPrivate: .bool(false)]
+  )
+  private typealias Write = [FieldName: FieldValue]
+
+  private static let marked: [Marked] = [
+    Marked(
+      testDescription: "Hidden after his other phone moved it over and back",
+      writes: [bens, bens + byBen + ben.marking(false), ben.marking(true)],
+      isPrivate: true
+    ),
+    Marked(
+      testDescription: "Taken and hidden before Ann hides it",
+      writes: [bens + byBen + ben.marking(true), ann.marking(true)],
+      isPrivate: true
+    ),
+    Marked(
+      testDescription: "Taken and hidden before Ann, who had it back before, hides it",
+      writes: [bens + byBen + ben.marking(true), byAnn + ann.marking(true)],
+      isPrivate: true
+    ),
+    Marked(
+      testDescription: "Taken before Ann, who had it back before, hides it",
+      writes: [bens + byBen + ben.marking(false), byAnn + ann.marking(true)]
+    ),
+    Marked(
+      testDescription: "Assigned before he hides it",
+      writes: [bens + byAnn + shows, ben.marking(true)],
+      isAssigned: true
+    ),
+    Marked(
+      testDescription: "Assigned before Ann hides it on her other phone",
+      writes: [bens + byAnn + shows, byAnn + ann.marking(true)],
+      isAssigned: true
+    ),
+    Marked(
+      testDescription: "Assigned after he had hidden it, then taken out of a project",
+      writes: [bens + byBen + ben.marking(true), bens + byAnn + shows, bens],
+      isAssigned: true
+    ),
+    Marked(
+      testDescription:
+        "Put into his hidden project after Ann took it, then hidden on his other phone",
+      writes: [byAnn + ann.marking(false), bens + ben.marking(true), ben.marking(true)],
+      isPrivate: true
+    ),
+    Marked(
+      testDescription: "Put into his hidden project after Ann took it, then shown",
+      writes: [byAnn + ann.marking(false), bens + ben.marking(true), ben.marking(false)]
+    ),
+    Marked(testDescription: "Hidden by an older build", writes: [bens, hides], isPrivate: true),
+    Marked(
+      testDescription: "Hidden by an older build after he took it",
+      writes: [bens + byBen + shows, byBen + hides],
+      isPrivate: true
+    ),
+    Marked(
+      testDescription: "Put into his hidden project by an older build after Ann took it",
+      writes: [byAnn + shows, bens + hides],
+      isPrivate: true
+    ),
+    Marked(
+      testDescription: "Hidden by an older build that hadn't heard that he or Ann moved it",
+      writes: [bens + byBen + shows, hides]
+    ),
+    Marked(
+      testDescription: "Hidden by such a build after he hid it",
+      writes: [bens + byBen + ben.marking(true), hides],
+      isPrivate: true
+    ),
+    Marked(
+      testDescription: "Shown by an older build after he hid it",
+      writes: [bens, ben.marking(true), shows]
+    ),
+  ]
+
+  @Test(arguments: marked)
+  func goesByTheMarkOfWhoseListItIsOn(marked: Marked) {
+    var task = SyncRecord(type: .task, id: Self.gift)
+    for (minute, write) in marked.writes.enumerated() {
+      let clock = SyncClock(time: time(minute), counter: 0, phone: Install.owners.id)
+      task.merge(write.mapValues { SyncField($0, clock: clock) })
+    }
+    #expect(task.assigner == (marked.isAssigned ? Self.ann.id : nil))
+    #expect(task.isPrivate == marked.isPrivate)
+    #expect(isCarried(task, to: Self.ann) == !marked.isPrivate)
+    #expect(isCarried(task, to: Self.ben))
+  }
+
   // As when a notification's button wrote to a task the server doesn't have.
   @Test func carriesNoTaskWithoutAList() {
     let tasks: [[FieldName: FieldValue]] = [
@@ -166,3 +269,8 @@ struct VisibilityTests {
     #expect(home[.seconds].open(.owner) == ["Gift"])
   }
 }
+
+private func + (
+  first: [FieldName: FieldValue],
+  second: [FieldName: FieldValue]
+) -> [FieldName: FieldValue] { first.merging(second) { $1 } }

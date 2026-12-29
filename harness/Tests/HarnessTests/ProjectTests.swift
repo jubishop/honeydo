@@ -497,6 +497,117 @@ struct ProjectTests {
     }
   }
 
+  // What Ben does to his gift on one phone before he hides it on the other, which hasn't heard.
+  struct Hiding: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    let start: @Sendable (TestPhone) throws -> Void
+    let moves: [@Sendable (TestPhone) throws -> Void]
+    let hide: @Sendable (TestPhone) throws -> Void
+    let shown: [String]
+  }
+
+  private static let hidings: [Hiding] = [
+    Hiding(
+      testDescription: "Moved to the other list and back, then hidden",
+      start: { try $0.add("Gift", to: .second) },
+      moves: [
+        { try $0.edit("Gift") { $0.list = .owner } }, { try $0.edit("Gift") { $0.list = .second } },
+      ],
+      hide: { try $0.edit("Gift") { $0.isPrivate = true } },
+      shown: ["Gift"]
+    ),
+    Hiding(
+      testDescription: "Put into a project and taken out, then hidden",
+      start: {
+        try $0.addProject("Trip", "Book", to: .second)
+        $0.time.set(1)
+        try $0.add("Gift", to: .second)
+      },
+      moves: [{ try $0.put("Gift", in: "Trip") }, { try $0.put("Gift", in: nil) }],
+      hide: { try $0.edit("Gift") { $0.isPrivate = true } },
+      shown: ["Gift", "Trip [Book]"]
+    ),
+    Hiding(
+      testDescription: "Taken out of a project, then put into a hidden one",
+      start: {
+        try $0.addProject("Trip", "Gift", to: .second)
+        $0.time.set(1)
+        try $0.addProject("Surprise", "Cake", to: .second, isPrivate: true)
+      },
+      moves: [{ try $0.put("Gift", in: nil) }],
+      hide: { try $0.put("Gift", in: "Surprise") },
+      shown: ["Surprise [Cake, Gift]", "Trip []"]
+    ),
+    Hiding(
+      testDescription: "Taken out of a hidden project, then put into one that was shown",
+      start: {
+        try $0.addProject("Party", "Cake", to: .second, isPrivate: true)
+        $0.time.set(1)
+        try $0.addProject("Surprise", "Gift", to: .second, isPrivate: true)
+      },
+      moves: [
+        { try $0.edit("Party") { $0.isPrivate = false } },
+        { try $0.edit("Gift") { ($0.project, $0.isPrivate) = (nil, true) } },
+      ],
+      hide: { try $0.put("Gift", in: "Party") },
+      shown: ["Gift", "Surprise []", "Party [Cake]"]
+    ),
+  ]
+
+  // Ann's phone never gets it once he has hidden it, whichever of his syncs first.
+  @Test(arguments: hidings, [false, true])
+  func aTaskHiddenOnOnePhoneStaysHidden(hiding: Hiding, isHiddenFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try hiding.start(ben)
+      #expect(try await server.settle(ben, ann, other) == [])
+      for (index, move) in hiding.moves.enumerated() {
+        ben.time.set(10 + index)
+        try move(ben)
+      }
+      other.time.set(20)
+      try hiding.hide(other)
+
+      if !isHiddenFirst { #expect(await ben.sync() == .synced) }
+      for phone in [other, ben] {
+        #expect(await phone.sync() == .synced)
+        let heard = try await server.feed(of: ann).records.map { $0.string(.title) }
+        #expect(!heard.contains("Gift"))
+      }
+      try await settle(server, [ann, ben, other])
+      #expect(try !ann.records().contains { $0.string(.title) == "Gift" })
+      for phone in [ben, other] {
+        #expect(try phone.shown(.second) == hiding.shown)
+        #expect(try phone.task("Gift").isPrivate)
+      }
+    }
+  }
+
+  // Ann puts a task that Ben once hid into his project, and either of them takes it out again. It is still
+  // from her, and she still has it.
+  @Test(arguments: [false, true])
+  func aTaskThatLeavesAProjectStaysAssigned(isTakenOutByAnn: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addProject("Trip", "Book", to: .second)
+      try ben.add("Gift", to: .second, isPrivate: true)
+      ben.time.set(10)
+      try ben.edit("Gift") { $0.list = .owner }
+      try await settle(server, [ben, ann, other])
+      ann.time.set(20)
+      try ann.put("Gift", in: "Trip")
+      try await settle(server, [ann, ben, other])
+
+      let phone = isTakenOutByAnn ? ann : ben
+      phone.time.set(30)
+      try phone.put("Gift", in: nil)
+      try await settle(server, [ann, ben, other])
+      for phone in [ann, ben, other] {
+        #expect(try phone.shown(.second) == ["Gift", "Trip [Book]"])
+        #expect(try phone.task("Gift").assignedBy == .owner)
+        #expect(try !phone.task("Gift").isPrivate)
+      }
+    }
+  }
+
   // Ben puts a task into a hidden project after Ann, whose phone is offline too, moves it or the project that it
   // was in. It goes there, and she hears nothing of what he then writes on it.
   @Test(arguments: ["its project", "it onto her list", "it into her project"], [false, true])

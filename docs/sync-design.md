@@ -39,7 +39,9 @@ for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48), and fr
 [checklists](#checklists--2026-12-26), for
 [jubishop/honeydo#47](https://github.com/jubishop/honeydo/issues/47). It added
 [projects](#projects--2026-12-28) on 2026-12-28, for
-[jubishop/honeydo#77](https://github.com/jubishop/honeydo/issues/77). They
+[jubishop/honeydo#77](https://github.com/jubishop/honeydo/issues/77), and
+[a private mark for each person](#whose-mark-hides-a-task--2026-12-28), for
+[jubishop/honeydo#93](https://github.com/jubishop/honeydo/issues/93). They
 rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -90,7 +92,8 @@ leave one person's private edits to be sent as the other.
 | `note` | Text | No note |
 | `list` | The person whose list it is on | Not known yet, so no phone is sent it |
 | `assignedBy` | The person who assigned it, or the one whose list it is on once they moved it there | Nobody: it is its person's own |
-| `private` | Boolean | Visible to both |
+| `private` | Boolean: the last mark that either person made | Visible to both |
+| `hiddenByOwner`, `hiddenBySecond` | Boolean: [that person's own mark](#whose-mark-hides-a-task--2026-12-28) | They made none |
 | `position` | Its [place in the list](#order-of-a-list--2026-12-25) | Below every task that has one |
 | `start` | A date or a time, as [Dates and times](#dates-and-times--2026-12-25) says, or `null` | No start date |
 | `due` | The same, or `null` | No due date |
@@ -121,18 +124,57 @@ Times are in milliseconds since the Unix epoch.
 - **A task is its person's own** when `assignedBy` is empty or names them. Moving a
   task to one's own list names oneself there, since builds from before that can't
   read a `null`.
-- **A task is private** only while `private` is true and it is its person's own. So
-  an assigned task never is, whichever edits meet, and neither person can make one
-  so. When `assignedBy` names its person, `private` counts only if one edit wrote
-  both. So a mark that the other person made while it was still on their list
-  never hides it from them. An edit that wrote `private` along with `list` hides it
-  too, whomever an older `assignedBy` names, since only the person whose list it is
-  writes both. The name is then from a move before that, and no longer counts.
+- **A task is private** only while it is its person's own and
+  [their mark](#whose-mark-hides-a-task--2026-12-28) hides it. So an assigned task
+  isn't, and neither person can make one so.
 - **`completedBy` counts** only while it has the same clock as `completedAt`, or as
   `history` on a repeating task that isn't completed. A build from before it writes
   those alone, which leaves the task's last completion to nobody.
 - **`deletedBy` counts** in the same way, only while it has the same clock as
   `deleted`.
+
+### Whose mark hides a task — 2026-12-28
+
+**Decision (agent):** Each person has a mark of their own on a task, and only the
+mark of the person whose list it is on counts, unless the other assigned it to them.
+So whatever phones do apart, a task that its person hid last stays hidden, and a mark
+that the other person made while it was still on their list neither hides it nor shows
+it.
+
+- **Whatever writes `private`** for a task on one's own list writes the same to one's
+  own mark, in the same edit. Assigning writes only `private: false`.
+- **`private` alone** comes from a build from before the marks. When neither mark has
+  its clock, it is the mark of whomever `assignedBy` names on that clock, or else of
+  the task's person, if `list` has that clock or nobody ever wrote `assignedBy`.
+  Otherwise nothing tells whose it is, and the task's person's own mark counts.
+- **The other person's name in `assignedBy`** says that they assigned the task when it
+  has the clock of `list`. An older or later one does too, until the task's person
+  makes a mark at or after the time on that clock. So a task stays assigned when it
+  leaves a project for the same person's list, which writes `list` alone. But it is
+  its person's own once they put it into a hidden project, or took it while the other
+  person hid it, not having heard. A build from before the marks wrote `private` with
+  `list` in place of that mark.
+- **Older builds** go on reading a task as hidden, since hiding one still writes
+  `private`, and the `assignedBy` that they look for beside it. When two phones
+  changed a task apart, such a build can tell the task's own person that it is visible
+  though it is hidden. And when such a build hides a task without having heard of a
+  move, that still doesn't count.
+- **Stored tasks** without marks are seen by whoever saw them before, so the feeds
+  needed no migration.
+
+**Why:** `private` alone didn't say whose mark it was. One phone's hiding stopped
+counting once it met a name in `assignedBy` that the same person's other phone had
+written, and the task showed to the other person.
+
+**Rejected:**
+
+- **One field that names whose mark `private` is.** When one person takes a task and
+  hides it while the other hides it on the first list, the later mark would replace
+  the other, and show the task to the person it was hidden from.
+- **`assignedBy` with every hiding,** which would say that someone assigned a task that
+  the other person was taking meanwhile.
+- **`list` with every hiding,** which would take back a task that the other person had
+  moved to their list.
 
 ### What each action writes
 
@@ -140,7 +182,8 @@ The app alone sets the brief's
 [one limit](product-brief.md#either-person-can-change-any-task--2026-12-26), on
 private tasks. The server takes any valid edit from either phone. Each action
 stamps all its fields with one clock, so fields that change together stay together
-through a merge.
+through a merge. The table leaves out one's own
+[mark](#whose-mark-hides-a-task--2026-12-28), which goes with `private`.
 
 | Action | Writes |
 | --- | --- |
@@ -384,14 +427,15 @@ project's `list` and `private`, and in `assignedBy`, who assigned it.
 
 - **Going into a project** writes `project` and, if the task or the project is
   private, `private` at once. So a task that goes into a private project reaches the
-  other phone as a removal and nothing more. It writes `list` with it, or the mark
-  would no longer count once it met an earlier move by the other person, whose phone
-  was offline too.
+  other phone as a removal and nothing more. It writes `list` with it, so the task
+  goes there even after an earlier move by the other person, whose phone was offline
+  too.
 - **Moving, hiding, or showing a project** writes the copies of every task in it,
   those that can still be [put back](#deleted-tasks--2026-12-26) included.
 - **`assignedBy` goes along** only when `list` does, or when the task already has it.
   Written on a task without one, it would undo a mark that another phone of the same
-  person, knowing of none, makes meanwhile.
+  person, on a build from before the
+  [marks](#whose-mark-hides-a-task--2026-12-28), makes meanwhile.
 - **The project's own record decides** whose list its tasks are on and whether they
   are private. A phone that holds a task and its project, and finds that they differ,
   as when the other person moved the project meanwhile, shows the task as the project
@@ -570,7 +614,8 @@ told it is done. One that is deleted waits in
 | Assigned back while its first assigner deletes it | Deleted, on the first assigner's list |
 | Moved by both people to their own list, as after one had sent it to the other | On the list of whoever moved it last, as their own |
 | Completed while the other person moves it to their own list | On that list, in Completed, with who did it |
-| Made private while the other person moves it to their own list | On that list, visible to both, whichever was later |
+| Made private while the other person moves it to their own list | On that list, whichever was later, and visible to both unless they hid it there |
+| Made private on one phone after another of the same person's moved it to the other list and back, or into a project and out | Private |
 | Made private while the other person edits, completes, or deletes it | Hidden from them all the same, with what they did |
 | Completed on one phone and assigned back on another of the same person's | On the other list, in Completed |
 | Given a start on one phone and an earlier due date on another | It waits for its start |

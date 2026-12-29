@@ -66,7 +66,7 @@ extension Household {
         (draft.list, draft.isPrivate) = (list, isPrivate)
         values.merge(assignment(as: draft, in: edit)) { $1 }
       } else if isPrivate {
-        values[.markedPrivate] = .bool(true)
+        values.merge(list.marking(true)) { $1 }
       }
     } else if let held, list.id == edit.member {
       if held.record.assigner == nil {
@@ -74,9 +74,9 @@ extension Household {
         // that both people see all along gets no mark, which would undo a hiding that this phone hasn't
         // heard of.
         if isPrivate || held.record.isPrivate {
-          values.merge(held.record.mark(isPrivate, by: list.id)) { $1 }
+          values.merge(held.record.mark(isPrivate, by: list)) { $1 }
         }
-        // With its list, so the mark counts though the other person, whose phone was offline too, moved it or
+        // With its list, so it goes there though the other person, whose phone was offline too, moved it or
         // its last project to theirs before.
         if isPrivate { values[.list] = .id(list.id) }
       } else if isPrivate {
@@ -97,8 +97,8 @@ extension Household {
     for task in project.allTasks {
       if let list {
         edit.write(.task, task.id, Self.copy(on: list, by: edit.member, isPrivate: isPrivate))
-      } else if task.assigner == nil {
-        edit.write(.task, task.id, task.mark(isPrivate, by: edit.member))
+      } else if task.assigner == nil, let person = project.list {
+        edit.write(.task, task.id, task.mark(isPrivate, by: person))
       }
     }
   }
@@ -109,10 +109,11 @@ extension Household {
     by mover: UUID,
     isPrivate: Bool
   ) -> [FieldName: FieldValue] {
-    [
-      .list: .id(list.id), .assignedBy: .id(mover), .markedPrivate: .bool(isPrivate),
+    let values: [FieldName: FieldValue] = [
+      .list: .id(list.id), .assignedBy: .id(mover), .markedPrivate: .bool(false),
       .notifyNow: .bool(false), .notifyWhenDone: .bool(false),
     ]
+    return list.id == mover ? values.merging(list.marking(isPrivate)) { $1 } : values
   }
 
   // The projects with tasks whose copies differ, as when one person adds a task while the other moves the
@@ -145,7 +146,7 @@ extension Household {
         for task in project.allTasks where task.differs(from: project.record) {
           let values =
             task.id(.list) == list.id
-            ? task.mark(isPrivate, by: list.id)
+            ? task.mark(isPrivate, by: list)
             : Self.copy(on: list, by: mover, isPrivate: isPrivate)
           let last = values.keys.compactMap { task.fields[$0]?.clock }.max() ?? edit.zero
           let clock = SyncClock(time: last.time, counter: last.counter + 1, phone: edit.phone)
@@ -157,12 +158,13 @@ extension Household {
 }
 
 extension SyncRecord {
-  // What marks a person's own task on their list as private, or not. Once it has a name in `assignedBy`, the
-  // mark counts only along with theirs. One without gets no name, which would undo the mark that another
-  // phone of theirs, knowing of none, makes meanwhile.
-  func mark(_ isPrivate: Bool, by person: UUID) -> [FieldName: FieldValue] {
-    var values: [FieldName: FieldValue] = [.markedPrivate: .bool(isPrivate)]
-    if fields[.assignedBy] != nil { values[.assignedBy] = .id(person) }
+  // What marks a person's own task on their list as private, or not. A build from before each person had a
+  // mark of their own looks for their name beside `private` once the task has any in `assignedBy`. One
+  // without gets no name, which would undo the mark that such a build on another phone of theirs, knowing of
+  // none, makes meanwhile.
+  func mark(_ isPrivate: Bool, by person: Person) -> [FieldName: FieldValue] {
+    var values = person.marking(isPrivate)
+    if fields[.assignedBy] != nil { values[.assignedBy] = .id(person.id) }
     return values
   }
 

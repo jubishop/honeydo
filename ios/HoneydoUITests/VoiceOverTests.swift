@@ -3,8 +3,9 @@ import XCTest
 final class VoiceOverTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
-    // The first of these to run in a Simulator can wait minutes for VoiceOver, as `firstMove` says.
-    executionTimeAllowance = 25 * 60
+    // The first of these to run in a Simulator can wait minutes for VoiceOver, as `firstMove` says, and
+    // then for each of its double taps to land and for a row's actions.
+    executionTimeAllowance = 45 * 60
   }
 
   // XCTest can't choose one of a row's actions, so HoneydoKit's tests cover what they do.
@@ -20,8 +21,11 @@ final class VoiceOverTests: XCTestCase {
     let voiceOver = try startVoiceOver()
     let heard = try voiceOver.moveForward(to: "Book the dentist")
     XCTAssertTrue(heard.contains { $0.hasPrefix("Complete Book the dentist") }, "\(heard)")
-    let actions = try voiceOver.actions(until: "Move to Top", in: app)
-    XCTAssertEqual(actions, ["Delete", "Move Up", "Move to Top"])
+    try voiceOver.expectActions(
+      ["Delete", "Move Up", "Move to Top"],
+      of: "Book the dentist",
+      in: app
+    )
   }
 
   // A deleted task's row offers only to put it back, as its arrow does.
@@ -38,7 +42,7 @@ final class VoiceOverTests: XCTestCase {
     let heard = try voiceOver.moveForward(to: "Book the dentist")
     XCTAssertTrue(heard.contains { $0.hasPrefix("Put Back Book the dentist") }, "\(heard)")
     XCTAssertEqual(heard.last?.contains("Deleted by you, 30 days left"), true, "\(heard)")
-    XCTAssertEqual(try voiceOver.actions(until: "Put Back", in: app), ["Put Back"])
+    try voiceOver.expectActions(["Put Back"], of: "Book the dentist", in: app)
   }
 
   // Double taps unfold the items and check one off, as each then says, and the form's items offer to move
@@ -61,12 +65,19 @@ final class VoiceOverTests: XCTestCase {
     XCTAssertEqual(heard.last?.hasPrefix("Order seeds Not checked"), true, "\(heard)")
     app.buttons["Order seeds"].doubleTap(until: count, \.text, is: "2 of 2 done, expanded")
 
-    app.task("Plan the garden")
-      .doubleTap(until: app.buttons["Uncheck Order seeds"], \.exists, is: true)
+    let item = app.buttons["Uncheck Order seeds"]
+    try app.task("Plan the garden")
+      .doubleTap(until: item, \.exists, is: true) {
+        // One that presses twice opens the form and then, from there, the history.
+        try voiceOver.tapWhileOff(app.navigationBars["Done 1 time"].buttons["BackButton"])
+      }
     heard = try voiceOver.moveForward(to: "Item Order seeds")
     XCTAssertTrue(heard.contains { $0.contains("Uncheck Order seeds") }, "\(heard)")
-    let actions = try voiceOver.actions(until: "Move to Top", in: app)
-    XCTAssertEqual(actions, ["Remove", "Move Up", "Move to Top"])
+    try voiceOver.expectActions(
+      ["Remove", "Move Up", "Move to Top"],
+      of: "Item Order seeds",
+      in: app
+    )
   }
 
   // A double tap opens a project, whose tasks offer what a swipe and a drag do.
@@ -80,11 +91,18 @@ final class VoiceOverTests: XCTestCase {
     var heard = try voiceOver.moveForward(to: "Open the cabin")
     XCTAssertEqual(heard.last?.contains("Project, 1 of 3 done"), true, "\(heard)")
     let edit = app.buttons["Edit Project"]
-    app.task("Open the cabin").doubleTap(until: edit, \.exists, is: true)
+    try app.task("Open the cabin")
+      .doubleTap(until: edit, \.isHittable, is: true) {
+        // One that presses twice opens the project and then its form, over this button.
+        try voiceOver.tapWhileOff(app.navigationBars["Edit Project"].buttons["Cancel"])
+      }
     heard = try voiceOver.moveForward(to: "Sweep the porch")
     XCTAssertTrue(heard.contains { $0.contains("Put Back Air out the rooms") }, "\(heard)")
-    let actions = try voiceOver.actions(until: "Move to Top", in: app)
-    XCTAssertEqual(actions, ["Delete", "Move Up", "Move to Top"])
+    try voiceOver.expectActions(
+      ["Delete", "Move Up", "Move to Top"],
+      of: "Sweep the porch",
+      in: app
+    )
   }
 
   // The title says which list shows and that it opens a menu, where a double tap switches lists.
@@ -117,17 +135,11 @@ final class VoiceOverTests: XCTestCase {
     let heard = try voiceOver.moveForward(to: "Note")
     XCTAssertEqual(heard.last?.contains("Before noon"), true, "\(heard)")
     XCTAssertEqual(heard.last?.contains("Actions available"), true, "\(heard)")
-    app.note.doubleTap()
     // In about one launch of ten, no double tap on a text field does anything, SwiftUI's own included,
     // until VoiceOver starts again, sometimes twice.
-    let keyboard = app.keyboards.firstMatch
-    for _ in 0..<4 where !keyboard.waitForExistence(timeout: 5) {
-      try voiceOver.disable()
-      try voiceOver.enable()
-      _ = try voiceOver.moveForward(to: "Note")
-      app.note.doubleTap()
+    try app.note.doubleTap(until: app.keyboards.firstMatch, \.exists, is: true) {
+      try voiceOver.startAgain(at: "Note")
     }
-    XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
     XCTAssertEqual(app.state, .runningForeground)
   }
 
@@ -164,23 +176,36 @@ final class VoiceOverTests: XCTestCase {
 }
 
 extension XCUIElement {
-  // Double taps this for VoiceOver until another element's property reads as it then should. Now and
-  // then a Simulator loses double taps, up to 14 in a row over a minute: the app gets the first tap's
-  // raw touch too, so a button passes over VoiceOver's press, and then the raw touch is cancelled.
-  // Nothing tells of it but what didn't change.
+  // Double taps this for VoiceOver until another element's property reads as it then should, doing what
+  // `recover` does after each that changed nothing. When VoiceOver is slow to answer a touch, the app gets
+  // the first tap's raw touch too, so a button passes over VoiceOver's press, and then the raw touch is
+  // cancelled. A Simulator can lose most double taps that way for minutes on end. Nothing tells of it but
+  // what didn't change, and one that lands shows within two seconds. Both touches can press too, and when
+  // the second opens something over what the first did, `recover` has to close it.
+  // From jubishop/project-starter#304 on, `bin/check-ios` knows both failures by their first words, and
+  // runs the test once more on another Simulator.
   @MainActor
   fileprivate func doubleTap<Value: Equatable>(
     until other: XCUIElement,
     _ property: KeyPath<XCUIElement, Value>,
     is value: Value,
-    line: UInt = #line
-  ) {
-    let deadline = Date.now + 180
-    repeat {
+    line: UInt = #line,
+    recover: (() throws -> Void)? = nil
+  ) rethrows {
+    let deadline = Date.now + 6 * 60
+    while true {
       doubleTap()
-      if other.wait(for: property, toEqual: value, timeout: 10) { return }
-    } while Date.now < deadline
-    XCTFail("Double taps changed nothing for three minutes.", line: line)
+      if other.wait(for: property, toEqual: value, timeout: 5) { return }
+      try recover?()
+      guard isHittable else {
+        // What this opens covers it too, and a busy Mac can take a while to show the rest.
+        if other.wait(for: property, toEqual: value, timeout: 10) { return }
+        return XCTFail("VoiceOver failed to double tap: something covers the element.", line: line)
+      }
+      guard Date.now < deadline else {
+        return XCTFail("VoiceOver failed to double tap: nothing changed in 6 minutes.", line: line)
+      }
+    }
   }
 }
 
@@ -211,14 +236,47 @@ extension XCUIVoiceOverService {
     return heard
   }
 
-  // The actions of the row that VoiceOver is on, each of which swiping up says, up to this one.
+  // Taps a button, if it is there, with VoiceOver off, since a plain tap only moves VoiceOver.
   @MainActor
-  fileprivate func actions(until last: String, in app: XCUIApplication) throws -> Set<String> {
-    var actions: [String] = []
-    while actions.last != last, actions.count < 10 {
-      app.swipeUp(velocity: .fast)
-      actions.append(try currentSpeech().utterance)
+  fileprivate func tapWhileOff(_ button: XCUIElement) throws {
+    guard button.exists else { return }
+    try disable()
+    button.tap()
+    try enable()
+  }
+
+  @MainActor
+  fileprivate func startAgain(at title: String) throws {
+    try disable()
+    try enable()
+    _ = try moveForward(to: title)
+  }
+
+  // Swipes up through the actions of the row that VoiceOver is on, whose speech begins with a title, until
+  // the last of these. When VoiceOver is slow to answer a swipe, it can follow the finger to another row
+  // instead, so this goes back and hears them again until they are right, for 6 minutes.
+  @MainActor
+  fileprivate func expectActions(
+    _ actions: [String],
+    of title: String,
+    in app: XCUIApplication,
+    line: UInt = #line
+  ) throws {
+    let deadline = Date.now + 6 * 60
+    while true {
+      var heard: [String] = []
+      while heard.last != actions.last, heard.allSatisfy(actions.contains), heard.count < 10 {
+        app.swipeUp(velocity: .fast)
+        heard.append(try currentSpeech().utterance)
+      }
+      if Set(heard) == Set(actions) { return }
+      guard Date.now < deadline else {
+        return XCTFail(
+          "The actions of \(title) were heard as \(heard), not \(actions).",
+          line: line
+        )
+      }
+      try startAgain(at: title)
     }
-    return Set(actions)
   }
 }

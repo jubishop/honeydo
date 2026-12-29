@@ -10,7 +10,7 @@ extension SyncRecord {
 
   // The tasks that went with a deleted project, or none when an older build deleted it.
   public var tasksDeletedAlong: Set<UUID> {
-    guard deleted, let deletion = fields[.deleted]?.clock, let tasks = fields[.deletedTasks],
+    guard isDeleted, let deletion = fields[.deleted]?.clock, let tasks = fields[.deletedTasks],
       tasks.clock == deletion
     else { return [] }
     return Set(ids(.deletedTasks))

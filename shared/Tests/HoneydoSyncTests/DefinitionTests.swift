@@ -33,10 +33,11 @@ struct DefinitionTests {
       "completedAt": .null, "completedBy": .null, "notifyWhenStarts": .bool(false),
       "notifyWhenDue": .bool(false), "notifyAt": .null,
       "notifyNow": .bool(false), "notifyWhenDone": .bool(false), "snoozedUntil": .null,
-      "deleted": .bool(false), "deletedBy": .null,
+      "deleted": .bool(false), "deletedBy": .null, "template": .null, "timesPutBack": .null,
+      "scheduled": .null, "skipped": .bool(false), "takenBack": .bool(false),
     ]
-    #expect(honeydo.types.map(\.rawValue) == ["task"])
-    #expect(honeydo.typesInFeeds == [.task])
+    #expect(honeydo.types.map(\.rawValue) == ["task", "template"])
+    #expect(honeydo.typesInFeeds == [.task, .template])
     #expect(Set(RecordType.task.fieldNames.map(\.rawValue)) == Set(expected.keys))
     let task = SyncRecord(type: .task, id: UUID())
     for (field, value) in expected {
@@ -46,8 +47,10 @@ struct DefinitionTests {
 
   // Anyone may change any field at any time.
   @Test func hasNoImmutableField() {
-    for field in RecordType.task.fieldNames {
-      #expect(RecordType.task.rule(field)?.isImmutable == false, "\(field.rawValue)")
+    for type in honeydo.types {
+      for field in type.fieldNames {
+        #expect(type.rule(field)?.isImmutable == false, "\(type.rawValue) \(field.rawValue)")
+      }
     }
   }
 }

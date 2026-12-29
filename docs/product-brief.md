@@ -131,6 +131,9 @@ The rest is the agent's:
 - **For a repeating task,** the question also says that no more will come. The
   whole task goes, [with its history](#skip-and-delete--2026-12-28), and comes back
   with it.
+- **For a task that others schedule,** it says that another still comes, or names the
+  [templates](#a-task-that-schedules-another--2026-12-28) that go with it
+  (2026-12-28).
 
 **Why:** Deleting was silent and for good, and a swipe did it without asking, so a
 slip could remove the other person's task without them ever knowing. This guards
@@ -267,7 +270,8 @@ The rest is the agent's:
 - **The group** sits between the open tasks and Completed on both lists, with the
   soonest start first, and nothing in it can be dragged or sorted. Each task says
   when it starts instead of when it is due, and can be opened, edited, completed,
-  or deleted as on the list.
+  or deleted as on the list. [Templates](#a-task-that-schedules-another--2026-12-28)
+  wait there too (2026-12-28).
 - **Coming onto the list,** a task goes on top, as a new one does.
 - **A date** starts at midnight where the phone is, and a time is one moment for
   both people, as for due dates.
@@ -286,7 +290,7 @@ months, or years. More than a year apart works, such as every 3 years.
 | Repeat | The next one is due | Example |
 | --- | --- | --- |
 | On a schedule | On the schedule's next date, whenever the last one was done | Trash every Tuesday |
-| After it's done | That long after the last one was checked off | Trim the trees 3 years after the last time |
+| After it's done | That long after the last one was checked off, unless it [schedules another task](#a-task-that-schedules-another--2026-12-28) | Trim the trees 3 years after the last time |
 
 - **A schedule picks its days,** one or more of them: weekdays for weeks, days of
   the month for months, the last day included, and dates of the year for years.
@@ -417,6 +421,110 @@ One" beside it, which would do the same thing twice.
 **Reverses** what was decided on 2026-12-26: that there is no separate Skip, and that
 deleting a repeating task asks "This One" or "All".
 
+### A task that schedules another — 2026-12-28
+
+**Decision:** "After it's done" has a Schedule row, which says what checking the task
+off schedules: "This task", as [before](#repeating-tasks--2026-12-26), or any other one.
+So two chores can take turns, such as the bathroom 3 days after the kitchen, and the
+kitchen 3 days after the bathroom.
+
+- **Picking another task** makes a **template** of it, and moves nothing on the list.
+  Each check-off makes a new **entry** from the template, an ordinary task, beside any
+  that is still to do.
+- **The new entry starts** that long after the day of the check-off, and is due as long
+  after its start as the template says. One with only a due date is due that long after
+  the check-off instead, and so is on the list at once.
+- **They share nothing.** What someone does to an entry leaves its template as it is,
+  and an edit of the template changes only the entries made from then on. What each
+  schedules is its own too, so a circle takes a pick in the kitchen and one in the
+  bathroom's template.
+- **A template waits in Upcoming** for as long as it could still come up, whatever
+  entries there are, and Upcoming goes in the order things come.
+- **It lasts** while some entry that is neither completed nor deleted leads to it, through
+  a chain or a circle of any length.
+- **Deleting an entry** only deletes it, and schedules nothing.
+  [Skip](#skip-and-delete--2026-12-28) makes the entry that checking it off would, with
+  nothing in the history.
+
+The rest is the agent's. For picking:
+
+- **The list to pick from** has both people's tasks, completed ones and projects
+  included, and a search. A task in a project has no dates, so it isn't there. Each row
+  says when the task starts or is due, or that it is completed, and how its note begins.
+- **A title never says which task is which.** The entries of one task are those made from
+  its template, and the task that this was made from, whatever each is called by now. A
+  task is in the list once, and never in its own.
+- **A task that has a template** gets no other, so several can schedule the same one, and
+  its row has the template's title. Otherwise the template is a copy of the task, with
+  nothing checked: of the entry still to do that was made last, or with none to do, of
+  the last one made. One that ended is made anew, and its history goes on.
+- **A pick needs no date.** Removing the task's dates leaves it, and if turning on Repeat
+  turned on the due date too, picking another task turns that off again.
+- **The words beneath the row** say when the next one comes, and where the chain ends,
+  such as "Nothing comes after Clean the bathroom.", or that "They go around." Two
+  entries that pick each other aren't a circle, since the templates pick nothing.
+
+For templates:
+
+- **In Upcoming,** one has a dashed circle that does nothing, and says what it comes
+  after, such as "3 days after Clean the kitchen", or "Due 3 days after" with only a due
+  date. It has a row for each thing that schedules it, except those that would read the
+  same.
+- **Its place** goes by the soonest day it could come: as if each entry that leads to it
+  were checked off today, or on the day it starts if that is still ahead, and each one
+  after it on the day it comes. One with only a due date comes on the day of the
+  check-off. On one day, a task comes before the templates, and of those, the one that is
+  the fewest check-offs away.
+- **Its form** has what a task's has, with its dates counted from "That day", on which
+  the wait ends. It starts that day, or with no start is due then, so it always has one
+  of the two. "At another time" keeps its distance from that day, and clock times hold.
+- **What it doesn't have:** Delete, Skip, a schedule, "This task", or a project to go
+  into. One made from a task that repeats by itself leaves that out, as the form says
+  before saving.
+- **A row of its form** for each entry and template that schedules it opens that, to
+  change its pick.
+- **Nothing in it can be checked off,** its checklist and a project's tasks included. It
+  notifies nobody and isn't in the badge. A project's opens as a project does, to change
+  its tasks.
+- **Before one ends,** because someone deletes the last entry that leads to it, changes
+  its pick, or puts it into a project, the question or the form names it, such as "The
+  template for Clean the bathroom goes with it."
+
+For entries:
+
+- **One that comes again,** since its template lasts, has the repeat symbol, and a Comes
+  Again row in its form that says after what and opens the template. So of two tasks with
+  the same title, the picked one can be told. A task that only schedules another has
+  neither.
+- **Completed** shows only the last entry done of each task, and History, on the form of
+  each entry and of the template, lists every time.
+- **Deleting the one in Completed** takes every one that was done along, which the
+  question says, and putting it back brings them all back.
+- **Putting one back** from Completed takes away the entry that checking it off made,
+  unless someone did, skipped, or changed that since.
+- **A skipped one** is in Recently Deleted, which says "Skipped", and putting it back
+  does the same. Its wait counts from the day it was skipped, or from its own date if
+  that is still ahead. One that schedules nothing has no Skip.
+
+For private tasks:
+
+- **A chain is private as a whole.** Only private tasks are offered to a private one, and
+  only visible ones to a visible one. Hiding or showing one does the same to all that
+  picks link it to, as the form says before saving. None can be hidden while one of them
+  can't be, such as one on the other person's list.
+
+**Why:** The owner has two routines that alternate with a few days between them, and a
+repeat could only bring back the task that was checked off. A visible task that
+schedules a private one would tell the other person of it.
+
+**Rejected** by the owner: setting the due date, with the start ahead of it, which could
+have the entry start before the check-off. And what the agent recommended: carrying an
+entry's edits over to its template; showing nothing in Upcoming until the entry is made;
+and having Delete schedule the next one, so that a circle goes on.
+
+**Not part of it:** scheduling several tasks at once, with no days between, or from "On a
+schedule".
+
 ### Projects — 2026-12-27
 
 **Decision:** A list can hold projects, such as a trip or a room to paint, each
@@ -495,6 +603,8 @@ from the other person, such as a gift to buy. An assigned task can't be private,
 even for the person it is assigned to, and a private task sends the other
 person's phone nothing, not even that it exists (agent). A task that someone
 moves to their own list is their own, so they can hide it from then on (agent).
+Tasks that [schedule each other](#a-task-that-schedules-another--2026-12-28) are hidden
+or shown together (agent, 2026-12-28).
 
 **Why:** Everything else is visible to both, and either person can
 [change it](#either-person-can-change-any-task--2026-12-26).

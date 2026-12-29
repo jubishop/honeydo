@@ -41,7 +41,9 @@ for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48), and fr
 [projects](#projects--2026-12-28) on 2026-12-28, for
 [jubishop/honeydo#77](https://github.com/jubishop/honeydo/issues/77), and
 [a private mark for each person](#whose-mark-hides-a-task--2026-12-28), for
-[jubishop/honeydo#93](https://github.com/jubishop/honeydo/issues/93). They
+[jubishop/honeydo#93](https://github.com/jubishop/honeydo/issues/93), and
+[templates and entries](#templates-and-entries--2026-12-29) on 2026-12-29, for
+[jubishop/honeydo#105](https://github.com/jubishop/honeydo/issues/105). They
 rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -84,7 +86,9 @@ leave one person's private edits to be sent as the other.
 
 ## Tasks — 2026-12-25
 
-**Decision (agent):** `task` is the only record type. Its ID is random.
+**Decision (agent):** `task` is a record type, whose ID is random, but for
+[an entry that a template makes](#templates-and-entries--2026-12-29). The template
+is the only other type.
 
 | Field | Value | Absent means |
 | --- | --- | --- |
@@ -97,7 +101,7 @@ leave one person's private edits to be sent as the other.
 | `position` | Its [place in the list](#order-of-a-list--2026-12-25) | Below every task that has one |
 | `start` | A date or a time, as [Dates and times](#dates-and-times--2026-12-25) says, or `null` | No start date |
 | `due` | The same, or `null` | No due date |
-| `repeats` | Its [rule](#repeating-tasks--2026-12-26), or `null` | It doesn't repeat |
+| `repeats` | Its [rule](#repeating-tasks--2026-12-26), its [pick](#templates-and-entries--2026-12-29) of another task, or `null` | It doesn't repeat, and schedules nothing |
 | `movedFrom` | The date its schedule gave the turn it is on, once someone moved that, or `null` | The turn wasn't moved |
 | `usual` | The `start`, `due`, and `notifyAt` that later turns go on from, when they aren't that turn's own, or `null` | They are its own |
 | `history` | When it was done, and what putting it back takes | Never done as a repeating task |
@@ -118,6 +122,11 @@ leave one person's private edits to be sent as the other.
 | `project` | The ID of the project it is in, or `null` | In none |
 | `turnChecks` | What was checked off of it in the last turns done of its project | Nothing known |
 | `deletedTasks` | On a project, the IDs of the tasks that were deleted along with it | None were |
+| `template` | The ID of the [template](#templates-and-entries--2026-12-29) that made it, or `null` once it has none | Nobody's entry but its own |
+| `timesPutBack` | How often it was put back, on a task that had a pick | Never |
+| `scheduled` | What `timesPutBack` was when its pick last made an entry | It has made none |
+| `skipped` | Boolean, beside `deleted` | Not skipped |
+| `takenBack` | Boolean, beside `deleted`: putting another entry back took this one with it | It wasn't |
 
 Times are in milliseconds since the Unix epoch.
 
@@ -131,7 +140,7 @@ Times are in milliseconds since the Unix epoch.
   `history` on a repeating task that isn't completed. A build from before it writes
   those alone, which leaves the task's last completion to nobody.
 - **`deletedBy` counts** in the same way, only while it has the same clock as
-  `deleted`.
+  `deleted`, and so do `skipped` and `takenBack`.
 
 ### Whose mark hides a task — 2026-12-28
 
@@ -207,6 +216,12 @@ through a merge. The table leaves out one's own
 | Move, hide, or show a project | What a task writes, and on every task in it, the same `private`, and if it moved, `list` and `assignedBy`, with `notifyNow` and `notifyWhenDone` off |
 | Check off a repeating project, put it back, or skip a turn of it | What a repeating task writes, and on every task in it, `completedAt`, `done` for every item, and `turnChecks`, as [its turns](#projects--2026-12-28) say |
 | Delete a project | What a task writes, and `deletedTasks` |
+| Pick another task to schedule | `repeats`, and the [template](#templates-and-entries--2026-12-29) of the picked task, unless one lasts already |
+| Check off a task with a pick | What completing it writes; `scheduled`; and the new entry |
+| Skip a task with a pick | What deleting it writes; `skipped: true`; `scheduled`; and the new entry |
+| Put a task with a pick back | `completedAt: null`; `deleted: false` if it was skipped too; `timesPutBack`; and on the entry it made, unless someone changed that, `deleted: true` and `takenBack: true` |
+| Delete a completed entry | What deleting a task writes, on every completed entry of the same task |
+| Hide or show a task linked to others by picks | `private` as hiding writes it, on each of them, and `template: null` on an entry that stays visible while its template is hidden |
 | Drag | `position` |
 | Sort | `position`, for each open task with a due date that isn't still to start |
 | Snooze | `snoozedUntil` |
@@ -325,6 +340,112 @@ decides who may see a record from that record alone.
 
 **Rejected:** writing each missed turn as it passes, since two phones and the
 server would each write it, and a private task's phone may be off for weeks.
+
+## Templates and entries — 2026-12-29
+
+**Decision (agent):** A task whose check-off schedules
+[another one](product-brief.md#a-task-that-schedules-another--2026-12-28) has a
+**pick** in `repeats` in place of a rule. It names a `template`, a second record
+type, from which each check-off makes a new `task`. "This task" and schedules go on
+keeping every turn on [one record](#repeating-tasks--2026-12-26).
+
+**The pick** says which template, and how long after the check-off:
+
+```json
+{
+  "from": "another",
+  "template": "2F1C3A64-9B0E-8D52-A7C1-6E0B4D5F9A38",
+  "every": 3,
+  "unit": "day",
+  "zone": "America/Los_Angeles"
+}
+```
+
+- **A build from before templates** can't read this rule, so it shows the task as an
+  ordinary one, and completes it as one. A server from before them refuses it.
+- **In a project,** a task has no pick, as it has no dates.
+
+**A template** has the fields of a task that say what it is, whose it is, and who may
+see it: `title`, `note`, `photo`, `checklist`, `isProject`, `project`, `position`,
+`list`, `assignedBy`, the three marks, `repeats` with a pick or `null`, the switches
+other than `notifyNow`, and `deleted` and `deletedBy` for a project's tasks.
+
+- **Its dates** count from the day that the wait ends. `start`, `due`, and `notifyAt`
+  are each `null` or an object such as `{"days": 2, "minute": 1020}`, for 5:00 PM two
+  days after that day. Without `minute`, it is a date. With no `start`, `due` is on
+  that day. They are worked out in the pick's zone.
+- **A type of its own** keeps it off a list on builds from before it, which skip a type
+  they don't know, and keeps the server from scheduling anything for it.
+- **A project's template** has a `template` for each task in it, whose `project` names
+  it, as a project's tasks name that.
+
+**IDs** follow from what each is made from, so two phones apart make one of each:
+
+- **A template's** comes from the task it was made from: from its ID, or once its
+  `template` was set to `null`, from its ID and the clock of that.
+- **An entry's** comes from the entry that was checked off or skipped, and its
+  `timesPutBack`. The tasks in a project's entry or template have IDs from its own and
+  from those of the tasks they are copies of.
+
+**The entries of one task** are those whose `template` names its template, and the task
+that this was made from, whose `template` nobody ever wrote. A task in a project is
+none. Completed and [History](product-brief.md#a-task-that-schedules-another--2026-12-28)
+go by them. Which was made last is told by the clock of `template`.
+
+**What is made comes before what people do.** A new entry's fields, and those of a
+template that the phone knows of no other version of, have clocks of time 0, below
+every person's edit, with the time of the check-off or pick as their counter. So:
+
+- **An entry checked off on two phones** apart makes one entry, as the later check-off
+  makes it. What someone changed of that entry meanwhile stays.
+- **A template that ended and is made anew** has ordinary clocks, to replace what it
+  held. A checklist item that was removed from it comes back under another ID, which
+  follows from the first.
+- **"Changed since"** means that a field has a later clock than that, other than
+  `position`, `template`, and those that say who may see it.
+
+**Whether a template lasts** is worked out from the records and written nowhere. It does
+while some entry that is neither completed nor deleted leads to it by picks, directly
+or through other templates. A pick counts only between two that are both private or both
+visible.
+
+**An entry that is gone** has `deleted`, but:
+
+- **One that was skipped** and also completed counts as completed, so skipping it on one
+  phone and checking it off on another is a check-off. Both make the same new entry.
+- **One that was taken back** counts as there again once it was changed since, as by the
+  other person, whose phone hadn't heard. Otherwise Recently Deleted leaves it out.
+
+**A check-off without the rest** comes from an older build, or from a notification's Done
+on a phone without the template. The next updated phone of the task's person that holds
+both makes the entry, as of the time it was completed, when `scheduled` isn't its
+`timesPutBack` and the pick is no later than the completion.
+
+**What is linked by picks** is private or visible as a whole. A record says who may see it
+by itself, so hiding one writes the marks of each other one, completed and deleted ones
+included.
+
+- **An entry that stays visible** while its template is hidden, since no pick links the
+  two, gets `template: null`, before anything else is written. It is a task of its own
+  from then on, and a later pick of it makes a template with another ID, which tells
+  nothing of the first.
+- **When two phones' edits leave them apart,** as when one checks off an entry while
+  another hides it, the next phone that holds both settles it. A visible one that was
+  marked before the other was hidden is hidden too. One that can't be, since it is on
+  the other person's list or they assigned it, loses its pick instead. Each such write
+  is only just later than what it replaces, as for a
+  [project's copies](#projects--2026-12-28), and never shows anyone more.
+
+**Rejected:**
+
+- **A mark on a `task`** that makes it a template. A build from before it would show it
+  as a task to do, and the server and every query for tasks would have to leave it out.
+- **The pick beside a `done` rule,** which a build from before it would read as "This
+  task" and repeat the task by itself.
+- **A list of its entries on the template,** where two phones' check-offs would have to
+  agree on one record.
+- **Writing when a template ends,** which putting an entry back would have to undo, and
+  which another phone's edit could make wrong.
 
 ## Checklists — 2026-12-26
 
@@ -565,8 +686,8 @@ send the task again.
 ## What each phone receives — 2026-12-25
 
 **Decision (agent):** Each person has a change feed of their own, with its own
-feed ID, sequence numbers, and `head`. A person's feed carries a task that has a
-`list` when it is on their list or isn't private. The server applies that rule
+feed ID, sequence numbers, and `head`. A person's feed carries a task or template that
+has a `list` when it is on their list or isn't private. The server applies that rule
 to the whole task before and after each merge that changes it, in the push's
 transaction:
 
@@ -643,6 +764,12 @@ told it is done. One that is deleted waits in
 | A repeating task completed by an older build | Checked off as of then, once an updated phone of its person has it, by nobody known. The assigner is told once |
 | Marked done from a notification for a turn that is done by then, or that made way for the next | Nothing changes |
 | Marked done from a notification before the phone hears that its assigner moved the turn | Checked off |
+| An entry checked off on two phones, of one person's or of both | Done once, with one new entry, as of the later check-off |
+| An entry skipped on one phone and checked off on another | Done, with one new entry, as of the later of the two |
+| An entry checked off while the other person edits the template | Done. The new entry has what the template had on the phone that checked it off |
+| An entry put back while the other person changes or finishes the one it made | Back, and the one it made stays |
+| Both people pick one task for two others | Both schedule the same template |
+| An entry checked off while its person hides it on another phone | Done, with a new entry, which is hidden once a phone of its person has both |
 | Made private on one phone and assigned on another of the same person's | Assigned, and so visible. Each person is told what they would be had nobody hidden it |
 | Different items of a checklist checked off by both people | Both checked |
 | An item checked off while the other person rewords or moves it | Checked, with the edit |

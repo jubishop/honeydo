@@ -13,15 +13,30 @@ struct ListModelTests {
       try household.receiveSams("Dentist")
       try household.receiveAssigned("Cake")
       let model = opened(household, by: .second)
-      #expect(model.titles.map(\.label) == ["My List", "Alex's List"])
+      #expect(model.titles.map(\.label) == ["My List", "His List"])
       #expect(model.person == .second && model.title == "My List")
       #expect(model.list?.open.map(\.title) == ["Dentist"])
       model.person = .owner
-      #expect(model.title == "Alex's List")
+      #expect(model.title == "His List")
       #expect(model.list?.open.map(\.title) == ["Cake"])
       #expect(try model.assigner(of: household.task("Cake")) == "you")
       #expect(try model.assigner(of: household.task("Dentist")) == nil)
     }
+  }
+
+  // The title and its menu say "Her" or "His", while the form's menu says the name.
+  @Test(arguments: [
+    (Person.owner, ["My List", "Her List"], ["Mine", "Sam's"]),
+    (.second, ["My List", "His List"], ["Mine", "Alex's"]),
+  ])
+  func callsTheOtherListByPronounOnlyInItsTitle(
+    person: Person,
+    titles: [String],
+    labels: [String]
+  ) {
+    let viewer = Viewer(person: person, names: testNames)
+    #expect(viewer.titles.map(\.label) == titles)
+    #expect(viewer.lists.map(\.label) == labels)
   }
 
   // Any task opens in the same form, which offers to hide only one's own.

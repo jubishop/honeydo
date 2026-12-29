@@ -1,7 +1,8 @@
 import HoneydoKit
 import SwiftUI
 
-// A project's tasks, which open over the list that it is on, below a row that opens the project's own form.
+// A project's tasks, or those of a template's, which open over the list that it is on, below a row that opens
+// the project's own form.
 struct ProjectView: View {
   let id: UUID
   let model: ListModel
@@ -62,7 +63,7 @@ private struct ProjectDetails: View {
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
-      .accessibilityLabel("Edit Project")
+      .accessibilityLabel(project.isTemplate ? "Edit Template" : "Edit Project")
       .accessibilityValue(spokenSummary)
     }
   }

@@ -260,7 +260,7 @@ extension XCUIApplication {
 
   // Opens the row of the interval between turns, sets its wheels, and closes it.
   @MainActor
-  fileprivate func setInterval(_ number: Int, _ unit: String) {
+  func setInterval(_ number: Int, _ unit: String) {
     let row =
       buttons.matching(
         NSPredicate(format: "label BEGINSWITH 'Every,' OR label BEGINSWITH 'After,'")
@@ -297,14 +297,14 @@ extension XCUIApplication {
 
   // The words under the form's Repeat section, which can be below the screen.
   @MainActor
-  fileprivate func expectSummary(_ text: String, line: UInt = #line) {
+  func expectSummary(_ text: String, line: UInt = #line) {
     reveal(staticTexts[text])
     XCTAssertTrue(staticTexts[text].waitForExistence(timeout: 10), line: line)
   }
 
   // Scrolls the form until its choice of how to repeat is at this height.
   @MainActor
-  fileprivate func scrollRepeat(to height: CGFloat) {
+  func scrollRepeat(to height: CGFloat) {
     scroll(segmentedControls.buttons["Never"], to: height)
   }
 

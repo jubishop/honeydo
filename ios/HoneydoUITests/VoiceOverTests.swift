@@ -107,6 +107,28 @@ final class VoiceOverTests: XCTestCase {
     )
   }
 
+  // A template's row says what it is and what it comes after, not that it can be checked off, and opens.
+  @MainActor
+  func testReadsAndOpensATemplate() throws {
+    let app = XCUIApplication.honeydo()
+    app.choose("Alex")
+    for title in ["Mop the floor", "Clean the kitchen"] { app.addTask(title) }
+    app.edit("Clean the kitchen")
+    app.schedule("Mop the floor")
+    app.finishForm("Save")
+    app.delete("Mop the floor")
+    app.buttons["Upcoming (1)"].tap()
+    let template = app.template("Mop the floor")
+    XCTAssertTrue(template.waitForExistence(timeout: 10))
+
+    let voiceOver = try startVoiceOver()
+    let heard = try voiceOver.moveForward(to: "Mop the floor")
+    let words = "3 days after Clean the kitchen, Template"
+    XCTAssertEqual(heard.last?.contains(words), true, "\(heard)")
+    XCTAssertFalse(heard.contains { $0.hasPrefix("Complete Mop the floor") }, "\(heard)")
+    template.doubleTap(until: app.navigationBars["Edit Template"], \.exists, is: true)
+  }
+
   // The title says which list shows and that it opens a menu, where a double tap switches lists.
   @MainActor
   func testSwitchesListsFromTheTitle() throws {

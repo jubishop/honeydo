@@ -2,8 +2,8 @@ import HoneydoKit
 import SwiftUI
 
 // One person's list, whose title opens a menu that switches between the two people's: its open tasks,
-// which a long press picks up to drag, and collapsed groups of those that are still to start, those that
-// are completed, and those deleted lately.
+// which a long press picks up to drag, and collapsed groups of those that are still to start, with the
+// templates that wait, those that are completed, and those deleted lately.
 struct ListView: View {
   @State private var model: ListModel
   @State private var upcomingExpanded = false
@@ -93,10 +93,19 @@ struct ListView: View {
           // unfolded checklist makes that one's row tall.
           .onMove { model.moveTask(at: $0, to: $1) }
         }
-        if !list.upcoming.isEmpty {
+        if !list.upcomingRows.isEmpty {
           Section {
-            DisclosureGroup("Upcoming (\(list.upcoming.count))", isExpanded: $upcomingExpanded) {
-              ForEach(list.upcoming) { TaskRow(task: $0, model: model) }
+            DisclosureGroup(
+              "Upcoming (\(list.upcomingRows.count))",
+              isExpanded: $upcomingExpanded
+            ) {
+              ForEach(list.upcomingRows) { row in
+                switch row {
+                case .task(let task): TaskRow(task: task, model: model)
+                case .template(let row):
+                  TaskRow(task: row.template, model: model, wait: row.wait)
+                }
+              }
             }
           }
         }
@@ -122,7 +131,7 @@ struct ListView: View {
       }
       .followsDragging(in: model)
       .overlay {
-        if list.open.isEmpty, list.upcoming.isEmpty, list.completed.isEmpty, list.deleted.isEmpty {
+        if list.isEmpty {
           ContentUnavailableView("No Tasks", systemImage: "checklist")
         }
       }

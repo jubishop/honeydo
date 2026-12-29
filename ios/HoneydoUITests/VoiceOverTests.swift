@@ -4,8 +4,8 @@ final class VoiceOverTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
     // The first of these to run in a Simulator can wait minutes for VoiceOver, as `firstMove` says, and
-    // then for each of its double taps to land.
-    executionTimeAllowance = 35 * 60
+    // then for each of its double taps to land and for a row's actions.
+    executionTimeAllowance = 45 * 60
   }
 
   // XCTest can't choose one of a row's actions, so HoneydoKit's tests cover what they do.
@@ -21,8 +21,11 @@ final class VoiceOverTests: XCTestCase {
     let voiceOver = try startVoiceOver()
     let heard = try voiceOver.moveForward(to: "Book the dentist")
     XCTAssertTrue(heard.contains { $0.hasPrefix("Complete Book the dentist") }, "\(heard)")
-    let actions = try voiceOver.actions(until: "Move to Top", in: app)
-    XCTAssertEqual(actions, ["Delete", "Move Up", "Move to Top"])
+    try voiceOver.expectActions(
+      ["Delete", "Move Up", "Move to Top"],
+      of: "Book the dentist",
+      in: app
+    )
   }
 
   // A deleted task's row offers only to put it back, as its arrow does.
@@ -39,7 +42,7 @@ final class VoiceOverTests: XCTestCase {
     let heard = try voiceOver.moveForward(to: "Book the dentist")
     XCTAssertTrue(heard.contains { $0.hasPrefix("Put Back Book the dentist") }, "\(heard)")
     XCTAssertEqual(heard.last?.contains("Deleted by you, 30 days left"), true, "\(heard)")
-    XCTAssertEqual(try voiceOver.actions(until: "Put Back", in: app), ["Put Back"])
+    try voiceOver.expectActions(["Put Back"], of: "Book the dentist", in: app)
   }
 
   // Double taps unfold the items and check one off, as each then says, and the form's items offer to move
@@ -70,8 +73,11 @@ final class VoiceOverTests: XCTestCase {
       }
     heard = try voiceOver.moveForward(to: "Item Order seeds")
     XCTAssertTrue(heard.contains { $0.contains("Uncheck Order seeds") }, "\(heard)")
-    let actions = try voiceOver.actions(until: "Move to Top", in: app)
-    XCTAssertEqual(actions, ["Remove", "Move Up", "Move to Top"])
+    try voiceOver.expectActions(
+      ["Remove", "Move Up", "Move to Top"],
+      of: "Item Order seeds",
+      in: app
+    )
   }
 
   // A double tap opens a project, whose tasks offer what a swipe and a drag do.
@@ -92,8 +98,11 @@ final class VoiceOverTests: XCTestCase {
       }
     heard = try voiceOver.moveForward(to: "Sweep the porch")
     XCTAssertTrue(heard.contains { $0.contains("Put Back Air out the rooms") }, "\(heard)")
-    let actions = try voiceOver.actions(until: "Move to Top", in: app)
-    XCTAssertEqual(actions, ["Delete", "Move Up", "Move to Top"])
+    try voiceOver.expectActions(
+      ["Delete", "Move Up", "Move to Top"],
+      of: "Sweep the porch",
+      in: app
+    )
   }
 
   // The title says which list shows and that it opens a menu, where a double tap switches lists.
@@ -129,9 +138,7 @@ final class VoiceOverTests: XCTestCase {
     // In about one launch of ten, no double tap on a text field does anything, SwiftUI's own included,
     // until VoiceOver starts again, sometimes twice.
     try app.note.doubleTap(until: app.keyboards.firstMatch, \.exists, is: true) {
-      try voiceOver.disable()
-      try voiceOver.enable()
-      _ = try voiceOver.moveForward(to: "Note")
+      try voiceOver.startAgain(at: "Note")
     }
     XCTAssertEqual(app.state, .runningForeground)
   }
@@ -238,14 +245,38 @@ extension XCUIVoiceOverService {
     try enable()
   }
 
-  // The actions of the row that VoiceOver is on, each of which swiping up says, up to this one.
   @MainActor
-  fileprivate func actions(until last: String, in app: XCUIApplication) throws -> Set<String> {
-    var actions: [String] = []
-    while actions.last != last, actions.count < 10 {
-      app.swipeUp(velocity: .fast)
-      actions.append(try currentSpeech().utterance)
+  fileprivate func startAgain(at title: String) throws {
+    try disable()
+    try enable()
+    _ = try moveForward(to: title)
+  }
+
+  // Swipes up through the actions of the row that VoiceOver is on, whose speech begins with a title, until
+  // the last of these. When VoiceOver is slow to answer a swipe, it can follow the finger to another row
+  // instead, so this goes back and hears them again until they are right, for 6 minutes.
+  @MainActor
+  fileprivate func expectActions(
+    _ actions: [String],
+    of title: String,
+    in app: XCUIApplication,
+    line: UInt = #line
+  ) throws {
+    let deadline = Date.now + 6 * 60
+    while true {
+      var heard: [String] = []
+      while heard.last != actions.last, heard.allSatisfy(actions.contains), heard.count < 10 {
+        app.swipeUp(velocity: .fast)
+        heard.append(try currentSpeech().utterance)
+      }
+      if Set(heard) == Set(actions) { return }
+      guard Date.now < deadline else {
+        return XCTFail(
+          "The actions of \(title) were heard as \(heard), not \(actions).",
+          line: line
+        )
+      }
+      try startAgain(at: title)
     }
-    return Set(actions)
   }
 }

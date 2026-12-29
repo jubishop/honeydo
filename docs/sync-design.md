@@ -199,13 +199,13 @@ through a merge. The table leaves out one's own
 | Put back | `completedAt: null`. The task returns to its old place |
 | Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those that it or this turn has; `history` with the time added; `itemHistory` with its items added, if it has a checklist; `completedBy`: oneself; `completedAt: null`; `snoozedUntil: null`; `done: false` for every item of `checklist`; a `position` on top if the next start is ahead |
 | Put a repeating task back | `history` without its last time, and `itemHistory` without that one's items; the `start`, `due`, `notifyAt`, `movedFrom`, and `usual` from before that, and the `position` if checking it off moved it; `completedBy`: whoever did it the time before, if known; `snoozedUntil: null`; `done` for every item of `checklist`, as it was before that, if known, unless [another turn has taken over](#checklists--2026-12-26) since |
-| Delete one turn of it | What checking it off writes, but `history`, `completedBy`, and in `itemHistory`, that turn |
+| Skip a turn of it | What checking it off writes, but `history`, `completedBy`, and in `itemHistory`, that turn |
 | Delete | `deleted: true`; `deletedBy`: oneself |
 | Put a deleted task back | `deleted: false`. The task returns to its old place |
 | Add to a project, or put into one | `project`; a `position` at its end; `private` as the project has it, if either is private, as making it private writes it; `list` too, if the project is private; for a task that was on the other list, what moving it writes too; and `null` for each date, `repeats`, and `snoozedUntil` that it had |
 | Take out of a project onto a list | `project: null`; `list`, a `position` on top, and `private` and `assignedBy`, as moving it writes them; and its dates as the form shows them |
 | Move, hide, or show a project | What a task writes, and on every task in it, the same `private`, and if it moved, `list` and `assignedBy`, with `notifyNow` and `notifyWhenDone` off |
-| Check off a repeating project, put it back, or delete one turn of it | What a repeating task writes, and on every task in it, `completedAt`, `done` for every item, and `turnChecks`, as [its turns](#projects--2026-12-28) say |
+| Check off a repeating project, put it back, or skip a turn of it | What a repeating task writes, and on every task in it, `completedAt`, `done` for every item, and `turnChecks`, as [its turns](#projects--2026-12-28) say |
 | Delete a project | What a task writes, and `deletedTasks` |
 | Drag | `position` |
 | Sort | `position`, for each open task with a due date that isn't still to start |
@@ -310,6 +310,10 @@ decides who may see a record from that record alone.
   move, counts for later turns in place of the one there.
 - **A turn moved by a build before `usual`** has only `movedFrom`. Later turns then
   have the start, due time, and reminder that it has itself.
+- **A turn that is skipped** goes on to the one that would come if it had been done
+  that day, or on its own day if that is still ahead, as the
+  [brief](product-brief.md#skip-and-delete--2026-12-28) says. Only its dates tell the
+  server and other phones, so builds from before Skip need nothing (2026-12-28).
 - **Turns that nobody did** write nothing. Each phone and the server works out from
   the dates last written, the rule, and the time which turn a task that moves is
   on, and how many are to do. An edit to such a task's dates, rule, or list
@@ -484,7 +488,7 @@ moved in meanwhile comes onto the list. Put back, the project has that one too.
 [repeating task](#repeating-tasks--2026-12-26), whose checks are the `completedAt` of
 each task in it and the `done` of each of their items:
 
-- **Checking it off,** or deleting "This One", writes `completedAt: null` and
+- **Checking it off,** or skipping a turn, writes `completedAt: null` and
   `done: false` on every task and item in it.
 - **When a missed turn moves,** nothing is written. A completion counts only if its
   clock is no earlier than when the turn took over, as an item's check does.

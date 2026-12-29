@@ -149,6 +149,40 @@ struct RepeatRuleTests {
     #expect(next == Turn(due: at("\(day) 17:00")))
   }
 
+  // A turn of January 4, skipped before that, on the day, and after it. Only a wait that is skipped early
+  // counts from another day than one that is done, for which it is that day.
+  @Test(
+    arguments: [
+      (afterDone(3, .day), "2027-01-01 09:00", "2027-01-07"),
+      (afterDone(3, .day), "2027-01-04 09:00", "2027-01-07"),
+      (afterDone(3, .day), "2027-01-06 09:00", "2027-01-09"),
+      (afterDone(1, .month), "2026-12-22 09:00", "2027-02-04"),
+      (schedule(.week([2])), "2027-01-01 09:00", "2027-01-11"),
+      (schedule(.week([2])), "2027-01-04 09:00", "2027-01-11"),
+      (schedule(.week([2])), "2027-01-13 09:00", "2027-01-18"),
+      (schedule(.week([2]), .move), "2027-01-01 09:00", "2027-01-11"),
+      (schedule(.week([2]), .move), "2027-01-04 09:00", "2027-01-11"),
+      (schedule(.week([2]), .move), "2027-01-13 09:00", "2027-01-18"),
+      (schedule(.week([2]), .every), "2027-01-01 09:00", "2027-01-11"),
+      (schedule(.week([2]), .every), "2027-01-04 09:00", "2027-01-11"),
+      (schedule(.week([2]), .every), "2027-01-13 09:00", "2027-01-11"),
+    ] as [(RepeatRule, String, String)]
+  )
+  func skippingPassesOverTheTurn(rule: RepeatRule, skipped: String, next: String) {
+    func turn(_ date: String) -> Turn {
+      Turn(start: .day(day(date).adding(days: -2)), due: at("\(date) 17:00"))
+    }
+    #expect(rule.next(skipping: turn("2027-01-04"), at: time(skipped)) == turn(next))
+    // With no due date, the start is what the repeat sets.
+    let start = rule.next(skipping: Turn(start: on("2027-01-04")), at: time(skipped))
+    #expect(start == Turn(start: on(next)))
+  }
+
+  @Test func skippingWithNoDateAtAllGoesOnFromThatDay() {
+    let next = afterDone(1, .week).next(skipping: Turn(), at: time("2026-12-25 12:00"))
+    #expect(next == Turn(due: on("2027-01-01")))
+  }
+
   // Someone did it on Monday evening where the rule was set, when it is Tuesday elsewhere.
   @Test func theDayIsTheOneWhereItWasSet() {
     let done = time("2026-12-28 22:00")

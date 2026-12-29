@@ -416,7 +416,7 @@ struct NotificationTests {
       ben.time.set(30)
       switch how {
       case .unchecked: try ben.household.setCompleted(ben.task("Dishes").id, false)
-      case .skipped: try ben.household.deleteTurn(ben.task("Kitchen").id)
+      case .skipped: try ben.skip("Kitchen")
       }
       ann.time.set(40)
       try ann.complete("Kitchen")

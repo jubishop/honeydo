@@ -39,6 +39,8 @@ extension XCUIApplication {
   // And it passes over that of the lists' title, which the navigation bar stops enlarging past the
   // xxLarge text size, as it does its own titles.
   //
+  // Nor does iOS resize an alert's text at every size, so it passes over that of an alert that shows.
+  //
   // It passes over the contrast of what has scrolled beneath the navigation bar, which blurs it, or
   // partly off the screen.
   //
@@ -114,6 +116,10 @@ extension XCUIApplication {
 
   @MainActor
   private func passesOver(_ issue: XCUIAccessibilityAuditIssue, pushedOff: Set<String>) -> Bool {
+    // An issue with an alert's button names no element.
+    if issue.auditType == .dynamicType, alerts.firstMatch.exists {
+      return issue.compactDescription.contains("partially unsupported")
+    }
     guard let element = issue.element else { return false }
     switch issue.auditType {
     case .dynamicType:

@@ -90,7 +90,7 @@ struct TaskHistoryTests {
   }
 
   // Nothing writes it as the turn makes way, and each of these edits would lose what tells of it.
-  @Test(arguments: ["check", "reword", "remove", "date", "list", "no repeat", "done", "delete"])
+  @Test(arguments: ["check", "reword", "remove", "date", "list", "no repeat", "done", "skip"])
   func aTurnThatMadeWayShowsAsNotFinished(edit: String) throws {
     try withHousehold { household, time in
       try household.addRoutine("Floss", "Stretch")
@@ -111,7 +111,7 @@ struct TaskHistoryTests {
       case "list": try household.edit("Routine") { $0.list = .second }
       case "no repeat": try household.edit("Routine") { $0.repeats = nil }
       case "done": try household.complete()
-      default: try household.deleteTurn(household.task("Routine").id)
+      default: try household.skip(household.task("Routine"))
       }
       let done = edit == "done" ? ["26, Floss, Stretch"] : []
       #expect(try household.history() == done + [missed])
@@ -186,11 +186,11 @@ struct TaskHistoryTests {
     }
   }
 
-  @Test func deletingATurnAddsNothing() throws {
+  @Test func skippingATurnAddsNothing() throws {
     try withHousehold { household, _ in
       try household.addRoutine("Floss", "Stretch")
       try household.check("Floss")
-      try household.deleteTurn(household.task("Routine").id)
+      try household.skip(household.task("Routine"))
       #expect(try household.history().isEmpty)
       #expect(try household.record("Routine").fields[.itemHistory] == nil)
     }

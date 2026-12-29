@@ -13,7 +13,7 @@ final class RepeatTests: XCTestCase {
     continueAfterFailure = false
   }
 
-  // A week missed adds a turn, and checking one off, deleting one, and putting one back each move the
+  // A week missed adds a turn, and checking one off, skipping one, and putting one back each move the
   // task by one.
   @MainActor
   func testDoesEveryTurnOfATaskThatWasMissed() throws {
@@ -39,12 +39,9 @@ final class RepeatTests: XCTestCase {
     later.buttons["Complete Take out the trash"].tap()
     XCTAssertTrue(trash.wait(for: \.text, toEqual: "Due Today, Repeats", timeout: 10))
 
-    later.askToDelete("Take out the trash")
-    let message =
-      "Deleting this one moves it to Tue, Jan 5. "
-      + "If you delete all of them, either of you can put them back for 30 days."
-    XCTAssertTrue(later.staticTexts[message].exists)
-    later.buttons["Delete This One"].tap()
+    later.askToSkip("Take out the trash")
+    XCTAssertTrue(later.staticTexts["The next one is due Tue, Jan 5."].exists)
+    later.alerts.buttons["Skip"].tap()
     XCTAssertTrue(trash.wait(for: \.text, toEqual: "Due Jan 5, 2027, Repeats", timeout: 10))
 
     later.buttons["Completed (1)"].tap()
@@ -63,15 +60,23 @@ final class RepeatTests: XCTestCase {
     XCTAssertFalse(later.buttons["Recently Deleted (1)"].exists)
   }
 
-  // The task's form tells each time it was done, and asks what to delete. All of them come back with the
-  // history.
+  // The task's form tells each time it was done, and skips a turn, which adds nothing to that. Deleting the
+  // task takes the history along, and putting it back brings that back.
   @MainActor
-  func testTheFormShowsTheHistoryAndDeletesEveryTurn() throws {
+  func testTheFormShowsTheHistoryAndSkipsATurn() throws {
     let app = XCUIApplication.honeydo(now: try XCTUnwrap(tuesdayNoon.date))
     app.choose("Alex")
     app.startTask("Water the plants")
     app.repeatTask("After it's done")
     app.finishForm("Add")
+    app.edit("Water the plants")
+    app.reveal(app.buttons["Skip"])
+    // This leaves Delete Task, which the audit misreads as the form's last row, just below the screen. It
+    // misreads a form with a history even there.
+    app.scroll(app.buttons["Skip"], to: 862)
+    try app.auditRepeat()
+    app.finishForm("Cancel")
+
     let complete = app.buttons["Complete Water the plants"]
     XCTAssertTrue(complete.waitForExistence(timeout: 10))
     complete.tap()
@@ -88,14 +93,33 @@ final class RepeatTests: XCTestCase {
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 10))
 
-    app.askToDelete("Water the plants", inForm: true)
-    XCTAssertTrue(app.buttons["Delete This One"].exists)
-    app.buttons["Delete All"].tap()
+    // Skipped before its day, it counts from that.
+    app.askToSkip("Water the plants", inForm: true)
+    XCTAssertTrue(app.staticTexts["The next one is due Tue, Jan 5."].exists)
+    app.alerts.buttons["Skip"].tap()
+    XCTAssertTrue(plants.wait(for: \.text, toEqual: "Due Jan 5, 2027, Repeats", timeout: 10))
+    app.edit("Water the plants")
+    XCTAssertTrue(app.buttons["History, Done 2 times"].waitForExistence(timeout: 10))
+    app.finishForm("Save")
+
+    plants.swipeLeft()
+    XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 10))
+    // Laying the screen out at other text sizes closes the row.
+    try app.performHoneydoAudit()
+    // In the form, large text moves the button that asked off the screen, which closes its question.
+    app.askToSkip("Water the plants")
+    try app.performHoneydoAudit()
+    app.alerts.buttons["Cancel"].tap()
+    app.askToDelete("Water the plants")
+    let message = "No more will come. Either of you can put it back for 30 days."
+    XCTAssertTrue(app.staticTexts[message].exists)
+    try app.performHoneydoAudit()
+    app.alerts.buttons["Delete Task"].tap()
     XCTAssertTrue(plants.waitForNonExistence(timeout: 10))
     XCTAssertFalse(app.buttons["Completed (1)"].exists)
     app.buttons["Recently Deleted (1)"].tap()
     app.buttons["Put Back Water the plants"].tap()
-    XCTAssertTrue(plants.wait(for: \.text, toEqual: "Due Tue, Dec 29, Repeats", timeout: 10))
+    XCTAssertTrue(plants.wait(for: \.text, toEqual: "Due Jan 5, 2027, Repeats", timeout: 10))
     XCTAssertTrue(app.buttons["Completed (1)"].exists)
   }
 
@@ -290,7 +314,7 @@ extension XCUIApplication {
       "Date", "Every", "After", "If one is missed", "Keep it overdue", "Move to the new date",
       "Do every one", "Remove", "Add Date", "Notify", "When it starts",
       "Add a start time to use this.", "When it's due", "Add a due time to use this.",
-      "At another time", "Private", "Sam can't see a private task.",
+      "At another time", "Private", "Sam can't see a private task.", "Skip", "Delete Task",
     ]
     // The summary, the dates, and the interval, such as "3 years".
     let words = staticTexts.allElementsBoundByIndex.map(\.label)

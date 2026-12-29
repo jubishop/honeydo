@@ -1,10 +1,11 @@
 import HoneydoKit
 import SwiftUI
 
-// The form for a new task or project, or for one being edited, which also deletes it.
+// The form for a new task or project, or for one being edited, which also skips or deletes it.
 struct TaskFormView: View {
   @Bindable var model: TaskFormModel
-  @State private var question: DeletionQuestion?
+  @State private var deletionQuestion: DeletionQuestion?
+  @State private var skipQuestion: SkipQuestion?
   // The picker that shows beneath its row, if any.
   @State private var openPicker: FormPicker?
   // The history, while it covers the form.
@@ -89,12 +90,16 @@ struct TaskFormView: View {
         }
         if !model.isNew {
           Section {
+            if model.canSkip {
+              Button("Skip") { skipQuestion = model.skipQuestion }
+                .skipAlert($skipQuestion, skip: model.skip)
+            }
             Button(role: .destructive) {
-              question = model.deletion
+              deletionQuestion = model.deletion
             } label: {
               Text("Delete \(kind)").foregroundStyle(.danger)
             }
-            .deletionAlert($question, deleteTurn: model.deleteTurn, delete: model.delete)
+            .deletionAlert($deletionQuestion, delete: model.delete)
           }
         }
       }
@@ -315,18 +320,29 @@ struct PickerRow: View {
 }
 
 extension View {
-  // Asks before deleting a task, and for a repeating one, whether only this turn goes.
+  // Asks before going on to a task's next turn without doing this one.
+  func skipAlert(
+    _ question: Binding<SkipQuestion?>,
+    skip: @escaping (SkipQuestion) -> Void
+  ) -> some View {
+    keyboardSafeAlert(item: question) { question in
+      question.title
+    } actions: { question in
+      Button("Skip") { skip(question) }
+      Button("Cancel", role: .cancel) {}
+    } message: { question in
+      Text(question.message)
+    }
+  }
+
+  // Asks before deleting a task.
   func deletionAlert(
     _ question: Binding<DeletionQuestion?>,
-    deleteTurn: @escaping () -> Void,
     delete: @escaping () -> Void
   ) -> some View {
     keyboardSafeAlert(item: question) { question in
       question.title
     } actions: { question in
-      if question.offersTurn {
-        Button("Delete This One", role: .destructive, action: deleteTurn)
-      }
       Button(question.button, role: .destructive, action: delete)
       Button("Cancel", role: .cancel) {}
     } message: { question in

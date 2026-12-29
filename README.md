@@ -35,8 +35,8 @@ the whole app, with more pictures.
 - **Private tasks:** the other person's phone never hears of one, for a gift to
   buy.
 - **Recently Deleted:** a deleted task can be put back for 30 days.
-- **Offline:** everything works without a signal, and edits made on both phones
-  merge when they sync.
+- **Offline:** you can see and change tasks without a signal, and edits made on both
+  phones merge when they sync. Notifications need a connection.
 
 <p align="center">
   <img src="docs/screenshots/task.png" width="24%" alt="A task with a note, a link, and a photo">

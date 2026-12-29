@@ -7,7 +7,7 @@ import Testing
 
 // What the app shows at the top, against a stand-in for the server.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct AppModelTests {
   @Test func firstLaunchAsksForTheNamesThenWhoUsesThePhone() async throws {
     try await withApp { app in

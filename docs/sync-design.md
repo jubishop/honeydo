@@ -621,6 +621,7 @@ told it is done. One that is deleted waits in
 | Assigned back while its first assigner deletes it | Deleted, on the first assigner's list |
 | Moved by both people to their own list, as after one had sent it to the other | On the list of whoever moved it last, as their own |
 | Completed while the other person moves it to their own list | On that list, in Completed, with who did it |
+| Completed while its assigner takes it out of a project | On the same person's list, in Completed. The assigner is told |
 | Made private while the other person moves it to their own list | On that list, whichever was later, and visible to both unless they hid it there |
 | Made private on one phone after another of the same person's moved it to the other list and back, or into a project and out | Private |
 | Made private while the other person edits, completes, or deletes it | Hidden from them all the same, with what they did |
@@ -685,9 +686,11 @@ moment.
 
 **Decision (agent):** The server keeps a table of notifications, each keyed by
 its task and time, and brings it up to date with the task in the transaction of
-each push that changes one. A new assignment is one with a later clock on `list`,
-since hiding a task can write `assignedBy` too. The time of a notification that
-goes at once is when the server took the push.
+each push that changes one. A new assignment is one with a later clock on
+`notifyNow`, which every assignment writes and nothing else does. Taking a task out
+of a project can write `list` alone, and hiding one can write `assignedBy`, neither
+of which assigns it. The time of a notification that goes at once is when the server
+took the push.
 
 | Notification | Comes | Goes to |
 | --- | --- | --- |
@@ -728,7 +731,8 @@ goes at once is when the server took the push.
   older build's `completedAt` into the history tells nobody again. Nor does putting
   a repeating project back, which gives its tasks back what completed them. A task in
   one that is done again after a missed turn made way, which clears nothing, counts
-  as done once more.
+  as done once more. Both hold for a task that has left the project by the time the
+  server hears.
 - **Waking:** the sender sleeps until the next time in either table, the next
   midnight on any registered phone, or a commit.
 

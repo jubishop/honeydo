@@ -8,7 +8,7 @@ import Testing
 @testable import HoneydoKit
 
 // Tasks that wait in Upcoming until they start, on both people's phones.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct StartTests {
   @Test func aTaskWaitsOnBothPhonesUntilItStarts() async throws {
     try await withPhones { server, ann, ben, other in

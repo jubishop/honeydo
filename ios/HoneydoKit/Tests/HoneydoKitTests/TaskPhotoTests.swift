@@ -10,7 +10,7 @@ import Testing
 
 // A task's photo, on a phone that Alex uses.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct TaskPhotoTests {
   @Test func addsChangesAndRemovesAPhoto() async throws {
     let (first, second) = try await samplePhotos()

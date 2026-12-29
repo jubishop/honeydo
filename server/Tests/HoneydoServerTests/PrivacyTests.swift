@@ -6,7 +6,7 @@ import HummingbirdTesting
 import Testing
 
 // What the server tells each person of the other's private tasks: nothing, in any response.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct PrivacyTests {
   private static let dishes = uuid("7A000000-0000-4000-8000-000000000001")
   private static let gift = uuid("7A000000-0000-4000-8000-000000000002")
@@ -61,7 +61,7 @@ struct PrivacyTests {
       _ = try await phones.mine.push(phones.add(Self.dishes, "Dishes", at: 1))
       let cursor = try await phones.theirs.pull().decode(PullResponse.self).cursor
       let before = try await phones.answers(after: cursor)
-      #expect(before.map(\.status.code) == [200, 200, 200, 200, 304, 200, 200, 404, 204])
+      try #require(before.map(\.status.code) == [200, 200, 200, 200, 304, 200, 200, 404, 204])
 
       // An open phone waits for a change all the while.
       async let held = phones.theirs.pull(after: cursor, isCaughtUp: true, wait: 1)

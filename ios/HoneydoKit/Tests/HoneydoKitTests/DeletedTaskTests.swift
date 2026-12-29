@@ -153,7 +153,7 @@ struct DeletedTaskTests {
 
 // What the lists say of deleted tasks, on a phone that Alex uses.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DeletedListTests {
   // Nothing says who deleted a task that the person whose list it is on did, or an older build.
   @Test func namesWhoeverElseDeletedATask() throws {

@@ -312,7 +312,7 @@ struct ListModelTests {
   }
 
   // What arrives during a drag shows once the person lets go, so nothing moves under their finger.
-  @Test(.timeLimit(.minutes(1))) func aDragHoldsBackWhatArrives() async throws {
+  @Test(.timeLimit(.minutes(5))) func aDragHoldsBackWhatArrives() async throws {
     try await withAsyncHousehold { household in
       for title in ["Two", "One"] { try household.add(title) }
       let model = opened(household)

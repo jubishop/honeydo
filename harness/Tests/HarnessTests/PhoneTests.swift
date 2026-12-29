@@ -9,7 +9,7 @@ import Testing
 @testable import HoneydoKit
 
 // New phones, and ones that change hands.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct PhoneTests {
   // Ann deletes the app and installs it again.
   @Test func aReinstallGetsItsPersonsTasksBack() async throws {

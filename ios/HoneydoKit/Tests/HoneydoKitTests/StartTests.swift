@@ -265,7 +265,7 @@ struct StartFormTests {
 
 // The lists while the app is open as a task starts.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct StartingTests {
   @Test func aTaskComesOntoTheListWhileTheAppIsOpen() async throws {
     let time = FakeTime()

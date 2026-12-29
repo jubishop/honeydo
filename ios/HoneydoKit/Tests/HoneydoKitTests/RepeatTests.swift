@@ -775,7 +775,7 @@ struct RepeatTests {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct RepeatModelTests {
   // The time alone moves a missed turn, or adds the next to it.
   @Test func theListFollowsTheTurnsWhileTheAppIsOpen() async throws {

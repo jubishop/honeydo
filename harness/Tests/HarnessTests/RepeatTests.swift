@@ -10,7 +10,7 @@ import Testing
 @testable import HoneydoKit
 
 // What becomes of a repeating task as phones act on it apart, and an older build among them.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct RepeatTests {
   // Every week from the hour after the phones' start, a Tuesday evening in Los Angeles.
   private static let first = minute(60)

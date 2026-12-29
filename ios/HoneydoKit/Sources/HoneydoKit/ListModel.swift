@@ -212,15 +212,17 @@ public final class ListModel {
 
   // A second tap can come before the first one's form shows, and changes nothing.
   private func openForm(for task: TaskItem?, on list: Person, in project: UUID? = nil) {
-    guard form == nil, case .shown(let lists) = state else { return }
+    guard form == nil else { return }
+    var projects: [TaskItem] = []
+    if case .shown(let lists) = state { projects = lists.projects }
     form = TaskFormModel(
       household: household,
       viewer: viewer,
       task: task,
       list: list,
       project: project,
-      projects: lists.projects,
-      chains: lists.chains,
+      projects: projects,
+      chains: chains,
       onOpen: { [weak self] in self?.showLinked($0) },
       onClose: { [weak self] in self?.form = nil }
     )

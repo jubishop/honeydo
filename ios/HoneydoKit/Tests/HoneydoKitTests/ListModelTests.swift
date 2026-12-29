@@ -199,6 +199,20 @@ struct ListModelTests {
     }
   }
 
+  // The lists come a moment after the app opens.
+  @Test func addsATaskBeforeTheListsAreThere() throws {
+    try withHousehold { household, _ in
+      let model = ListModel(household: household, viewer: Viewer(person: .owner, names: testNames))
+      model.add()
+      let form = try #require(model.form)
+      #expect(model.state == .loading)
+      form.draft.title = "Dishes"
+      form.save()
+      #expect(model.form == nil)
+      #expect(try household.open(.owner) == ["Dishes"])
+    }
+  }
+
   // A second tap can come before the form opens or closes on screen.
   @Test func aDoubleTapActsOnce() throws {
     try withHousehold { household, _ in

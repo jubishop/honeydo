@@ -13,6 +13,7 @@ extension XCUIApplication {
   // first has "Air out the rooms", which Sam completed, "Check the pipes", with one of its two items
   // checked off, and "Sweep the porch", and a history of a turn done six days ago and one left unfinished a
   // week before.
+  // "showcase" is the household that ScreenshotTests shows.
   // Feedback goes nowhere. iOS asks nothing about notifications, which are "allowed" or "denied".
   // `tapped` is the ID of a task whose notification launches the app. `locked` launches it as before
   // the phone's first unlock after a restart. `textSize` launches it at that text size.

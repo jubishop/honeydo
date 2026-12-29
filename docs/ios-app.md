@@ -27,6 +27,7 @@ Simulator runtime, which `xcodebuild -downloadPlatform iOS` installs.
 | `ios/HoneydoUITests/` | XCUITest UI tests. |
 | `ios/HoneydoKit/` | A local Swift package of the app's logic: `Sources/HoneydoKit` and `Tests/HoneydoKitTests`. |
 | `ios/Honeydo.xctestplan` | The scheme's test plan, which the checks run. |
+| `ios/Screenshots.xctestplan` | The test plan that takes the [screenshots](#screenshots). |
 | `ios/build/` | Build output from the commands below. Git ignores it. |
 
 `Honeydo/`, `HoneydoAppTests/`, and `HoneydoUITests/` are synchronized folders:
@@ -473,6 +474,7 @@ of:
 | `accepting` | Accepts every edit and holds no other phone's tasks. |
 | `sample-tasks` | Does the same, and holds made-up tasks and a photo as if Sam's phone had sent them. |
 | `sample-projects` | Does the same, and holds made-up projects. |
+| `showcase` | Does the same, and holds a made-up household that shows every feature, for the [screenshots](#screenshots). |
 | `offline` | Can't be reached, since the phone has no connection. |
 | `update-required` | No longer serves this build. |
 
@@ -489,6 +491,24 @@ permission, and the alert kept every later UI test on that Simulator from starti
 `HONEYDO_ANIMATIONS=0` turns UIKit's animations off, since XCTest can
 [lose count of them](https://github.com/jubishop/groceries/blob/main/docs/ios-app.md#toolchain-notes)
 and then wait a minute at each step.
+
+## Screenshots
+
+`bin/screenshots` remakes every picture in `docs/screenshots/`, which the
+[README](../README.md) and
+[Honeydo's page](https://artisanalsoftware.com/honeydo) on Artisanal Software show.
+It takes them from Honeydo Dev in a Simulator that it makes and deletes, with the
+`showcase` server and a fixed time, and shrinks them for the web. Run it after
+changing a screen that they show, look at each new picture, and commit them. The
+website keeps copies of its own, which its
+[content page](https://github.com/jubishop/artisanalsoftware.com/blob/main/docs/honeydo-content.md#screenshots)
+says how to update.
+
+`ios/HoneydoUITests/ScreenshotTests.swift` takes them, under the
+`Screenshots` test plan, so the checks compile it but don't run it. To add a
+picture, call `capture` there with its name. The tasks are in HoneydoKit's
+`ShowcaseTasks`; keep them made up, with nobody's real name, contact details, or
+tasks.
 
 ## Run the Dev app
 

@@ -551,9 +551,16 @@ held. So putting it back takes one field, whichever phone does it.
   and name nobody. A build from before it shows a task again once it is put back.
 - **Its photo** stays on the server and on each phone that has it. A phone that
   lacks it fetches it only once the task is put back.
+- **An erased task stays erased.** `bin/erase-test-tasks`
+  [erases a deleted test task](development-workflow.md#trying-a-release-build-against-production):
+  it deletes the record from the server and leaves a removal in each feed that
+  carried it. A phone that pushes its copy anyway, such as one that updates to a
+  build with a new field before it pulls the removal, has the server store nothing
+  and gets the removal. Only restoring a backup from before brings the task back.
 
-**Rejected:** deleting the record or its photo once the 30 days are over. A phone
-that was off meanwhile could send the task again, and records take little room.
+**Rejected:** deleting the record or its photo once the 30 days are over. Records
+take little room, and when this was decided, a phone that was off meanwhile could
+send the task again.
 
 ## What each phone receives — 2026-12-25
 
@@ -917,6 +924,8 @@ behavior, stored data, and wire format unchanged.
   changed or not, that the pusher's feed doesn't carry: that feed gets its
   removal, unless it already holds one numbered after the cursor the push sent,
   or holds one at all when the push sent no cursor.
+  A push of an [erased](#deleted-tasks--2026-12-26) record isn't stored, and the
+  pusher's feed gets the removal in the same way.
 - **The cursor** stays `<feed ID>:<number>` and opaque to the phone. The
   request's member, never the cursor, chooses the feed. A cursor with another
   feed's ID, or past that feed's `head`, gets 410, on a pull and a push alike.

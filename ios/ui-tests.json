@@ -18,15 +18,19 @@
     ],
     "ChecklistTests": [
       "ios/Honeydo/ChecklistViews.swift",
+      "ios/Honeydo/ListView.swift",
+      "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ChecklistForm.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Checklists.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift"
     ],
     "ChecklistFormTests": [
       "ios/Honeydo/ChecklistViews.swift",
       "ios/Honeydo/KeyboardSafety.swift",
       "ios/Honeydo/TaskFormView.swift",
+      "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ChecklistForm.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Checklists.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift"
@@ -86,11 +90,15 @@
       "shared/Sources/HoneydoSync/Person.swift"
     ],
     "NoteTests": [
+      "ios/Honeydo/KeyboardSafety.swift",
       "ios/Honeydo/NoteField.swift",
+      "ios/Honeydo/TaskFormView.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
-      "ios/HoneydoKit/Sources/HoneydoKit/NoteLinks.swift"
+      "ios/HoneydoKit/Sources/HoneydoKit/NoteLinks.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift"
     ],
     "NotificationTests": [
+      "ios/Honeydo/HoneydoApp.swift",
       "ios/Honeydo/ListView.swift",
       "ios/Honeydo/SystemNotifications.swift",
       "ios/Honeydo/TaskFormView.swift",
@@ -99,6 +107,7 @@
       "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Notification*",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "shared/Sources/HoneydoSync/Push.swift"
     ],
@@ -138,6 +147,7 @@
       "ios/HoneydoKit/Sources/HoneydoKit/PhotoPreparation.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/SamplePicture.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskPhotos.swift"
     ],
     "PrivateTests": [
@@ -188,6 +198,8 @@
       "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Repeat*",
       "ios/HoneydoKit/Sources/HoneydoKit/SkipQuestion.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskHistory.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift",
       "shared/Sources/HoneydoSync/Day.swift",
@@ -228,6 +240,7 @@
       "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Due.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift",
       "shared/Sources/HoneydoSync/Day.swift",
@@ -253,7 +266,9 @@
       "ios/Honeydo/NoteField.swift",
       "ios/Honeydo/ProjectView.swift",
       "ios/Honeydo/TaskRows.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/ChecklistForm.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Move.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/NoteLinks.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/PersonNames.swift",

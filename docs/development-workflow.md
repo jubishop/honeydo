@@ -28,11 +28,12 @@ it before running `direnv allow`; search does not need it.
 Follow the [check schedule](foundation/engineering-policy.md#checks).
 `bin/check --full` runs the foundation checks, then `bin/check-application`,
 which tests `bin/erase-test-tasks` and how `bin/screenshots` stops and, on a Mac
-with Xcode, runs `bin/check-ios --reuse`, the [Swift checks](#swift-checks).
-Elsewhere it runs only the [shared package](#shared-package)'s and the
-[server](#server)'s tests after that. Hosted CI's `repository` job does so on
-Linux, in the `swift:latest` container, so it doesn't check the formatting, the
-app, or the [harness](#harness). Its `release` job builds and smoke tests the
+with Xcode, runs `bin/check-ios --landing --reuse`, the
+[Swift checks](#swift-checks). Elsewhere it runs only the
+[shared package](#shared-package)'s and the [server](#server)'s tests after
+that. Hosted CI's `repository` job does so on Linux, in the `swift:latest`
+container, so it doesn't check the formatting, the app, or the
+[harness](#harness). Its `release` job builds and smoke tests the
 server's [static binary](#static-binary), and its `check` job passes only when both
 others do, before a push to `main` [deploys](#deployment).
 
@@ -48,15 +49,27 @@ Swift part of Honeydo under the settings in `.project-starter.json`:
 3. A Release build of the app for the Simulator.
 4. The `Honeydo` test plan, which runs HoneydoKit's tests again on iOS, the
    hosted tests, and the UI tests, in an iPhone Simulator that it creates and
-   deletes afterward.
+   deletes afterward. With `--landing`, only the UI tests run that the map below
+   selects for the change since `origin/main`.
+
+[`ios/ui-tests.json`](../ios/ui-tests.json) maps each UI test class to files, as
+[landing checks](ios-app/README.md#landing-checks) describes. A file selects only
+the few classes that test it most directly, not every class that passes through
+it or asserts text it holds, and a file that most changes touch, such as
+`ListModel.swift`, selects at most about a quarter of the UI tests' time. So a
+landing can miss a UI bug elsewhere, a cost the owner accepted on 2026-12-29: a
+TestFlight release first runs `bin/check-ios` alone, which runs every UI test. A
+pair the map leaves out is therefore no defect. When a change does break a class
+that its files don't select, add them to that class's entry. A new class needs
+its entry there.
 
 A pass is recorded for the committed files that `checkedPaths` names, those
 folders and the [`app-sync` bundle](app-sync/README.md)'s packages except their
 Markdown, and for the `.swift-format` and AppTelemetry code that Project Starter
-syncs, and lasts seven days. `bin/check-ios --reuse` skips a check that has
+syncs, and lasts seven days. `--reuse` skips a check that has
 passed, and `bin/pre-push-application` refuses a push from a Mac that changes
 those files without a recorded pass, so run `bin/check --full` or
-`bin/check-ios` first. Evidence from the last three runs is in
+`bin/check-ios --landing` first. Evidence from the last three runs is in
 `.build/xcode/check/`.
 
 At most two such checks run on the primary Mac at once, across every repository

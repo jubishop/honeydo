@@ -60,6 +60,24 @@ final class RepeatTests: XCTestCase {
     XCTAssertFalse(later.buttons["Recently Deleted (1)"].exists)
   }
 
+  // A project's form has Skip too, and the audit misreads a task's form wherever that shows, since its
+  // Schedule row makes it longer.
+  @MainActor
+  func testAProjectsFormShowsSkip() throws {
+    let app = XCUIApplication.honeydo(now: try XCTUnwrap(tuesdayNoon.date))
+    app.choose("Alex")
+    app.startTask("Open the cabin")
+    app.buttons["Project"].tap()
+    app.repeatTask("After it's done")
+    app.finishForm("Add")
+    app.openProject("Open the cabin")
+    app.buttons["Edit Project"].tap()
+    app.reveal(app.buttons["Skip"])
+    // This leaves the form's last row, which the audit misreads, just below the screen.
+    app.scroll(app.buttons["Skip"], to: 860)
+    try app.auditRepeat()
+  }
+
   // The task's form tells each time it was done, and skips a turn, which adds nothing to that. Deleting the
   // task takes the history along, and putting it back brings that back.
   @MainActor
@@ -69,13 +87,6 @@ final class RepeatTests: XCTestCase {
     app.startTask("Water the plants")
     app.repeatTask("After it's done")
     app.finishForm("Add")
-    app.edit("Water the plants")
-    app.reveal(app.buttons["Skip"])
-    // This leaves Delete Task, which the audit misreads as the form's last row, just below the screen. It
-    // misreads a form with a history even there.
-    app.scroll(app.buttons["Skip"], to: 862)
-    try app.auditRepeat()
-    app.finishForm("Cancel")
 
     let complete = app.buttons["Complete Water the plants"]
     XCTAssertTrue(complete.waitForExistence(timeout: 10))
@@ -311,10 +322,11 @@ extension XCUIApplication {
   @MainActor
   fileprivate func auditRepeat() throws {
     let below = [
-      "Date", "Every", "After", "If one is missed", "Keep it overdue", "Move to the new date",
-      "Do every one", "Remove", "Add Date", "Notify", "When it starts",
+      "Date", "Every", "After", "Schedule", "This task", "If one is missed", "Keep it overdue",
+      "Move to the new date", "Do every one", "Remove", "Add Date", "Notify", "When it starts",
       "Add a start time to use this.", "When it's due", "Add a due time to use this.",
-      "At another time", "Private", "Sam can't see a private task.", "Skip", "Delete Task",
+      "At another time", "Private", "Sam can't see a private task.",
+      "Sam can't see a private project.", "Skip", "Delete Task",
     ]
     // The summary, the dates, and the interval, such as "3 years".
     let words = staticTexts.allElementsBoundByIndex.map(\.label)

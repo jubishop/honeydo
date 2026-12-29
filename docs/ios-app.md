@@ -600,12 +600,13 @@ Honeydo's own tests showed more, in the iOS 27.3 Simulator, the first on
     the last switches there. While any of that row shows, the smallest text size moves
     it off the screen, and the check then records it as clipped every time but
     reports it only sometimes, often naming no element (2026-12-27).
-  - A repeating task's form has Skip above Delete Task. On one's own list, it read
-    right in all 11 audits with the middle of Skip 853 to 868 points down the
-    874-point screen, which leaves Delete Task just below that, and wrong in all 4
-    with Skip higher up. With a History row, or on the other person's list, it read
-    wrong at 853 to 862 too. So `RepeatTests.swift` audits it on one's own list
-    before the task has a history (2026-12-29).
+  - A repeating task's form has Skip above Delete Task, and reads wrong wherever Skip
+    shows, 842 to 868 points down the 874-point screen, now that a Schedule row makes
+    it longer. A project's form, which lacks that row, read right in all 4 audits with
+    the middle of Skip 842 to 867 points down, which leaves its last row just below
+    the screen, so `RepeatTests.swift` audits Skip there. That is on one's own list,
+    before the project has a history: with a History row, or on the other person's
+    list, a form that read right on one's own didn't (2026-12-29).
   - The checks can also leave the form up to 45 points from where a test scrolled it,
     so a height counts by what three runs from there read. A template's form with both
     dates on reads right with Due Date scrolled to 320 to 365, and one that schedules

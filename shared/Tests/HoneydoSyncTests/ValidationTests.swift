@@ -211,6 +211,7 @@ struct ValidationTests {
       ("turnChecks", turnChecks(["done": .string("2026-12-25")])),
       ("turnChecks", turnChecks(["completedBy": stranger])),
       ("turnChecks", turnChecks(["checked": .array([.integer(5)])])),
+      ("turnChecks", .object(["turns": .array([]), "passed": .array([.integer(5)])])),
       ("deletedTasks", .null), ("deletedTasks", .array([owner, owner])),
       ("checklist", .null), ("checklist", checklist(["done": .string("yes")])),
       ("completedBy", .null),

@@ -482,10 +482,10 @@ For templates:
   into. One made from a task that repeats by itself leaves that out, as the form says
   before saving.
 - **A row of its form** for each entry and template that schedules it opens that, to
-  change its pick.
+  change its pick. With changes yet to be saved, the form asks before it closes.
 - **Nothing in it can be checked off,** its checklist and a project's tasks included. It
   notifies nobody and isn't in the badge. A project's opens as a project does, to change
-  its tasks.
+  its tasks. One deleted from it is in Recently Deleted while the template lasts.
 - **Before one ends,** because someone deletes the last entry that leads to it, changes
   its pick, or puts it into a project, the question or the form names it, such as "The
   template for Clean the bathroom goes with it."
@@ -511,7 +511,8 @@ For private tasks:
 - **A chain is private as a whole.** Only private tasks are offered to a private one, and
   only visible ones to a visible one. Hiding or showing one does the same to all that
   picks link it to, as the form says before saving. None can be hidden while one of them
-  can't be, such as one on the other person's list.
+  can't be, such as one on the other person's list. A task that was just picked is no part
+  of it yet, so the form saves only once both are private or both visible.
 
 **Why:** The owner has two routines that alternate with a few days between them, and a
 repeat could only bring back the task that was checked off. A visible task that

@@ -93,6 +93,17 @@ task. The agent chose how on 2026-12-26, for
   "Repeats". In Completed it says the day it was last done, and by whom as other
   tasks do. Its circle puts that back, and it has no swipe, since the task itself
   is in another group.
+- **The Schedule row** of "After it's done" pushes the list to pick from, with a search
+  at its top. Picking goes back to the form, whose words beneath Repeat then say what
+  comes and where the chain ends (agent, 2026-12-29, as are the next two, for
+  [jubishop/honeydo#105](https://github.com/jubishop/honeydo/issues/105)).
+- **A template's row** in Upcoming has a dashed circle, which VoiceOver passes over, and
+  says "Template" to it. A tap opens the template's form, or its tasks for a project's.
+  It has no swipe. Its form's days are wheels, such as "That day" or "2 days after",
+  since it has no dates to show on a calendar.
+- **Comes Again** in an entry's form opens its template, and a row of the template's form
+  opens each task or template that schedules it. The other form takes the place of the
+  one that is open, which asks first if it has changes.
 - **History,** a row in the task's form, opens each time it was done, the latest
   first, and each turn left unfinished with something checked. A tap on an entry
   with items unfolds them, as VoiceOver's double tap does. VoiceOver reads its day,
@@ -300,6 +311,26 @@ out every date.
   [sync design](sync-design.md#what-was-checked-off--2026-12-27) describes.
 - **`RepeatForm.swift`** holds what the form's Repeat section does, and
   `RepeatText.swift` its words.
+
+## Tasks that schedule another
+
+The [sync design](sync-design.md#templates-and-entries--2026-12-29) says what a template
+and its entries hold and what each action writes. The shared package's `Pick` and
+`TemplateDates` work out every date.
+
+- **`Chains`** has every entry and template that the phone holds, and works out which
+  templates last, what each schedules, and when each could come next.
+- **`TaskRelations.swift`** works out from those what a list says of its tasks: which
+  come again, what schedules each template, and the rows of Upcoming in order. It does
+  no work while there are no templates.
+- **`Templates.swift`** makes a template from a task and an entry from a template, and
+  `Entries.swift` completes, skips, deletes, and puts back entries.
+- **`ChainPrivacy.swift`** hides and shows all that picks link. `AppModel` settles what
+  two phones' edits left partly hidden, and makes the entry of a check-off that made none,
+  whenever the database gets either.
+- **`ScheduleForm.swift`** holds what the form's Schedule row, its list, and a template's
+  dates do. A template's `TaskItem` and `TaskDraft` have dates as if its wait ended on
+  `Day.that`, so the form works with them as with a task's.
 
 ## Projects
 

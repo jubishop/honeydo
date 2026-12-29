@@ -390,7 +390,8 @@ other than `notifyNow`, and `deleted` and `deletedBy` for a project's tasks.
 **The entries of one task** are those whose `template` names its template, and the task
 that this was made from, whose `template` nobody ever wrote. A task in a project is
 none. Completed and [History](product-brief.md#a-task-that-schedules-another--2026-12-28)
-go by them. Which was made last is told by the clock of `template`.
+go by them. Which was made last is told by the clock of `template`. One that goes into a
+project gets `template: null`, so taken out again, it is a task of its own.
 
 **What is made comes before what people do.** A new entry's fields, and those of a
 template that the phone knows of no other version of, have clocks of time 0, below
@@ -403,6 +404,8 @@ every person's edit, with the time of the check-off or pick as their counter. So
   follows from the first.
 - **"Changed since"** means that a field has a later clock than that, other than
   `position`, `template`, and those that say who may see it.
+- **The server** takes the counter for the time that such a field was written, so an entry
+  reminds nobody of a time from before the check-off.
 
 **Whether a template lasts** is worked out from the records and written nowhere. It does
 while some entry that is neither completed nor deleted leads to it by picks, directly
@@ -432,7 +435,9 @@ included.
 - **When two phones' edits leave them apart,** as when one checks off an entry while
   another hides it, the next phone that holds both settles it. A visible one that was
   marked before the other was hidden is hidden too. One that can't be, since it is on
-  the other person's list or they assigned it, loses its pick instead. Each such write
+  the other person's list or they assigned it, loses its pick instead. So does a deleted
+  one like that when someone hides the rest, which it doesn't keep from being hidden. Each
+  settling write
   is only just later than what it replaces, as for a
   [project's copies](#projects--2026-12-28), and never shows anyone more.
 

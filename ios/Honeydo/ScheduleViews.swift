@@ -74,10 +74,10 @@ struct ScheduleView: View {
       }
       .contentShape(.rect)
     }
-    .accessibilityElement(children: .ignore)
+    .accessibilityIdentifier("choice")
     .accessibilityLabel(title)
     .accessibilityValue(detail)
-    .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
+    .accessibilityAddTraits(isPicked ? .isSelected : [])
   }
 }
 
@@ -140,11 +140,9 @@ private struct LinkedTaskRow: View {
       }
       .contentShape(.rect)
     }
-    .accessibilityElement(children: .ignore)
     .accessibilityLabel(title)
     .accessibilityValue(detail ?? "")
     .accessibilityHint("Opens the \(kind.lowercased()).")
-    .accessibilityAddTraits(.isButton)
   }
 }
 

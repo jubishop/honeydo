@@ -64,17 +64,15 @@ struct TaskFormView: View {
           if let assigner = model.assigner { detail("From", assigner) }
           HistoryRow(model: model)
         } footer: {
-          VStack(alignment: .leading, spacing: 8) {
-            if model.becomesVisible {
-              Text("\(model.otherName) can see this project, so they will see this task too.")
-            }
-            if !showsPrivate, let words = model.linkedPrivacy { Text(words) }
+          FormFooter(
+            notes: [
+              model.becomesVisible
+                ? "\(model.otherName) can see this project, so they will see this task too." : nil,
+              showsPrivate ? nil : model.linkedPrivacy,
+            ],
             // In a project, nothing else says so.
-            if model.isInProject, let warning = model.scheduleWarning {
-              Text(warning).foregroundStyle(.danger)
-            }
-          }
-          .foregroundStyle(.muted)
+            warning: model.isInProject ? model.scheduleWarning : nil
+          )
         }
         LinkedTasksSection(model: model)
         if !model.draft.isProject { ChecklistSection(model: model) { scroll.scrollTo($0) } }
@@ -97,11 +95,11 @@ struct TaskFormView: View {
           Section {
             Toggle("Private", isOn: $model.draft.isPrivate).disabled(!model.canBePrivate)
           } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-              Text("\(model.otherName) can't see a private \(kind.lowercased()).")
-              if let words = model.linkedPrivacy { Text(words) }
-            }
-            .foregroundStyle(.muted)
+            FormFooter(
+              notes: [
+                "\(model.otherName) can't see a private \(kind.lowercased()).", model.linkedPrivacy,
+              ]
+            )
           }
         }
         if model.canDelete {

@@ -25,10 +25,7 @@ struct RepeatSection: View {
     } header: {
       Text("Repeat").foregroundStyle(.muted)
     } footer: {
-      VStack(alignment: .leading, spacing: 8) {
-        if let summary = model.repeatSummary { Text(summary).foregroundStyle(.muted) }
-        if let warning = model.scheduleWarning { Text(warning).foregroundStyle(.danger) }
-      }
+      FormFooter(notes: [model.repeatSummary], warning: model.scheduleWarning)
     }
   }
 

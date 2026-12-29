@@ -13,6 +13,22 @@ enum FormPicker {
   case notifyTime
 }
 
+// What a section of the form says beneath it: each note that there is, and then a warning.
+struct FormFooter: View {
+  let notes: [String?]
+  var warning: String?
+
+  var body: some View {
+    let notes = notes.compactMap(\.self)
+    if !notes.isEmpty || warning != nil {
+      VStack(alignment: .leading, spacing: 8) {
+        ForEach(notes, id: \.self) { Text($0).foregroundStyle(.muted) }
+        if let warning { Text(warning).foregroundStyle(.danger) }
+      }
+    }
+  }
+}
+
 // A menu of choices or, once the text is large, a row of the form for each beneath the label, since a
 // menu's button keeps to one line and would cut a long choice short.
 struct ChoicePicker<Choice: Hashable, Choices: View>: View {

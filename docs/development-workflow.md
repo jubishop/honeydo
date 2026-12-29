@@ -27,14 +27,14 @@ it before running `direnv allow`; search does not need it.
 
 Follow the [check schedule](foundation/engineering-policy.md#checks).
 `bin/check --full` runs the foundation checks, then `bin/check-application`,
-which tests `bin/erase-test-tasks` and, on a Mac with Xcode, runs
-`bin/check-ios --reuse`, the [Swift checks](#swift-checks). Elsewhere it runs
-only the [shared package](#shared-package)'s and the [server](#server)'s tests
-after that. Hosted CI's `repository` job does so on Linux, in the `swift:latest`
-container, so it doesn't check the formatting, the app, or the
-[harness](#harness). Its `release` job builds and smoke tests the server's
-[static binary](#static-binary), and its `check` job passes only when both others
-do, before a push to `main` [deploys](#deployment).
+which tests `bin/erase-test-tasks` and how `bin/screenshots` stops and, on a Mac
+with Xcode, runs `bin/check-ios --reuse`, the [Swift checks](#swift-checks).
+Elsewhere it runs only the [shared package](#shared-package)'s and the
+[server](#server)'s tests after that. Hosted CI's `repository` job does so on
+Linux, in the `swift:latest` container, so it doesn't check the formatting, the
+app, or the [harness](#harness). Its `release` job builds and smoke tests the
+server's [static binary](#static-binary), and its `check` job passes only when both
+others do, before a push to `main` [deploys](#deployment).
 
 ### Swift checks
 

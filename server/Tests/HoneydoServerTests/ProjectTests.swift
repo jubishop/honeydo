@@ -306,4 +306,154 @@ struct ProjectTests {
       }
     }
   }
+
+  private static let daily = RepeatRule(
+    every: 1,
+    .schedule(.any, missed: .move),
+    zone: "America/Los_Angeles"
+  )
+
+  // Ann assigns Ben a daily project and a task in it, and hears when he does the task.
+  private static func assignDaily(_ garden: UUID, _ dig: UUID, by ann: Phone) async throws {
+    try await ann.assign(
+      garden,
+      "Garden",
+      to: .second,
+      at: noon,
+      project.merging([.due: .string("2026-12-25"), .repeats: daily.value]) { $1 }
+    )
+    try await ann.assign(
+      dig,
+      "Dig",
+      to: .second,
+      at: noon,
+      [.project: .id(garden), .notifyWhenDone: .bool(true)]
+    )
+  }
+
+  // What finishing the project writes on a task in it that a person completed, after the turns there were before.
+  private static func finish(
+    at time: Int,
+    completed: (time: Int, person: Person),
+    after turns: TurnChecks = TurnChecks()
+  ) -> [FieldName: FieldValue] {
+    var checks = turns
+    checks.add(time, completedAt: completed.time, completer: completed.person, checked: [])
+    return [.completedAt: .null, .turnChecks: checks.value]
+  }
+
+  // Each turn done keeps one completion, and only the last ten are kept, so there are never more of them than
+  // before. His phone had no connection as he did both.
+  @Test func eachTurnFinishedInTheSyncThatCompletesItTellsOnce() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        try await Self.assignDaily(garden, dig, by: run.ann)
+        var checks = TurnChecks()
+        for turn in 1...12 {
+          run.advance(by: hour)
+          let time = noon + turn * hour
+          let done = (time: time, person: turn == 12 ? Person.owner : .second)
+          let values = Self.finish(at: time + 1, completed: done, after: checks)
+          checks = try #require(values[.turnChecks].flatMap(TurnChecks.init))
+          try await run.ben.edit(dig, at: time + 1, values)
+          // Ann did the last one herself.
+          let told = try await run.pushes().compactMap(\.title)
+          #expect(told == (turn == 12 ? [] : ["Ben finished a task"]))
+        }
+      }
+    }
+  }
+
+  // What tells that the turn that Ann heard of has ended, by when Ben did the task again.
+  enum End: CaseIterable { case finished, skipped, movedOn }
+
+  // His phone sends the project before the task, with the dates it has by now.
+  @Test(arguments: End.allCases)
+  func aTaskDoneAgainOnceItsTurnEndedTellsAgain(end: End) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        try await Self.assignDaily(garden, dig, by: run.ann)
+        try await run.ben.complete(dig, at: noon + 1)
+        #expect(try await run.pushes().compactMap(\.title) == ["Ben finished a task"])
+        run.advance(by: 24 * hour)
+        let again = noon + 24 * hour
+        var values: [FieldName: FieldValue] = [
+          .completedAt: .integer(again), .completedBy: .id(Person.second.id),
+        ]
+        switch end {
+        case .finished:
+          // He finished it again since.
+          try await run.ben.edit(garden, at: again + 1, [.due: .string("2026-12-27")])
+          values[.turnChecks] =
+            Self.finish(at: noon + 2, completed: (noon + 1, .second))[.turnChecks]
+        case .skipped:
+          try await run.ben.edit(garden, at: noon + 2, [.due: .string("2026-12-26")])
+        case .movedOn:
+          var history = ItemHistory()
+          let day = try #require(Day("2026-12-25"))
+          history.add(.missed(day), [ItemHistory.Item(text: "Dig", isChecked: true)])
+          try await run.ben.edit(
+            garden,
+            at: again + 1,
+            [.due: .string("2026-12-31"), .itemHistory: history.value]
+          )
+        }
+        try await run.ben.edit(dig, at: again, values)
+        #expect(try await run.pushes().compactMap(\.title) == ["Ben finished a task"])
+      }
+    }
+  }
+
+  // Another phone of Ben's, which hadn't heard that he did it, completes it too, and then finishes the project
+  // or gives it a new date.
+  @Test(arguments: [false, true])
+  func aTaskDoneTwiceInOneTurnTellsOnce(isFinished: Bool) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        try await Self.assignDaily(garden, dig, by: run.ann)
+        try await run.ben.complete(dig, at: noon + 1)
+        #expect(try await run.pushes().compactMap(\.title) == ["Ben finished a task"])
+        try await run.ben.edit(garden, at: noon + 3, [.due: .string("2026-12-26")])
+        if isFinished {
+          let values = Self.finish(at: noon + 3, completed: (noon + 2, .second))
+          try await run.ben.edit(dig, at: noon + 3, values)
+        } else {
+          try await run.ben.complete(dig, at: noon + 2)
+        }
+        #expect(try await run.pushes().compactMap(\.title).isEmpty)
+      }
+    }
+  }
+
+  // Without Apple's settings, it waits. Finishing the project leaves it, and putting the task back drops it.
+  @Test(arguments: [false, true])
+  func finishingAProjectLeavesWhatWaitsToBeSent(isPutBack: Bool) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session(hasKey: false) { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        try await Self.assignDaily(garden, dig, by: run.ann)
+        try await run.ben.complete(dig, at: noon + 1)
+        let values = Self.finish(at: noon + 2, completed: (noon + 1, .second))
+        try await run.ben.edit(dig, at: noon + 2, values)
+        if isPutBack {
+          try await run.ben.edit(
+            dig,
+            at: noon + 3,
+            [.completedAt: .null, .turnChecks: TurnChecks().value]
+          )
+        }
+      }
+      try await household.session { run in
+        let told = try await run.pushes().compactMap(\.title)
+        #expect(told == (isPutBack ? [] : ["Ben finished a task"]))
+      }
+    }
+  }
 }

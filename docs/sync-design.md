@@ -703,7 +703,7 @@ took the push.
 | Chosen | At `notifyAt` | The same person |
 | Snoozed | At `snoozedUntil` | The same person |
 | Assigned | At once, when a push brings a new assignment with `notifyNow` on | The same person |
-| Done | At once, when a push completes an assigned task, or adds to its history, with `notifyWhenDone` on, unless `completedBy` says that its assigner did it | `assignedBy` |
+| Done | At once, when a push completes an assigned task, or adds to its history or `turnChecks`, with `notifyWhenDone` on, unless `completedBy` says that its assigner did it | `assignedBy` |
 
 - **Moving and canceling:** a changed time replaces the waiting notification.
   Completing or deleting the task drops what waits, and moving it to the other list
@@ -733,10 +733,29 @@ took the push.
 - **"Done" comes once for each time done.** A push tells of it when the task has
   been done more times than before, by a write since it was assigned. So moving an
   older build's `completedAt` into the history tells nobody again. Nor does putting
-  a repeating project back, which gives its tasks back what completed them. A task in
-  one that is done again after a missed turn made way, which clears nothing, counts
-  as done once more. Both hold for a task that has left the project by the time the
-  server hears.
+  a repeating project back, which gives its tasks back what completed them.
+- **A task in a repeating project** counts as done once more when it has a completion
+  from after the last write to `completedAt` that the server knew of and, if that
+  write completed it, from a later turn. When the same push finishes the project,
+  which clears `completedAt`, `turnChecks` still has it. A later turn began since that
+  write if `turnChecks` has a turn done since, if the project's dates were written
+  since, or if a missed turn made way since, by those dates or, once they are newer,
+  by the missed turns in `itemHistory`. So one done twice in a turn, as on two phones,
+  counts once. Nor does a completion count again when a phone that hasn't heard that
+  someone took it back finishes the project with it.
+- **Told to nobody:** [#114](https://github.com/jubishop/honeydo/issues/114) tracks
+  each of these.
+  - What was done in a turn that made way or was skipped before the phone synced, as
+    nothing says who did it.
+  - What was done again, when nothing says that a turn ended in between: one that made
+    way, once the project no longer repeats that way, or one that was skipped, once the
+    project's dates are newer. So too when the push brings the task before the
+    project's new dates, as it does when its first edit skips the turn or unchecks the
+    task, unless `turnChecks` or the old dates tell of the turn's end.
+  - What was done before the other person's phone, which hadn't heard, finished the
+    project and synced first, since that cleared the task later.
+- **A task that left its project** by the time the server hears counts as it would
+  there, both when the project gave it back a completion and when it was done again.
 - **Waking:** the sender sleeps until the next time in either table, the next
   midnight on any registered phone, or a commit.
 

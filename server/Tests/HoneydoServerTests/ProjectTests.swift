@@ -98,6 +98,98 @@ struct ProjectTests {
     }
   }
 
+  // What taking a task out of a project writes when it stays on the same person's list, and assigned.
+  private static let takenOut: [FieldName: FieldValue] = [
+    .project: .null, .list: .id(Person.second.id), .position: .string("5"),
+  ]
+
+  // Ann assigns Ben a task in his project, and either of them takes it out, she also before her phone syncs.
+  @Test(arguments: [(Person.owner, false), (.owner, true), (.second, false)])
+  func takingATaskOutAssignsNothing(by person: Person, isHeardAtOnce: Bool) async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        try await run.ben.add(garden, "Garden", at: noon, Self.project)
+        let assignment: [FieldName: FieldValue] = [
+          .project: .id(garden), .notifyNow: .bool(true),
+        ]
+        let assigned = ["Ben: Ann assigned you a task / Dig (0)"]
+        let phone = person == .owner ? run.ann : run.ben
+        if isHeardAtOnce {
+          try await run.ann.assign(
+            dig,
+            "Dig",
+            to: .second,
+            at: noon + 1,
+            assignment,
+            then: phone.write(dig, at: noon + 2, Self.takenOut)
+          )
+          try await run.expectSent(assigned)
+        } else {
+          try await run.ann.assign(dig, "Dig", to: .second, at: noon + 1, assignment)
+          try await run.expectSent(assigned)
+          try await phone.edit(dig, at: noon + 2, Self.takenOut)
+          try await run.expectSent([])
+        }
+        // Assigned anew, it says so again.
+        try await run.ann.take(dig, at: noon + 3)
+        try await run.ann.assign(dig, nil, to: .second, at: noon + 4, [.notifyNow: .bool(true)])
+        try await run.expectSent(assigned)
+      }
+    }
+  }
+
+  // Ben's phone, which had no connection, sends what he did before then.
+  @Test func aTaskDoneBeforeItWasTakenOutTellsItsAssigner() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        try await run.ben.add(garden, "Garden", at: noon, Self.project)
+        try await run.ann.assign(
+          dig,
+          "Dig",
+          to: .second,
+          at: noon + 1,
+          [.project: .id(garden), .notifyWhenDone: .bool(true)]
+        )
+        try await run.ann.edit(dig, at: noon + 3, Self.takenOut)
+        try await run.ben.complete(dig, at: noon + 2)
+        try await run.expectSent(["Ann: Ben finished a task / Dig (0)"])
+      }
+    }
+  }
+
+  // Without Apple's settings, both wait.
+  @Test func takingATaskOutLeavesWhatWaitsToBeSent() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session(hasKey: false) { run in
+        try await run.register()
+        let (garden, dig, weed) = (UUID(), UUID(), UUID())
+        try await run.ben.add(garden, "Garden", at: noon, Self.project)
+        for (task, title, notify) in [
+          (dig, "Dig", FieldName.notifyNow), (weed, "Weed", .notifyWhenDone),
+        ] {
+          try await run.ann.assign(
+            task,
+            title,
+            to: .second,
+            at: noon + 1,
+            [.project: .id(garden), notify: .bool(true)]
+          )
+        }
+        try await run.ben.complete(weed, at: noon + 2)
+        for task in [dig, weed] { try await run.ann.edit(task, at: noon + 3, Self.takenOut) }
+      }
+      try await household.session { run in
+        try await run.expectSent([
+          "Ann: Ben finished a task / Weed (0)", "Ben: Ann assigned you a task / Dig (0)",
+        ])
+      }
+    }
+  }
+
   // The turn that it was done in makes way for the next with no write to clear it. Doing it twice in one turn,
   // or keeping what completed it, isn't doing it again.
   @Test func aTaskDoneAgainInALaterTurnTellsAgain() async throws {

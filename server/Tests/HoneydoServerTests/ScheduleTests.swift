@@ -349,7 +349,7 @@ struct ScheduleTests {
     [
       .list: .id(Person.owner.id), .assignedBy: .id(Person.second.id),
       .notifyWhenStarts: .bool(false), .notifyWhenDue: .bool(false), .notifyAt: .null,
-      .notifyWhenDone: .bool(false),
+      .notifyNow: .bool(false), .notifyWhenDone: .bool(false),
     ],
   ]
 

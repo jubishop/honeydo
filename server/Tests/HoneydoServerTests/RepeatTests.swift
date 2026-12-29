@@ -554,7 +554,7 @@ struct RepeatTests {
           at: noon,
           [
             .list: .id(Person.second.id), .assignedBy: .id(Person.owner.id),
-            .notifyWhenDone: .bool(true),
+            .notifyNow: .bool(false), .notifyWhenDone: .bool(true),
           ]
         )
         record.fields.merge(assigned.fields) { $1 }

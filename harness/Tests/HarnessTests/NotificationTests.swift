@@ -183,6 +183,63 @@ struct NotificationTests {
     }
   }
 
+  // Ann assigns Ben a task in his project, and either of them takes it out, she also before her phone syncs.
+  @Test(arguments: [(Person.owner, false), (.owner, true), (.second, true)])
+  func takingATaskOutOfAProjectAssignsNothing(by person: Person, isHeardFirst: Bool) async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await Self.assignInAProject(by: ann, to: ben, on: run.server) { $0.notifyNow = true }
+      let assigned = ["Ben: Ann assigned you a task"]
+      if isHeardFirst {
+        #expect(try await run.server.settle(ann, ben) == [])
+        #expect(try await run.heard() == assigned)
+      }
+      let phone = person == .owner ? ann : ben
+      phone.time.set(30)
+      try phone.edit("Dishes") { $0.project = nil }
+      #expect(try await run.server.settle(phone, person == .owner ? ben : ann) == [])
+      #expect(try await run.heard() == (isHeardFirst ? [] : assigned))
+      for phone in [ann, ben] { #expect(try phone.open(.second) == ["Dishes", "Kitchen"]) }
+    }
+  }
+
+  // Ben does it while Ann, whose phone hasn't heard, takes it out of his project.
+  @Test(arguments: [false, true])
+  func aTaskDoneBeforeItLeftItsProjectTellsItsAssigner(isBenFirst: Bool) async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await Self.assignInAProject(by: ann, to: ben, on: run.server) {
+        $0.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      ben.time.set(20)
+      try ben.complete("Dishes")
+      ann.time.set(30)
+      try ann.edit("Dishes") { $0.project = nil }
+      let order = isBenFirst ? [ben, ann] : [ann, ben]
+      #expect(try await run.server.settle(order[0], order[1]) == [])
+      #expect(try await run.heard() == [Self.done])
+      for phone in [ann, ben] { #expect(try phone.completed(.second) == ["Dishes"]) }
+    }
+  }
+
+  // Both phones have Ben's project, and only Ann's the dishes that she then adds to it.
+  private static func assignInAProject(
+    by ann: TestPhone,
+    to ben: TestPhone,
+    on server: TestServer,
+    _ change: (inout TaskDraft) -> Void
+  ) async throws {
+    try ben.add("Kitchen", to: .second) { $0.isProject = true }
+    #expect(try await server.settle(ben, ann) == [])
+    ann.time.set(10)
+    let kitchen = try ann.task("Kitchen").id
+    try ann.add("Dishes", to: .second) { draft in
+      draft.project = kitchen
+      change(&draft)
+    }
+  }
+
   // Ben's app was closed since before Ann assigned the task. He snoozes its notification without a
   // connection, and then opens the app with one.
   @MainActor

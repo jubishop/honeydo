@@ -286,7 +286,11 @@ extension Phone {
 
   // Pushes writes that the server must take.
   func edit(_ task: UUID, at time: Int, _ values: [FieldName: FieldValue]) async throws {
-    let answer = try await push(write(task, at: time, values))
+    try await send(write(task, at: time, values))
+  }
+
+  private func send(_ record: SyncRecord) async throws {
+    let answer = try await push(record)
     #expect(answer.status == .ok && answer.isEmpty, "\(answer.text)")
   }
 
@@ -301,13 +305,15 @@ extension Phone {
     try await edit(task, at: time, added.merging(values) { $1 })
   }
 
-  // Assigns a new task, or one the person holds, whose title stays the same for nil.
+  // Assigns a new task, or one the person holds, whose title stays the same for nil. A later write to it goes
+  // in the same push, as from a phone that had no connection.
   func assign(
     _ task: UUID,
     _ title: String?,
     to person: Person,
     at time: Int,
-    _ values: [FieldName: FieldValue] = [:]
+    _ values: [FieldName: FieldValue] = [:],
+    then later: SyncRecord? = nil
   ) async throws {
     var assigned: [FieldName: FieldValue] = [
       .list: .id(person.id), .assignedBy: .id(self.person.id), .markedPrivate: .bool(false),
@@ -315,7 +321,9 @@ extension Phone {
       .notifyNow: .bool(false), .notifyWhenDone: .bool(false), .snoozedUntil: .null,
     ]
     if let title { assigned[.title] = .string(title) }
-    try await edit(task, at: time, assigned.merging(values) { $1 })
+    var record = write(task, at: time, assigned.merging(values) { $1 })
+    if let later { record.fields.merge(later.fields) { $1 } }
+    try await send(record)
   }
 
   // Moves a task to the person's own list, which makes it theirs, with some of the switches it had.

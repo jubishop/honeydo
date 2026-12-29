@@ -553,7 +553,7 @@ Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
   but runs at background priority. On a busy Mac that took up to nine minutes, during
   which each move fails, and starting VoiceOver again didn't help. So
   `VoiceOverTests.swift` keeps trying its first move for 15 minutes, and gives each
-  test 35 (2026-12-28).
+  test 45 (2026-12-28).
 - **Double taps for VoiceOver:** a Simulator can lose most of them for over three
   minutes on end. When VoiceOver is slow to answer a touch, the app gets the double
   tap's first tap as a raw touch too. A button then dims but passes over VoiceOver's
@@ -570,14 +570,22 @@ Honeydo's own tests showed two more, in the iOS 27.3 Simulator, the first on
     VoiceOver's keyboard command for a press, Control-Option-Space, does nothing in
     the Simulator, though Control-Option-Right Arrow does move VoiceOver.
   - **It can press twice:** the raw touch can press too, and then VoiceOver's press
-    lands on whatever that opened. With VoiceOver paused, one double tap opened a
-    task's form and then its history. No repeat reached the row below it.
+    lands on whatever that opened: in a task's form on its history, and in a project on
+    the button for its form. With VoiceOver paused for 65 ms of every 105, this failed 1
+    of 3 runs of the checklist's test and 4 of 9 of the project's, until each test
+    closed what the second press opened.
+  - **Swipes go wrong too:** with VoiceOver paused for 85 ms of every 125, it could take
+    a swipe up, which says a row's next action, for a finger to follow, and move to
+    another row. That failed 5 of 6 runs of the checklist's test, until the tests went
+    back to the row and swiped again.
   - **What the tests do:** `doubleTap(until:_:is:)` in `VoiceOverTests.swift`
-    repeats one that changed nothing after 5 seconds, for 6 minutes, unless something
-    covers what it taps. It then fails with "VoiceOver failed to double tap". From
+    repeats one that changed nothing after 5 seconds, for 6 minutes. Where a second
+    press can open something else, the test's `recover` closure closes that. If nothing
+    lands, or something still covers what it taps, the test fails with "VoiceOver failed
+    to double tap". From
     [jubishop/project-starter#304](https://github.com/jubishop/project-starter/issues/304)
     on, `bin/check-ios` runs a test that fails in those words once more, on another
-    Simulator.
+    Simulator. `expectActions(_:of:in:)` hears a row's actions again for as long.
   - In about one launch of ten, repeating one on a text field doesn't help until
     VoiceOver starts again, so `testEditsANoteThatOffersItsLinks` starts it again
     (2026-12-27).

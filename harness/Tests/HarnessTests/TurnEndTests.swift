@@ -10,7 +10,7 @@ import Testing
 @Suite(.timeLimit(.minutes(5)))
 struct TurnEndTests {
   enum Step: Sendable {
-    case dishes, dishesUndone, dishesTakenOut
+    case dishes, dishesUndone, dishesTakenOut, dishesDeleted, dishesRestored
     case nextDay
     case finished, skipped, redated, stopped, kept
 
@@ -19,6 +19,8 @@ struct TurnEndTests {
       case .dishes: try phone.complete("Dishes")
       case .dishesUndone: try phone.household.setCompleted(phone.task("Dishes").id, false)
       case .dishesTakenOut: try phone.edit("Dishes") { $0.project = nil }
+      case .dishesDeleted: try phone.delete("Dishes")
+      case .dishesRestored: try phone.restore("Dishes")
       case .nextDay: break
       case .finished: try phone.complete("Kitchen")
       case .skipped: try phone.skip("Kitchen")
@@ -94,6 +96,8 @@ struct TurnEndTests {
     [.dishes, .nextDay, .skipped],
     [.dishes, .nextDay, .dishesTakenOut],
     [.dishes, .skipped],
+    [.dishes, .dishesDeleted, .finished, .dishesRestored],
+    [.dishes, .dishesDeleted, .skipped, .dishesRestored],
   ]
 
   // The second time counts only if something tells that a turn ended in between.
@@ -108,6 +112,7 @@ struct TurnEndTests {
     [.dishesUndone, .finished, .dishes],
     [.dishesUndone, .skipped, .dishes],
     [.dishesUndone, .nextDay, .dishes, .stopped],
+    [.dishesDeleted, .finished, .dishesRestored, .dishes],
   ]
 
   // Ann isn't told of what she did herself.
@@ -163,6 +168,26 @@ struct TurnEndTests {
           == (bens.isTold ? [NotificationTests.done] : [])
       )
       try await kitchen.expectNothingMore(puttingBackOn: run.ann)
+    }
+  }
+
+  // Ben's phone has heard from Ann's, whose clock is ahead, so until his own catches up, his edits all have the
+  // same time and only their counters tell them apart.
+  @Test(
+    arguments: [(false, [.dishes, .skipped]), (true, [.skipped, .dishes])] as [(Bool, [Step])]
+  )
+  func aTurnThatEndsWhileTheOtherClockIsAheadTellsItsAssignerOnce(
+    isHeard: Bool,
+    steps: [Step]
+  ) async throws {
+    try await withNotifiedPhones { run in
+      var kitchen = try await Kitchen(run, isHeard: isHeard)
+      run.ann.time.set(3000)
+      try run.ann.edit("Dishes") { $0.note = "The pans too" }
+      #expect(try await kitchen.heard(syncing: run.ann, run.ben) == [])
+      try kitchen.take(steps, on: run.ben)
+      #expect(try await kitchen.heard(syncing: run.ben, run.ann) == [NotificationTests.done])
+      try await kitchen.expectNothingMore(puttingBackOn: run.ben)
     }
   }
 }

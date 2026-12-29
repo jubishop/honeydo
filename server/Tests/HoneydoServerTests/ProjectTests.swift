@@ -482,4 +482,35 @@ struct ProjectTests {
       }
     }
   }
+
+  // Nobody can take back what he did in a turn that was skipped. So it waits, though Ann's phone, which hadn't
+  // heard, then finishes the project without it.
+  @Test func aTaskDoneInASkippedTurnWaitsToBeSent() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session(hasKey: false) { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        try await Self.assignDaily(garden, dig, by: run.ann)
+        var (his, hers) = (TurnChecks(), TurnChecks())
+        his.pass(noon + 2, completedAt: noon + 1, completer: .second)
+        try await run.ben.edit(
+          dig,
+          at: noon + 2,
+          [
+            .completedAt: .null, .completedBy: .id(Person.second.id), .turnChecks: his.value,
+          ]
+        )
+        hers.add(noon + 3, completedAt: nil, completer: nil, checked: [])
+        try await run.ann.edit(
+          dig,
+          at: noon + 3,
+          [.completedAt: .null, .turnChecks: hers.value]
+        )
+      }
+      try await household.session { run in
+        let told = try await run.pushes().compactMap(\.title)
+        #expect(told == ["Ben finished a task"])
+      }
+    }
+  }
 }

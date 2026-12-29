@@ -5,18 +5,32 @@ import GRDB
 import HoneydoSync
 
 extension SyncRecord {
-  // The `turnChecks` of a project's task once a turn ended by a time with nobody doing it, with who completed
-  // the task before then. They have one entry for a turn, so they stay as they are once they have it.
-  fileprivate func turnChecks(passedBy end: Int) -> TurnChecks {
+  // The `turnChecks` of a project's task once a turn ended at a time with nobody doing it, with who completed
+  // the task before this clock.
+  fileprivate func turnChecks(passedAt end: Int, before clock: SyncClock) -> TurnChecks {
     var checks = turnChecks
-    guard !checks.ended.contains(where: { $0.done >= end }) else { return checks }
-    let isBefore = fields[.completedAt].map { $0.clock.time < end } ?? false
+    let isBefore = fields[.completedAt].map { $0.clock < clock } ?? false
     checks.pass(
       end,
       completedAt: isBefore ? integer(.completedAt) : nil,
       completer: isBefore ? completer(in: .completedAt) : nil
     )
     return checks
+  }
+
+  // The same once a missed turn made way for one that began at this clock. They have one entry for a turn, so
+  // they stay as they are once they have it.
+  fileprivate func turnChecks(passedBy start: SyncClock) -> TurnChecks {
+    guard !turnChecks.ended.contains(where: { $0.done >= start.time }) else { return turnChecks }
+    return turnChecks(passedAt: start.time, before: start)
+  }
+}
+
+extension RecordEdit {
+  // The clock that a turn began at when it took over from a missed one, which every write from before then is
+  // earlier than.
+  fileprivate func clock(from start: Date) -> SyncClock {
+    SyncClock(time: start.milliseconds, counter: 0, phone: phone)
   }
 }
 
@@ -62,7 +76,7 @@ extension Household {
       items.add(.done(time), found)
       values[.itemHistory] = items.value
     }
-    for task in held.tasks { keepChecks(of: HeldTask(task, in: record), at: time, in: &edit) }
+    for task in held.allTasks { keepChecks(of: HeldTask(task, in: record), at: time, in: &edit) }
     if let completer { values[.completedBy] = .id(completer.id) }
     edit.write(.task, record.id, values)
   }
@@ -72,7 +86,7 @@ extension Household {
   private func keepChecks(of held: HeldTask, at time: Int, in edit: inout RecordEdit) {
     let date = Date(milliseconds: time)
     let (completedAt, checked) = (held.completedAt(at: date), held.checkedItems(at: date) ?? [])
-    let start = held.project?.tookOver(at: date)?.milliseconds
+    let start = held.project?.tookOver(at: date).map(edit.clock(from:))
     var checks = start.map(held.record.turnChecks(passedBy:)) ?? held.record.turnChecks
     checks.add(
       time,
@@ -83,13 +97,16 @@ extension Household {
     edit.write(.task, held.id, [.turnChecks: checks.value])
   }
 
-  // Keeps who completed a project's task in a turn that ended by a time with nobody doing it, before an edit
-  // clears or replaces that. The server may not have heard of it, and tells whoever assigned the task. One that
-  // this phone knows nobody to have completed gets an entry too, since the server may know better, and then goes
-  // by it to tell the next time from that one. The write is only just later than the one it adds to, so it loses
-  // to what another phone kept meanwhile for putting the project back. The server reads it all the same.
-  func keepPassedTurn(of task: SyncRecord, endedBy end: Int, in edit: inout RecordEdit) {
-    let checks = task.turnChecks(passedBy: end)
+  // Keeps who completed a project's task in a turn that ended with nobody doing it, before an edit clears or
+  // replaces that. The server may not have heard of it, and tells whoever assigned the task. One that this
+  // phone knows nobody to have completed gets an entry too, since the server may know better, and then goes by
+  // it to tell the next time from that one. The write is only just later than the one it adds to, so it loses to
+  // what another phone kept meanwhile for putting the project back. The server reads it all the same.
+  private func keepPassedTurn(
+    _ checks: TurnChecks,
+    of task: SyncRecord,
+    in edit: inout RecordEdit
+  ) {
     guard checks != task.turnChecks else { return }
     let last = task.fields[.turnChecks]?.clock ?? edit.zero
     let clock = SyncClock(time: last.time, counter: last.counter + 1, phone: edit.phone)
@@ -99,7 +116,8 @@ extension Household {
   // The same for a project's task that is completed again, if the turn it was done in has made way by a time.
   func keepPassedTurn(of held: HeldTask, by time: Date, in edit: inout RecordEdit) {
     guard let start = held.project?.tookOver(at: time) else { return }
-    keepPassedTurn(of: held.record, endedBy: start.milliseconds, in: &edit)
+    let checks = held.record.turnChecks(passedBy: edit.clock(from: start))
+    keepPassedTurn(checks, of: held.record, in: &edit)
   }
 
   // Takes the last time that a repeating task was done out of its history, with the items it had then, and
@@ -153,13 +171,11 @@ extension Household {
   // turn's dates. Every check from before then goes, even one that this phone hasn't heard of, and those made
   // since stay. Without it, all of them go.
   func uncheck(_ held: HeldTask, asOf start: Date? = nil, in edit: inout RecordEdit) {
-    let clock = start.map {
-      SyncClock(time: $0.milliseconds, counter: 0, phone: edit.phone)
-    }
+    let clock = start.map(edit.clock(from:))
     let isInProject = held.project != nil
     for task in held.record.isProject ? held.allTasks : [held.record] {
       if held.record.isProject || isInProject {
-        if let clock { keepPassedTurn(of: task, endedBy: clock.time, in: &edit) }
+        if let clock { keepPassedTurn(task.turnChecks(passedBy: clock), of: task, in: &edit) }
         edit.write(.task, task.id, [.completedAt: .null], clock: clock)
       }
       for item in task.items(.checklist).keys {
@@ -201,7 +217,8 @@ extension Household {
         at: Date(milliseconds: edit.now)
       )
       for task in held.allTasks {
-        keepPassedTurn(of: task, endedBy: edit.clock.time, in: &edit)
+        let checks = task.turnChecks(passedAt: edit.now, before: edit.clock)
+        keepPassedTurn(checks, of: task, in: &edit)
       }
       edit.write(.task, task.id, try moveOn(held, to: next, at: edit.now, in: &edit))
     }

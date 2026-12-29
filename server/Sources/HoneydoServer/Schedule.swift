@@ -195,8 +195,13 @@ extension SyncRecord {
 
   // When the task was done the last time that is known, or nil if it never was. The end of a project's turn
   // clears `completedAt` on its tasks, whose `turnChecks` then hold it.
-  fileprivate var lastDone: Int? {
-    ([integer(.completedAt), history.done.last] + turnChecks.ended.map(\.completedAt))
+  fileprivate var lastDone: Int? { lastDone(in: turnChecks.ended) }
+
+  // The same without what was done in a turn that was skipped or made way, which nobody can take back.
+  fileprivate var lastUndoable: Int? { lastDone(in: turnChecks.turns) }
+
+  private func lastDone(in turns: [TurnChecks.Turn]) -> Int? {
+    ([integer(.completedAt), history.done.last] + turns.map(\.completedAt))
       .compactMap(\.self).max()
   }
 
@@ -260,7 +265,7 @@ extension Transaction {
       at: now,
       restore: restore,
       isAssignment: isAssignment,
-      isPutBack: (task.lastDone ?? 0) < (before?.lastDone ?? 0)
+      isPutBack: (task.lastDone ?? 0) < (before?.lastUndoable ?? 0)
     )
     guard let person = task.id(.list), let assigner = task.assigner else { return }
     if task.isOpen, task.bool(.notifyNow), isNew(.notifyNow) {

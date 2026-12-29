@@ -514,6 +514,22 @@ struct RepeatingProjectTests {
     }
   }
 
+  // One that was deleted by the time the turn was done has what it had then too.
+  @Test func puttingBackFindsTheChecksOfADeletedTask() throws {
+    try withRoutine { household, time in
+      try household.complete("Floss")
+      let floss = try household.task("Floss").id
+      try household.delete(floss)
+      time.advance(by: 60)
+      try household.complete("Routine")
+      time.advance(by: 60)
+      try household.restore(floss)
+      #expect(try household.tasks(of: "Routine") == clear)
+      try household.complete("Routine", false)
+      #expect(try household.tasks(of: "Routine") == ["Bathe (Soap, Towel)", "Floss *", "Read"])
+    }
+  }
+
   // The turns that nobody did, by whether each still had the task done as it ended.
   private static func passed(_ title: String, in household: Household) throws -> [Bool] {
     try household.record(title).turnChecks.ended.filter { $0.checked.isEmpty }

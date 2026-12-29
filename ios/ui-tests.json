@@ -50,6 +50,7 @@
       "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/DeletionQuestion.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/Entries.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/HeldTask.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
@@ -59,6 +60,7 @@
       "shared/Sources/HoneydoSync/Turn.swift"
     ],
     "DueTests": [
+      "ios/Honeydo/FormParts.swift",
       "ios/Honeydo/KeyboardSafety.swift",
       "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskRows.swift",
@@ -143,6 +145,7 @@
       "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskRows.swift",
       "ios/Honeydo/TextColors.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/Entries.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/HeldTask.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ListModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
@@ -222,12 +225,14 @@
       "shared/Sources/HoneydoSync/Turn.swift"
     ],
     "RepeatFormTests": [
+      "ios/Honeydo/FormParts.swift",
       "ios/Honeydo/RepeatSection.swift",
       "ios/Honeydo/TaskFormView.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Repeat*",
       "shared/Sources/HoneydoSync/RepeatRule.swift"
     ],
     "LargestTextTests": [
+      "ios/Honeydo/FormParts.swift",
       "ios/Honeydo/RepeatSection.swift",
       "ios/Honeydo/TaskFormView.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/RepeatText.swift"
@@ -236,6 +241,33 @@
       "ios/Honeydo/RepeatSection.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Repeat*",
       "shared/Sources/HoneydoSync/RepeatRule.swift"
+    ],
+    "ScheduleTests": [
+      "ios/Honeydo/ListView.swift",
+      "ios/Honeydo/TaskRows.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/Chains.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/Entries.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/SkipQuestion.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskRelations.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/Templates.swift",
+      "shared/Sources/HoneydoSync/Pick.swift",
+      "shared/Sources/HoneydoSync/Template.swift"
+    ],
+    "ScheduleFormTests": [
+      "ios/Honeydo/FormParts.swift",
+      "ios/Honeydo/ProjectView.swift",
+      "ios/Honeydo/RepeatSection.swift",
+      "ios/Honeydo/ScheduleViews.swift",
+      "ios/Honeydo/TaskFormView.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/RepeatForm.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/ScheduleForm.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskRelations.swift"
+    ],
+    "ScheduleLargestTextTests": [
+      "ios/Honeydo/FormParts.swift",
+      "ios/Honeydo/RepeatSection.swift",
+      "ios/Honeydo/ScheduleViews.swift"
     ],
     "SettingsTests": [
       "Packages/AppSyncPhone/Sources/*",
@@ -250,6 +282,7 @@
       "ios/HoneydoKit/Sources/HoneydoKit/SettingsModel.swift"
     ],
     "StartTests": [
+      "ios/Honeydo/FormParts.swift",
       "ios/Honeydo/ListView.swift",
       "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskRows.swift",

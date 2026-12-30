@@ -38,10 +38,7 @@ final class NotificationTests: XCTestCase {
     XCTAssertFalse(app.switches["When it's done"].exists)
     app.swipeDown()
     app.putOnList("Sam's")
-    try app.performHoneydoAudit(pushedOff: [
-      "Add Item", "Add Photo", "Start Date", "Due Date", "Repeat", "Notify Sam", "When it starts",
-      "Add a start time to use this.", "When it's due", "Add a due time to use this.",
-    ])
+    try app.performHoneydoFormAudit()
     app.reveal(app.staticTexts["Notify Sam"])
     let whenDue = app.formSwitch("When it's due, Add a due time to use this.")
     XCTAssertFalse(whenDue.isEnabled)

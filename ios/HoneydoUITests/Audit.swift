@@ -70,6 +70,22 @@ extension XCUIApplication {
     }
   }
 
+  // Audits the form of a task or project, which goes on below the screen. Large text pushes the rows
+  // that start lower down off it, and a change to the form can change which of those the Dynamic Type
+  // check fails, even where they stay in place. So this goes by where they are, not by their names. The
+  // check can name a row's text or its button.
+  @MainActor
+  func performHoneydoFormAudit() throws {
+    let screen = try snapshot()
+    var low: Set<String> = []
+    func addLow(_ part: any XCUIElementSnapshot) {
+      if part.frame.midY > 0.35 * screen.frame.maxY, !part.label.isEmpty { low.insert(part.label) }
+      part.children.forEach(addLow)
+    }
+    addLow(screen)
+    try performHoneydoAudit(pushedOff: low)
+  }
+
   // Runs one check, and names it in the error of one that throws.
   @MainActor
   private func run(

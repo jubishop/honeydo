@@ -35,7 +35,7 @@ final class RepeatTests: XCTestCase {
     let trash = later.task("Take out the trash")
     XCTAssertTrue(trash.waitForExistence(timeout: 10))
     XCTAssertEqual(trash.text, "Overdue: Tue, Dec 22, 2 to do, Repeats")
-    try later.auditRepeat()
+    try later.performHoneydoAudit()
     later.buttons["Complete Take out the trash"].tap()
     XCTAssertTrue(trash.wait(for: \.text, toEqual: "Due Today, Repeats", timeout: 10))
 
@@ -51,7 +51,7 @@ final class RepeatTests: XCTestCase {
       .matching(NSPredicate(format: "value == 'Done Today, Repeats'"))
       .firstMatch
     XCTAssertTrue(done.exists)
-    try later.auditRepeat()
+    try later.performHoneydoAudit()
     putBack.tap()
     XCTAssertTrue(
       trash.wait(for: \.text, toEqual: "Overdue: Tue, Dec 22, 2 to do, Repeats", timeout: 10)
@@ -75,7 +75,7 @@ final class RepeatTests: XCTestCase {
     app.reveal(app.buttons["Skip"])
     // This leaves the form's last row, which the audit misreads, just below the screen.
     app.scroll(app.buttons["Skip"], to: 860)
-    try app.auditRepeat()
+    try app.performHoneydoFormAudit()
   }
 
   // The task's form tells each time it was done, and skips a turn, which adds nothing to that. Deleting the
@@ -100,7 +100,7 @@ final class RepeatTests: XCTestCase {
     history.tap()
     XCTAssertTrue(app.navigationBars["Done 2 times"].waitForExistence(timeout: 10))
     XCTAssertEqual(app.staticTexts.matching(identifier: "Dec 22, 2026").count, 2)
-    try app.auditRepeat()
+    try app.performHoneydoAudit()
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 10))
 
@@ -174,7 +174,7 @@ final class RepeatFormTests: XCTestCase {
     app.buttons["Friday"].tap()
     app.expectSummary("Due every Tuesday and Friday.")
     app.scrollRepeat(to: 620)
-    try app.auditRepeat()
+    try app.performHoneydoFormAudit()
 
     app.setInterval(1, "month")
     app.reveal(app.buttons["Last day"])
@@ -183,7 +183,7 @@ final class RepeatFormTests: XCTestCase {
     app.expectSummary("Due on the last day of every month.")
     app.scrollRepeat(to: 480)
     XCTAssertTrue(app.buttons["Date, Dec 31, 2026"].exists)
-    try app.auditRepeat()
+    try app.performHoneydoFormAudit()
     app.finishForm("Add")
     XCTAssertEqual(app.task("Change the filters").text, "Due Thu, Dec 31, Repeats")
   }
@@ -236,7 +236,7 @@ final class RepeatYearlyTests: XCTestCase {
     app.edit("Change the filters")
     app.expectSummary("Due every 2 years on December 22 and December 24.")
     app.scrollRepeat(to: 460)
-    try app.auditRepeat()
+    try app.performHoneydoFormAudit()
     app.buttons["Remove Dec 22"].tap()
     app.expectSummary("Due every 2 years on December 24.")
     XCTAssertFalse(app.buttons["Remove Dec 24"].exists)
@@ -246,7 +246,7 @@ final class RepeatYearlyTests: XCTestCase {
     app.expectSummary("Due 3 years after it's checked off.")
     XCTAssertFalse(app.buttons["Add Date"].exists)
     app.scrollRepeat(to: 420)
-    try app.auditRepeat()
+    try app.performHoneydoFormAudit()
     app.finishForm("Save")
     XCTAssertTrue(
       app.task("Change the filters")
@@ -317,20 +317,5 @@ extension XCUIApplication {
   @MainActor
   func scrollRepeat(to height: CGFloat) {
     scroll(segmentedControls.buttons["Never"], to: height)
-  }
-
-  @MainActor
-  fileprivate func auditRepeat() throws {
-    let below = [
-      "Date", "Every", "After", "Schedule", "This task", "If one is missed", "Keep it overdue",
-      "Move to the new date", "Do every one", "Remove", "Add Date", "Notify", "When it starts",
-      "Add a start time to use this.", "When it's due", "Add a due time to use this.",
-      "At another time", "Private", "Sam can't see a private task.",
-      "Sam can't see a private project.", "Skip", "Delete Task",
-    ]
-    // The summary, the dates, and the interval, such as "3 years".
-    let words = staticTexts.allElementsBoundByIndex.map(\.label)
-      .filter { $0.hasPrefix("Due ") || $0.hasPrefix("Dec ") || $0.first?.isNumber == true }
-    try performHoneydoAudit(pushedOff: Set(below + words))
   }
 }

@@ -19,11 +19,7 @@ final class OwnListTests: XCTestCase {
     try app.performHoneydoAudit()
 
     app.edit("Clean the gutters")
-    try app.performHoneydoAudit(pushedOff: [
-      "Start Date", "Due Date", "Repeat", "Notify", "When it starts",
-      "Add a start time to use this.", "When it's due", "Add a due time to use this.",
-      "At another time", "Private", "Sam can't see a private task.", "Delete Task",
-    ])
+    try app.performHoneydoFormAudit()
     app.textFields["Title"].replaceText("Clean the back gutters")
     app.note.tap()
     app.note.typeText("The ladder is in the shed")

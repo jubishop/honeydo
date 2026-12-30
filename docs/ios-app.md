@@ -611,6 +611,15 @@ Honeydo's own tests showed more, in the iOS 27.3 Simulator, the first on
     so a height counts by what three runs from there read. A template's form with both
     dates on reads right with Due Date scrolled to 320 to 365, and one that schedules
     another task with Repeat's choices at 560 to 640 (2026-12-29).
+  - A task's or project's form goes on below the screen, and large text pushes its lower
+    rows off that, some of which the Dynamic Type check then calls partially
+    unsupported. Which ones can change with how the form is built: once
+    [#122](https://github.com/jubishop/honeydo/pull/122) regrouped the rows of
+    `TaskFormView`, it named Start Date where it hadn't before, at the same height,
+    though that grows at each text size, from 17 to 63 points tall. So
+    `performHoneydoFormAudit()` goes by where a row starts, not its name: it passes over
+    those whose middle is more than 35 percent of the way down the screen. The highest
+    that the check named in the 17 audits of a form was 40 percent down (2026-12-29).
   - An alert's text is called partially unsupported in every run, though iOS lays it
     out itself, so `performHoneydoAudit()` passes over that while an alert shows.
     Audit one that a list's row asks, since large text can move a form's button off

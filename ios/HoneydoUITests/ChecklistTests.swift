@@ -32,9 +32,7 @@ final class ChecklistTests: XCTestCase {
     app.edit("Pack for the beach")
     app.buttons["Check Off Chargers"].tap()
     XCTAssertTrue(app.buttons["Uncheck Chargers"].waitForExistence(timeout: 10))
-    try app.performHoneydoAudit(pushedOff: [
-      "Add Item", "Add Photo", "Start Date", "Due Date", "Repeat",
-    ])
+    try app.performHoneydoFormAudit()
     app.navigationBars.buttons["Cancel"].tap()
     XCTAssertTrue(count.wait(for: \.text, toEqual: "2 of 3 done, expanded", timeout: 10))
 

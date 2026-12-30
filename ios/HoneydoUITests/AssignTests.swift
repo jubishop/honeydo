@@ -38,11 +38,7 @@ final class AssignTests: XCTestCase {
     // leaves Delete Task just below the screen. While any of its row shows, the audit's smallest text
     // moves it off the screen, and the audit can call it clipped.
     app.scroll(app.switches["When it's done"], to: 825)
-    try app.performHoneydoAudit(pushedOff: [
-      "Notify Sam", "When it starts", "Add a start time to use this.", "When it's due",
-      "Add a due time to use this.", "At another time", "Right now", "Notify Me",
-      "When it's done",
-    ])
+    try app.performHoneydoFormAudit()
     app.finishForm("Assign")
     XCTAssertTrue(app.staticTexts["No Tasks"].waitForExistence(timeout: 10))
     app.show("Sam's")

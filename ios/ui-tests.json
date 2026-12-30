@@ -122,6 +122,7 @@
     "PhotoTests": [
       "Packages/AppSync/Sources/AppSync/PhotoAddress.swift",
       "Packages/AppSyncPhone/Sources/*",
+      "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskPhotoViews.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/PhotoPreparation.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/SamplePicture.swift",

@@ -21,10 +21,7 @@ final class PhotoTests: XCTestCase {
 
     app.edit("Fix the shelf")
     XCTAssertTrue(app.photo.waitForShape(2))
-    try app.performHoneydoAudit(pushedOff: [
-      "Due Date", "Repeat", "Notify", "When it's due", "Add a due time to use this.",
-      "At another time", "Private", "Sam can't see a private task.", "Delete Task",
-    ])
+    try app.performHoneydoFormAudit()
     app.changePhoto("Change Photo", "Remove Photo")
     XCTAssertTrue(app.photo.waitForNonExistence(timeout: 10))
     app.finishForm("Save")

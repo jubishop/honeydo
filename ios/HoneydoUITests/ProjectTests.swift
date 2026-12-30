@@ -57,10 +57,7 @@ final class ProjectTests: XCTestCase {
     let warning = "Sam can see this project, so they will see this task too."
     XCTAssertTrue(app.staticTexts[warning].exists)
     XCTAssertTrue(app.switches["When it's done"].exists)
-    try app.performHoneydoAudit(pushedOff: [
-      warning, "Checklist", "Add Item", "Add Photo", "Notify Sam", "Right now", "Notify Me",
-      "When it's done", "Delete Task",
-    ])
+    try app.performHoneydoFormAudit()
     app.finishForm("Assign")
     app.waitForTasks(["Open the cabin"])
 

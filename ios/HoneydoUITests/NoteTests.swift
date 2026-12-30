@@ -20,11 +20,7 @@ final class NoteTests: XCTestCase {
     app.show("Sam's")
     app.buttons["Completed (1)"].tap()
     app.edit("Return the drill")
-    try app.performHoneydoAudit(pushedOff: [
-      "Sam's", "Checklist", "Add Item", "Add Photo", "Start Date", "Due Date", "Repeat",
-      "Notify Sam", "When it starts", "Add a start time to use this.", "When it's due",
-      "Add a due time to use this.", "At another time", "Delete Task",
-    ])
+    try app.performHoneydoFormAudit()
 
     app.textFields["Title"].replaceText("Return the saw")
     app.tapNote(line: 0, of: 3, across: 0.2)

@@ -98,7 +98,7 @@ final class ScheduleFormTests: XCTestCase {
         + "Nothing comes after Book the dentist."
     )
     app.scrollRepeat(to: 600)
-    try app.auditForm()
+    try app.performHoneydoFormAudit()
     app.finishForm("Save")
     app.show("Sam's")
     XCTAssertTrue(app.buttons["Upcoming (2)"].waitForExistence(timeout: 10))
@@ -118,16 +118,16 @@ final class ScheduleFormTests: XCTestCase {
     app.edit(bathroom)
     let again = app.buttons["Comes Again"]
     XCTAssertEqual(again.text, "3 days after \(kitchen)")
-    try app.auditForm()
+    try app.performHoneydoFormAudit()
     again.tap()
     let template = app.navigationBars["Edit Template"]
     XCTAssertTrue(template.waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["Delete Task"].exists)
-    try app.auditForm()
+    try app.performHoneydoFormAudit()
 
     app.flip("Due Date")
     app.scroll(app.switches["Due Date"], to: 343)
-    try app.auditForm()
+    try app.performHoneydoFormAudit()
     let source = app.buttons["Starts 3 days after \(kitchen)"]
     for _ in 0..<4 where !source.isHittable { app.swipeDown() }
     source.tap()
@@ -254,14 +254,5 @@ extension XCUIApplication {
     openSchedule()
     choice(title).tap()
     XCTAssertTrue(navigationBars["Schedule"].waitForNonExistence(timeout: 10))
-  }
-
-  // Audits the form where its rows go on below the screen, off which large text pushes them.
-  @MainActor
-  fileprivate func auditForm() throws {
-    let texts = staticTexts.allElementsBoundByIndex
-      .filter { $0.frame.midY > 0.35 * frame.maxY }
-      .map(\.label)
-    try performHoneydoAudit(pushedOff: Set(texts))
   }
 }

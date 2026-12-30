@@ -84,6 +84,19 @@ func withPhones(
   for phone in [ann, ben, other] { #expect(phone.reporter.reported.isEmpty) }
 }
 
+// Syncs the phones in this order until they agree, each settling as its app does what the others' edits left.
+func converge(_ phones: [TestPhone], on server: TestServer) async throws {
+  for _ in 0..<3 {
+    for phone in phones {
+      #expect(await phone.sync() == .synced)
+      try phone.household.settleChains()
+      try phone.household.settleProjects()
+      try phone.household.makeOwedEntries()
+    }
+  }
+  #expect(try await server.settle(phones[0], phones[1], phones[2]) == [])
+}
+
 // A server that sends notifications only through a stand-in for Apple.
 func testServer(notifying apns: (FakeAPNs, at: APNsHosts)? = nil) throws -> TestServer {
   let people = [

@@ -180,9 +180,34 @@ struct TemplateTests {
     #expect(!task.isSkipped)
 
     // One that someone deleted later is gone, and wasn't skipped.
-    task.merge([.deleted: SyncField(.bool(true), clock: Self.clock(6))])
+    let deletion: [FieldName: FieldValue] = [
+      .deleted: .bool(true), .deletedBy: .id(Person.second.id),
+    ]
+    task.merge(deletion.mapValues { SyncField($0, clock: Self.clock(6)) })
     #expect(task.isDeleted)
     #expect(!task.isSkipped)
+  }
+
+  // A phone that hadn't heard that someone skipped it took it away later, and brought it back.
+  @Test func leavesOneSkippedUntilSomeonePutsItBack() {
+    var entry = Self.record(
+      [
+        .deleted: .bool(true), .deletedBy: .id(Person.owner.id), .skipped: .bool(true),
+        .scheduled: .integer(0),
+      ],
+      Self.clock(5)
+    )
+    for (minute, isGone) in [(6, true), (7, false)] {
+      let written: [FieldName: FieldValue] = [
+        .deleted: .bool(isGone), .takenBack: .bool(true),
+      ]
+      entry.merge(written.mapValues { SyncField($0, clock: Self.clock(minute, .seconds)) })
+      #expect(entry.isSkipped)
+      #expect(!entry.isTakenBack)
+      #expect(entry.deleter == .owner)
+    }
+    entry.merge([.timesPutBack: SyncField(.integer(1), clock: Self.clock(6))])
+    #expect(!entry.isDeleted)
   }
 
   @Test func bringsBackOneTakenAwayThatSomeoneChanged() {

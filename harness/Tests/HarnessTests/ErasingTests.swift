@@ -1105,19 +1105,6 @@ struct ExpiryTests {
   }
 }
 
-// Syncs the phones in this order until they agree, each settling as its app does what the others' edits left.
-private func converge(_ phones: [TestPhone], on server: TestServer) async throws {
-  for _ in 0..<3 {
-    for phone in phones {
-      #expect(await phone.sync() == .synced)
-      try phone.household.settleChains()
-      try phone.household.settleProjects()
-      try phone.household.makeOwedEntries()
-    }
-  }
-  #expect(try await server.settle(phones[0], phones[1], phones[2]) == [])
-}
-
 private func samplePhoto() async throws -> PreparedPhoto {
   try await PhotoPreparation.photo(from: SamplePicture.ofTask)
 }

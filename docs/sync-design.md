@@ -142,7 +142,8 @@ Times are in milliseconds since the Unix epoch.
   `history` on a repeating task that isn't completed. A build from before it writes
   those alone, which leaves the task's last completion to nobody.
 - **`deletedBy` counts** in the same way, only while it has the same clock as
-  `deleted`, and so do `skipped` and `takenBack`.
+  `deleted`, and so does `takenBack`. `skipped`
+  [counts for longer](#templates-and-entries--2026-12-29), and `deletedBy` with it.
 
 ### Whose mark hides a task — 2026-12-28
 
@@ -426,7 +427,12 @@ visible.
 
 **An entry that is gone** has `deleted`, but:
 
-- **One that was skipped** and also completed counts as completed, so skipping it on one
+- **One that was skipped stays so** until someone puts it back or deletes it, which writes
+  `timesPutBack` or `deletedBy` with a later clock. Whatever else wrote `deleted` since
+  came from a phone that hadn't heard of the skip, as it took the entry away, or brought it
+  [back](#what-an-erased-entry-had-scheduled--2026-12-30). Builds up to 1.0.1 (17) write the
+  same fields, but take such an entry for one that is there again until they are updated.
+- **One that was skipped and also completed** counts as completed, so skipping it on one
   phone and checking it off on another is a check-off. Both make the same new entry.
 - **One that was taken back** counts as there again once it was changed since, as by the
   other person, whose phone hadn't heard. Otherwise Recently Deleted leaves it out.
@@ -474,6 +480,16 @@ put back into it.
   one that someone deleted too, since they can still put that back. When a phone that
   hasn't heard of this puts the first one back, the entry is gone only until the two edits
   meet.
+
+**Accepted:** when someone skips or deletes an entry that they had changed, and the other
+person, who hasn't heard, later puts back the one before it:
+
+- **One that they deleted** is there again, since nothing tells whether they had put it back
+  by then. Someone can delete it again.
+- **A task that they had added to a project** before they skipped that shows on its list by
+  itself, as one [left over](#permanently-deleting-a-task--2026-12-30) does, since
+  `deletedTasks` is from the other phone, which didn't know of it. It is in the project
+  again once someone puts that back.
 
 **Rejected:**
 
@@ -952,6 +968,9 @@ told it is done. One that is deleted waits in
 | An entry skipped on one phone and checked off on another | Done, with one new entry, as of the later of the two |
 | An entry checked off while the other person edits the template | Done. The new entry has what the template had on the phone that checked it off |
 | An entry put back while the other person changes or finishes the one it made | Back, and the one it made stays |
+| An entry put back while the other person skips the one it made | Back. The one it made stays skipped, whichever was later, and the next one after that stays |
+| An entry put back while the other person skips the one it made and then puts that back | Both back |
+| An entry put back while the other person skips the one it made and permanently deletes the entry itself | Gone. The one it made stays skipped, and only the next one after that is left |
 | An entry put back, and then checked off or skipped on a phone that hasn't heard | Done or skipped, with a new entry once a phone of its person has both |
 | An entry put back by both people, of whom one had checked it off again before the other put it back | To do, and what that check-off made stays. The next check-off makes another only if that one was done, skipped, or deleted, or went into a project |
 | Both people pick one task for two others | Both schedule the same template |

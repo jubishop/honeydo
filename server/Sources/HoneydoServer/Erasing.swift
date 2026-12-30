@@ -45,8 +45,10 @@ extension Transaction {
 // What the server erases by itself.
 extension Transaction {
   // Erases what was deleted so long ago that nobody can put it back any more, nor can a phone still tell that
-  // someone did in time.
+  // someone did in time. A backup that was restored can lack that someone did, so the phones get as long to tell
+  // from then on.
   func eraseExpired(at now: Int) async throws {
+    guard try await lastRestore() + Deletion.timeToHear <= now else { return }
     for type in [RecordType.task, .template] {
       let records = try await records(type)
       let named = Dictionary(grouping: records.filter { $0.projectID != nil }) { $0.projectID }

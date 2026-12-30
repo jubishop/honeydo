@@ -1188,13 +1188,20 @@ In the transaction that gives the feeds new IDs, Honeydo's also:
 
 - **Records the time.** The server sends nothing due, assigned, or completed
   before it, since it may already have.
+- **Starts the time of each [unused template](#deleted-tasks--2026-12-26) over,** since
+  something may have used it after the backup.
 - **Drops every push token.** With a backup from before a phone
   [changed hands](#people-and-phones--2026-12-25), the server would otherwise
   send one person's private reminders to the other's phone.
 
+**For a week after it,** the server erases nothing by itself. Someone may have put a task
+back that the backup still has as deleted, over 37 days ago by now, and only the phones can
+tell the server. Once it erased the task, it would refuse their copies for good. A week is
+what a [put back](#deleted-tasks--2026-12-26) gets to reach the server anyway.
+
 **Then open the app on each phone,** which
-[registers its token](#push-tokens--2026-12-25) again. The accepted cost is that
-a phone gets no notification until then.
+[registers its token](#push-tokens--2026-12-25) again and sends what the backup lacks. The
+accepted cost is that a phone gets no notification until then.
 
 ## Requests — 2026-12-25
 

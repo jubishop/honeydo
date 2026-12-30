@@ -759,6 +759,114 @@ struct ExpiryTests {
     }
   }
 
+  // A backup from while the shelf and the box were deleted is restored, once their 37 days are over or before. Ben had
+  // put the shelf back in time, which the server hears of again only from the phones, and gets a week for that. The
+  // box goes then.
+  @Test(arguments: [30, 40])
+  func aRestoredBackupKeepsWhatWasPutBackSince(restored: Int) async throws {
+    try await withRestoredBackup(
+      from: 0,
+      restored: restored,
+      { server, ann, ben in
+        for title in ["Shelf", "Box"] { try ann.add(title, to: .second) }
+        ann.time.set(10)
+        for title in ["Shelf", "Box"] { try ann.delete(title) }
+        #expect(try await server.settle(ann, ben) == [])
+      },
+      since: { server, ann, ben in
+        ben.time.set(12 * day)
+        try ben.restore("Shelf")
+        #expect(try await server.settle(ben, ann) == [])
+      },
+      after: { server, clock, ann, ben in
+        #expect(try await server.settle(ben, ann) == [])
+        try await clock.pass(7 * day - 1)
+        #expect(try await server.settle(ben, ann) == [])
+        for phone in [ann, ben] {
+          #expect(try phone.open(.second) == ["Shelf"] && phone.titles() == ["Box", "Shelf"])
+        }
+        try await clock.pass(day)
+        #expect(try await server.settle(ben, ann) == [])
+        for phone in [ann, ben] {
+          #expect(try phone.open(.second) == ["Shelf"] && phone.titles() == ["Shelf"])
+        }
+      }
+    )
+  }
+
+  // Nothing used the templates of two turns as the server was backed up, but Ann's phone, which had no connection,
+  // brings an entry soon after. Once that backup is restored, over a week later, they stay.
+  @Test func aRestoredBackupKeepsTheTemplatesUsedSince() async throws {
+    try await withRestoredBackup(
+      from: 1,
+      restored: 12,
+      { server, ann, ben in
+        try ben.addTurns("Trash", "Bins")
+        #expect(try await server.settle(ben, ann) == [])
+        ann.link.goOffline()
+        ann.time.set(10)
+        try ann.complete("Trash")
+        ben.time.set(20)
+        try ben.delete("Trash")
+        try ben.erase("Trash")
+        #expect(await ben.sync() == .synced)
+      },
+      since: { server, ann, ben in
+        ann.link.reconnect()
+        let differences = try await server.settle(ann, ben)
+        #expect(differences == [])
+      },
+      after: { server, clock, ann, ben in
+        #expect(try await server.settle(ben, ann) == [])
+        try await clock.pass(8 * day)
+        #expect(try await server.settle(ben, ann) == [])
+        for phone in [ann, ben] {
+          #expect(try phone.titles() == ["Bins", "Bins", "Trash"])
+          let bins = try phone.list(of: .second)
+          #expect(bins.templates.map(\.title).sorted() == ["Bins", "Trash"])
+        }
+      }
+    )
+  }
+
+  // Backs the server up this many days after `before`, and restores that on a later day. `since` runs in between, a
+  // day after the backup, and `after` once the server has started on it.
+  private func withRestoredBackup(
+    from backup: Int,
+    restored: Int,
+    _ before: @Sendable (TestServer, _ ann: TestPhone, _ ben: TestPhone) async throws -> Void,
+    since: @Sendable (TestServer, _ ann: TestPhone, _ ben: TestPhone) async throws -> Void,
+    after:
+      @Sendable (TestServer, SharedClock, _ ann: TestPhone, _ ben: TestPhone) async throws
+      -> Void
+  ) async throws {
+    let server = try testServer()
+    let (ann, ben) = (try TestPhone(of: .owner), try TestPhone(of: .second))
+    defer {
+      server.remove()
+      for phone in [ann, ben] { phone.remove() }
+    }
+    func at(_ days: Int) -> SharedClock {
+      SharedClock(at: PhoneTime.start.addingTimeInterval(Double(days * day)))
+    }
+    var clock = at(0)
+    try await server.session([ann, ben], clock: clock) { [clock] in
+      try await before(server, ann, ben)
+      if backup > 0 { try await clock.pass(backup * day) }
+    }
+    try server.backUp()
+    try await server.session([ann, ben], clock: at(backup + 1)) {
+      try await since(server, ann, ben)
+    }
+    clock = at(restored)
+    try await server.restore(clock: clock)
+    try await server.session([ann, ben], clock: clock) { [clock] in
+      await clock.sleeping(for: .seconds(day), by: 2)
+      try await after(server, clock, ann, ben)
+    }
+    for phone in [ann, ben] { #expect(phone.reporter.reported.isEmpty) }
+  }
+
   // The entry that a put back took away has nothing left to put back, but its record waits as long. The next
   // check-off makes another.
   @Test func anEntryThatWasTakenBackGoes() async throws {

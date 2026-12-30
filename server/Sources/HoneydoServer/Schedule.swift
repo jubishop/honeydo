@@ -438,16 +438,19 @@ extension Transaction {
   }
 
   // Records when a backup was restored, whose waiting notifications from before then may have been
-  // sent, and drops every phone, any of which may have changed hands since.
+  // sent, and drops every phone, any of which may have changed hands since. What nothing used in the
+  // backup may have been used since, so its time starts over.
   func restored(at time: Int) async throws {
     try await execute("DELETE FROM pushes")
     try await execute("DELETE FROM devices")
     try await execute("DELETE FROM notifications WHERE sent = 0 AND time < ?", [.integer(time)])
+    try await execute("DELETE FROM unused_templates")
     try await execute("REPLACE INTO restores (singleton, time) VALUES (1, ?)", [.integer(time)])
   }
 
-  // When a backup was last restored, before which nothing is told, or 0.
-  private func lastRestore() async throws -> Int {
+  // When a backup was last restored, before which nothing is told and for a week after which nothing
+  // expires, or 0.
+  func lastRestore() async throws -> Int {
     try await execute("SELECT time FROM restores").first?.column("time")?.integer ?? 0
   }
 

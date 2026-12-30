@@ -352,9 +352,11 @@ It prints each feed's new ID. It needs the people's names, so it reads
 the restored `head` can silently skip the writes that reuse sequence numbers it
 already passed.
 
-Last, after step 5, open the app on each phone. The rotation also drops every
-push token, so a phone gets no notification until its app registers again, which
-it does each time it opens.
+Last, after step 5, open the app on each phone within a week, after which the
+server again [erases](sync-design.md#restoring-a-backup--2026-12-26) what it has as
+deleted for over 37 days, though a phone may know better. The rotation also drops
+every push token, so a phone gets no notification until its app registers again,
+which it does each time it opens.
 
 ## Sentry intake and triage
 

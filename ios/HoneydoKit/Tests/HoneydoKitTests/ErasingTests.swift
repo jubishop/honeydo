@@ -200,6 +200,7 @@ struct ErasingListTests {
       await until { app.model.sync.status == .offline }
       #expect(try household.record("Tent").projectID != nil)
       server.set(sync: .accepting)
+      _ = await app.syncSleeper.sleeping()
       app.syncSleeper.wake()
       let observation = ValueObservation.tracking { db in
         try String.fetchOne(db, sql: "SELECT id FROM task WHERE title = 'Tent' AND project IS NULL")

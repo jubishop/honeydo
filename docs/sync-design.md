@@ -212,7 +212,7 @@ through a merge. The table leaves out one's own
 | Delete | `deleted: true`; `deletedBy`: oneself |
 | Put a deleted task back | `deleted: false`. The task returns to its old place |
 | Add to a project, or put into one | `project`; a `position` at its end; `private` as the project has it, if either is private, as making it private writes it; `list` too, if the project is private; for a task that was on the other list, what moving it writes too; and `null` for each date, `repeats`, and `snoozedUntil` that it had |
-| Take out of a project onto a list | `project: null`; `list`, a `position` on top, and `private` and `assignedBy`, as moving it writes them; and its dates as the form shows them |
+| Take out of a project onto a list | `project: null`; `list`, a `position` on top, and `private` and `assignedBy`, as moving it writes them; its dates as the form shows them; and on a project's entry that nobody changed yet, `timesPutBack: 0`, as when it goes into another project |
 | Move, hide, or show a project | What a task writes, and on every task in it, the same `private`, and if it moved, `list` and `assignedBy`, with `notifyNow` and `notifyWhenDone` off |
 | Check off a repeating project, put it back, or skip a turn of it | What a repeating task writes, and on every task in it, `completedAt`, `done` for every item, and `turnChecks`, as [its turns](#projects--2026-12-28) say |
 | Delete a project | What a task writes, and `deletedTasks` |
@@ -406,8 +406,11 @@ every person's edit, with the time of the check-off or pick as their counter. So
   follows from the first.
 - **"Changed since"** means that a field has a later clock than that, other than
   `position`, `template`, and those that say who may see it. A project's entry has also
-  changed once a task that it was made with has. One that was moved out names the project
-  no more, but its ID still tells that it came from there.
+  changed once a task that it was made with has, or was deleted. One that was moved out
+  names the project no more, but its ID, which follows from the entry's and the
+  template's task's, still tells that it came from there. Since a phone can lack that
+  task or the template, moving it out also has the entry count as changed by itself, by
+  a `timesPutBack` of 0 with a clock of time 1.
 - **The server** takes the counter for the time that such a field was written, so an entry
   reminds nobody of a time from before the check-off.
 

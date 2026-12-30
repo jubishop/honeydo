@@ -406,6 +406,29 @@ struct ScheduleTests {
     }
   }
 
+  // Deleting a task from a project's entry changes that, also once nobody can put the task back any more.
+  @Test(arguments: [1, 31])
+  func puttingBackLeavesAnEntryThatATaskWasDeletedFrom(daysBefore: Int) throws {
+    try withHousehold { household, time in
+      try household.add(kitchen)
+      var draft = TaskDraft(list: .owner)
+      (draft.title, draft.isProject) = ("Garden", true)
+      try household.add(draft)
+      let garden = try household.task("Garden").id
+      for title in ["Weed", "Water"] { try household.add(title, in: garden) }
+      try household.schedule("Garden", after: kitchen, days: 90)
+      try household.delete(garden)
+      try household.check(kitchen)
+      let entry = try #require(try household.list(.owner).upcoming.first)
+      try household.delete(#require(entry.tasks.last).id)
+      time.advance(by: Double(daysBefore) * dayLength)
+
+      try household.putBack(kitchen)
+      let left = try household.list(.owner).upcoming
+      #expect(left.map(\.id) == [entry.id] && left.first?.tasks.map(\.title) == ["Weed"])
+    }
+  }
+
   // A drag, or a sort, isn't a change to the task.
   @Test func puttingBackTakesAnEntryThatWasDragged() throws {
     try withHousehold { household, _ in

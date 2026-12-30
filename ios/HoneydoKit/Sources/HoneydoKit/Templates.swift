@@ -68,7 +68,8 @@ extension Household {
 
   // Whether nobody has changed what a template made since it did, the tasks of a project included. One that
   // someone moved out names the project no more, so each is found by its ID, which follows from the project's and
-  // that of the template's task. Every template counts, since hiding one can cut a project from it.
+  // that of the template's task. Every template counts, since hiding one can cut a project from it. One that
+  // someone deleted counts as changed even once nobody can put it back.
   func isAsMade(_ entry: HeldTask, in db: Database) throws -> Bool {
     guard entry.record.isAsMade, entry.deletedTasks.isEmpty,
       entry.tasks.allSatisfy(\.isAsMade)
@@ -78,8 +79,18 @@ extension Household {
       try String.fetchAll(db, sql: "SELECT id FROM template WHERE project IS NOT NULL")
       .compactMap(UUID.init(uuidString:))
       .allSatisfy { id in
-        try RecordColumns.fetch(.task, id: entry.record.copyID(of: id), in: db)?.isAsMade ?? true
+        guard let copy = try RecordColumns.fetch(.task, id: entry.record.copyID(of: id), in: db)
+        else { return true }
+        return copy.isAsMade && !copy.isDeleted
       }
+  }
+
+  // Has what a template made count as changed, by a write that says nothing new and loses to whatever people do
+  // to it.
+  func countAsChanged(_ entry: SyncRecord, in edit: inout RecordEdit) {
+    guard entry.isAsMade else { return }
+    let afterMaking = SyncClock(time: 1, counter: 0, phone: edit.phone)
+    edit.write(entry, [.timesPutBack: .integer(0)], clock: afterMaking)
   }
 
   // Copies a task or template, with the tasks of a project, to another record. `values` are what it holds in

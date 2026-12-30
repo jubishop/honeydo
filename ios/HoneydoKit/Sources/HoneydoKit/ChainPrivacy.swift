@@ -146,16 +146,25 @@ extension Household {
     for entry in chains.cut(by: isPrivate, Set(changed.map(\.id) + [after.id])) {
       edit.write(entry.record, [.template: .null])
     }
-    for held in others where held.record.pick != nil {
-      // Only just later than the pick, since one that was taken back comes back once someone changes it.
-      let clock = edit.justAfter(held.record, writing: [.repeats])
-      edit.write(held.record, [.repeats: .null], clock: clock)
-    }
+    for held in others where held.record.pick != nil { unpick(held, in: chains, in: &edit) }
     for held in changed {
       guard let list = held.list else { continue }
       edit.write(held.record, held.record.mark(isPrivate, by: list))
       copy(of: held, movedTo: nil, isPrivate: isPrivate, in: &edit)
     }
+  }
+
+  // Takes the pick from one that can't be hidden with the rest. The write is only just later than the pick, since
+  // an entry that was taken back comes back once someone changes it. As this one makes no other from now on, the
+  // entry that it made stays when someone puts this one back, even on a phone that hasn't heard of this. For
+  // that, it counts as changed, by a write that says nothing new and loses to whatever people do to it.
+  private func unpick(_ held: HeldTask, in chains: Chains, in edit: inout RecordEdit) {
+    let clock = edit.justAfter(held.record, writing: [.repeats])
+    edit.write(held.record, [.repeats: .null], clock: clock)
+    guard let next = chains.entries[held.record.nextEntryID], !next.record.isDeleted, next.isAsMade
+    else { return }
+    let afterMaking = SyncClock(time: 1, counter: 0, phone: edit.phone)
+    edit.write(next.record, [.timesPutBack: .integer(0)], clock: afterMaking)
   }
 
   // What two phones' edits left partly visible, or nil when nothing did.
@@ -177,9 +186,7 @@ extension Household {
         edit.write(record, values, clock: edit.justAfter(record, writing: values.keys))
       }
       for entry in settling.cut.compactMap(chains.held) { write(entry.record, [.template: .null]) }
-      for held in settling.unpicked.compactMap(chains.held) {
-        write(held.record, [.repeats: .null])
-      }
+      for held in settling.unpicked.compactMap(chains.held) { unpick(held, in: chains, in: &edit) }
       for held in settling.hidden.compactMap(chains.held) {
         guard let list = held.list else { continue }
         // Its tasks follow, once the phone sees that they differ.

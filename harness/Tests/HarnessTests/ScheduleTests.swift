@@ -542,6 +542,41 @@ struct ScheduleTests {
     }
   }
 
+  // Ben skips an entry of his kitchen project that has Ann's dishes in it, which makes one of his trash, and hides
+  // the chain. Ann puts the kitchen back, which schedules nothing any more. Whether or not she had heard, the trash
+  // stays.
+  @Test(arguments: [(false, false), (false, true), (true, false)] as [(Bool, Bool)])
+  func puttingBackLeavesWhatWasHidden(hasHeard: Bool, isAnnFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addKitchenCircle()
+      ben.time.set(10)
+      try ben.complete("Trash")
+      try await settle(server, [ben, ann, other])
+      let entry = try ann.task("Kitchen").id
+      ann.time.set(15)
+      try ann.add("Dishes", to: .second) { $0.project = entry }
+      try await settle(server, [ann, ben, other])
+      ben.time.set(20)
+      try ben.skip("Kitchen")
+      try await settle(server, [ben, ann, other])
+      let trash = try #require(try ben.list(of: .second).upcoming.first).id
+
+      ben.time.set(30)
+      try ben.edit("Trash") { $0.isPrivate = true }
+      if hasHeard { try await settle(server, [ben, ann, other]) }
+      ann.time.set(40)
+      try ann.household.restore(entry)
+      try await settle(server, isAnnFirst ? [ann, ben, other] : [ben, ann, other])
+      #expect(try ann.list(of: .second).upcoming.map(\.id) == [entry])
+      for phone in [ben, other] {
+        let upcoming = try phone.list(of: .second).upcoming
+        #expect(Set(upcoming.map(\.id)) == [entry, trash])
+        #expect(upcoming.allSatisfy { $0.isPrivate == ($0.id == trash) })
+        #expect(upcoming.allSatisfy { $0.hasNext == ($0.id == trash) })
+      }
+    }
+  }
+
   // Ben adds a task to an entry of his kitchen project while Ann skips that, so it is on his list. It names a
   // project that he then hides, so it is hidden too, and stays so when he shows the rest again.
   @Test func aTaskAddedToAGoneProjectIsHiddenWithIt() async throws {

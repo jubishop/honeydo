@@ -682,8 +682,9 @@ struct ChainPrivacyTests {
   }
 
   // Sam's task keeps a skipped project from being hidden with the kitchen, which it then no longer schedules. So
-  // putting it back leaves the kitchen that skipping it made.
-  @Test func puttingBackLeavesWhatWasHiddenWithoutIt() throws {
+  // putting it back leaves the kitchen that skipping it made, hidden or shown again since.
+  @Test(arguments: [false, true])
+  func puttingBackLeavesWhatWasHiddenWithoutIt(isShownAgain: Bool) throws {
     try withHousehold { household, time in
       try addProjectCircle(to: household)
       let entry = try #require(try household.list(.owner).upcoming.first)
@@ -692,12 +693,18 @@ struct ChainPrivacyTests {
       time.advance(by: hour)
       try household.edit(kitchen) { $0.isPrivate = true }
       time.advance(by: hour)
+      if isShownAgain {
+        try household.edit(kitchen) { $0.isPrivate = false }
+        time.advance(by: hour)
+      }
       try household.restore(entry.id)
       let upcoming = try household.list(.owner).upcoming
-      #expect(upcoming.filter(\.isPrivate).map(\.title) == [kitchen])
-      let back = try #require(upcoming.first { !$0.isPrivate })
-      #expect(back.id == entry.id && Set(back.tasks.map(\.title)) == ["Weed", "Water"])
-      #expect(upcoming.count == 2 && !back.hasNext)
+      let back = try #require(upcoming.first { $0.id == entry.id })
+      #expect(!back.isPrivate && !back.hasNext)
+      #expect(Set(back.tasks.map(\.title)) == ["Weed", "Water"])
+      let rest = upcoming.filter { $0.id != entry.id }
+      #expect(rest.map(\.title) == [kitchen])
+      #expect(rest.allSatisfy { $0.isPrivate != isShownAgain && $0.hasNext })
     }
   }
 

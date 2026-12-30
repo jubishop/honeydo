@@ -453,10 +453,14 @@ put back into it.
   the other person's list, or they assigned it or a task that a project has or that went
   with it, loses its pick instead. So does a deleted one like that when someone hides the
   rest, which it doesn't keep from being hidden. That write is only just later than the
-  pick, so that an entry that was taken back doesn't count as changed. Putting one like
-  that back leaves the hidden entry that it had made, since doing it again no longer makes
-  one. Each settling write, too, is only just later than what it replaces, as for a
+  pick, so that an entry that was taken back doesn't count as changed. Each settling
+  write, too, is only just later than what it replaces, as for a
   [project's copies](#projects--2026-12-28), and never shows anyone more.
+- **What one without its pick had made** stays when someone puts that one back, since
+  doing it again no longer makes another. So whichever phone takes the pick also has the
+  entry count as changed, by a `timesPutBack` of 0 with a clock of time 1. When a phone
+  that hasn't heard of this puts the first one back, the entry is gone only until the two
+  edits meet.
 
 **Rejected:**
 

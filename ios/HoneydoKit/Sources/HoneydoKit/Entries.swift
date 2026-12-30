@@ -18,8 +18,7 @@ extension Household {
   }
 
   // Puts a completed task, or one that was skipped, back on its list, and takes away the entry that came of it,
-  // unless someone did, skipped, or changed that since, or hid it while this one, which couldn't be hidden, lost
-  // its pick.
+  // unless someone did, skipped, or changed that since.
   func putBack(_ held: HeldTask, in edit: inout RecordEdit) throws {
     let record = held.record
     var values: [FieldName: FieldValue] = [:]
@@ -28,7 +27,7 @@ extension Household {
     if record.pick != nil || record.integer(.scheduled) != nil {
       values[.timesPutBack] = .integer(record.timesPutBack + 1)
       if let next = try fetchTask(record.nextEntryID, in: edit.db), !next.record.isDeleted,
-        next.isAsMade, record.pick != nil || next.record.isPrivate == record.isPrivate
+        next.isAsMade
       {
         edit.write(
           .task,

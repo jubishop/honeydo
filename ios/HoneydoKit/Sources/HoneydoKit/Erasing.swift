@@ -53,7 +53,7 @@ extension Household {
       }
       guard !past.isEmpty else { continue }
       history?.remove(past)
-      if let history { write(history, of: project.record, adding: 1, in: &edit) }
+      if let history { write(history, of: project.record, laterBy: 1, in: &edit) }
     }
   }
 

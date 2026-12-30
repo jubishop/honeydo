@@ -235,6 +235,39 @@ struct ErasingTests {
     }
   }
 
+  // Ben only dusts in one turn, and his phone writes that as he begins the next, while Ann, who hasn't heard, permanently
+  // deletes the other tasks. The turn stays, whoever syncs first.
+  @Test(arguments: [false, true])
+  func aTurnThatMadeWayMeanwhileStaysInTheHistory(isBenFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.addProject(
+        "Chores",
+        "Dust",
+        "Mop",
+        "Sweep",
+        repeats: RepeatRule(every: 1, .schedule(.any, missed: .move), zone: zone)
+      )
+      ann.time.set(10)
+      try ann.complete("Chores")
+      #expect(try await server.settle(ann, ben, other) == [])
+      for days in 1...2 {
+        ben.time.set(days * day + 10)
+        try ben.complete("Dust")
+      }
+      ann.time.set(2 * day + 5)
+      for title in ["Mop", "Sweep"] {
+        try ann.delete(title)
+        try ann.erase(title)
+      }
+      let order = isBenFirst ? [ben, ann, other] : [ann, ben, other]
+      #expect(try await server.settle(order[0], order[1], order[2]) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.pastTurns("Chores") == [["Dust *"], ["Dust"]])
+        #expect(try phone.titles() == ["Chores", "Dust"])
+      }
+    }
+  }
+
   // The completed entries that were deleted together go together. The task still comes again, though none of its
   // entries is left.
   @Test func theOtherTimesThatATaskWasDoneGoWithIt() async throws {

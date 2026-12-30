@@ -563,9 +563,9 @@ them, is there once:
   just added, or once someone checks off the task or edits its dates, which unchecks
   every item.
 - **That write is on the clock of the `itemHistory` it adds to,** with its counter
-  higher by the checks added. Both phones may write it, and the one that knows of
-  more checks stays. A check-off that the phone hadn't heard of always wins over it,
-  and so keeps its items.
+  higher by 1,000 for each check added. Both phones may write it, and the one that
+  knows of more checks stays. A check-off that the phone hadn't heard of always wins
+  over it, and so keeps its items.
 - **`history` decides which times there are.** An entry for another time, such as
   one that an older build put back, doesn't show, and a time without an entry, such
   as one that an older build added, shows without items.
@@ -775,7 +775,8 @@ use its ID again, but restoring a backup from before.
   leaves out of the history whatever names a task that was removed. So it stays out though
   the other phone, which hadn't heard, writes the history with it again. The phone that
   permanently deletes it also writes the history without it, only just later than the last
-  write, so that a check-off that the phone hadn't heard of wins.
+  write, by 1 of its counter. So a check-off that the phone hadn't heard of wins, and so does
+  [a turn that made way](#what-was-checked-off--2026-12-27), which nothing else would tell of.
 - **Its project's entry** counts as changed by that removal, so putting back what made the
   entry doesn't take it.
 - **What it had scheduled** stays, as does its template while any entry, done and deleted

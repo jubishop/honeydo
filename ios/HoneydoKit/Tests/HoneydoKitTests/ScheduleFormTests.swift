@@ -374,6 +374,38 @@ struct ScheduleFormTests {
     }
   }
 
+  // One added to the other person's project can tell when it is done, in each entry when it goes into the template.
+  @Test(arguments: Person.allCases)
+  func aTaskForAProjectsTemplateTellsWhenItIsDone(list: Person) throws {
+    try withHousehold { household, _ in
+      let isTheirs = list == .second
+      var project = TaskDraft(list: list)
+      (project.title, project.isProject) = ("Garden", true)
+      try household.add(project)
+      try household.add(kitchen)
+      let model = opened(household)
+      try schedule("Garden", after: household.task(kitchen), in: model)
+      for garden in [try household.task("Garden"), try household.template("Garden")] {
+        model.timeChanged()
+        model.open(garden)
+        model.add()
+        let form = try #require(model.form)
+        #expect(form.assigns == isTheirs, "Template: \(garden.isTemplate)")
+        #expect(form.canNotifyNow == (isTheirs && !garden.isTemplate))
+        form.draft.title = garden.isTemplate ? "Weed" : "Prune"
+        form.draft.notifyWhenDone = form.assigns
+        form.save()
+      }
+      try household.setCompleted(household.task(kitchen).id, true)
+      let entry = try #require(try household.list(list).upcoming.first)
+      #expect(entry.tasks.map(\.title) == ["Weed"])
+      let weed = try #require(entry.tasks.first)
+      #expect(weed.assignedBy == (isTheirs ? .owner : nil))
+      #expect(try household.record("Weed").id == weed.id)
+      #expect(try household.record("Weed").bool(.notifyWhenDone) == isTheirs)
+    }
+  }
+
   // The next day, a template waits a day longer.
   @Test func theListChangesAtMidnightWhileATemplateWaits() throws {
     try withHousehold { household, time in
@@ -421,14 +453,21 @@ struct ChainPrivacyTests {
   }
 
   // The same with a project in place of the bathroom.
-  private func addProjectCircle(to household: Household) throws {
+  private func addProjectCircle(to household: Household, kitchenTask: String? = nil) throws {
     var draft = TaskDraft(list: .owner)
     (draft.title, draft.isProject) = ("Garden", true)
     try household.add(draft)
     draft = TaskDraft(list: .owner)
     (draft.title, draft.project) = ("Weed", try household.task("Garden").id)
     try household.add(draft)
-    try household.add(kitchen)
+    draft = TaskDraft(list: .owner)
+    (draft.title, draft.isProject) = (kitchen, kitchenTask != nil)
+    try household.add(draft)
+    if let kitchenTask {
+      draft = TaskDraft(list: .owner)
+      (draft.title, draft.project) = (kitchenTask, try household.task(kitchen).id)
+      try household.add(draft)
+    }
     try household.schedule("Garden", after: kitchen)
     try household.pick(household.record(kitchen).templateID, for: household.template("Garden"))
     try household.setCompleted(household.task(kitchen).id, true)
@@ -614,6 +653,11 @@ struct ChainPrivacyTests {
     try withHousehold { household, time in
       try addProjectCircle(to: household)
       let entry = try #require(try household.list(.owner).upcoming.first)
+      // Deleted before the project was, it can be put back by itself.
+      var draft = TaskDraft(list: .owner)
+      (draft.title, draft.project) = ("Prune", entry.id)
+      try household.add(draft)
+      try household.delete(household.task("Prune").id)
       try household.skip(entry)
       time.advance(by: hour)
       if isElsewhere {
@@ -632,7 +676,7 @@ struct ChainPrivacyTests {
       @MainActor func gone() throws -> [SyncRecord] {
         try records(household).filter { $0.id == entry.id || $0.projectID == entry.id }
       }
-      #expect(try gone().count == 2 && gone().allSatisfy(\.isPrivate))
+      #expect(try gone().count == 3 && gone().allSatisfy(\.isPrivate))
       #expect(try household.store.read(household.unsettledProjects).isEmpty)
 
       time.advance(by: hour)
@@ -641,6 +685,46 @@ struct ChainPrivacyTests {
       try household.restore(entry.id)
       let back = try #require(try household.list(.owner).upcoming.first { $0.id == entry.id })
       #expect(back.tasks.map(\.title) == ["Weed"])
+    }
+  }
+
+  // What becomes of an entry whose chain is hidden while what made it has to stay visible.
+  enum HiddenEntry: CaseIterable { case staysHidden, isShownAgain, wasDeleted, hadItsTaskDeleted }
+
+  // Sam's task keeps a skipped project from being hidden with the kitchen, which it then no longer schedules. So
+  // putting it back leaves the kitchen that skipping it made: hidden, shown again since, or put back since when it,
+  // or a task of it, was deleted as the rest was hidden.
+  @Test(arguments: HiddenEntry.allCases)
+  func puttingBackLeavesWhatWasHiddenWithoutIt(made: HiddenEntry) throws {
+    try withHousehold { household, time in
+      try addProjectCircle(to: household, kitchenTask: made == .hadItsTaskDeleted ? "Mop" : nil)
+      let entry = try #require(try household.list(.owner).upcoming.first)
+      try household.receiveAssigned("Water", [.project: .id(entry.id)])
+      try household.skip(entry)
+      let next = try #require(try household.list(.owner).upcoming.first)
+      let deleted: UUID? =
+        switch made {
+        case .staysHidden, .isShownAgain: nil
+        case .wasDeleted: next.id
+        case .hadItsTaskDeleted: try #require(next.tasks.first).id
+        }
+      time.advance(by: hour)
+      if let deleted { try household.delete(deleted) }
+      let form = try form(of: household.task(kitchen), in: household)
+      form.draft.isPrivate = true
+      form.save()
+      time.advance(by: hour)
+      if let deleted { try household.restore(deleted) }
+      if made == .isShownAgain { try household.edit(kitchen) { $0.isPrivate = false } }
+      time.advance(by: hour)
+      try household.restore(entry.id)
+      let upcoming = try household.list(.owner).upcoming
+      let back = try #require(upcoming.first { $0.id == entry.id })
+      #expect(!back.isPrivate && !back.hasNext)
+      #expect(Set(back.tasks.map(\.title)) == ["Weed", "Water"])
+      let rest = upcoming.filter { $0.id != entry.id }
+      #expect(rest.map(\.id) == [next.id])
+      #expect(rest.allSatisfy { $0.isPrivate == (made != .isShownAgain) && $0.hasNext })
     }
   }
 

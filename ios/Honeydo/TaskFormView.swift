@@ -206,12 +206,10 @@ struct TaskFormView: View {
 
   // When to notify whoever's list the task goes on. In a project, that is only at once.
   @ViewBuilder private var reminders: some View {
-    if !model.isInProject || model.assigns {
+    if !model.isInProject || model.canNotifyNow {
       Section {
         if !model.isInProject { timedReminders }
-        if model.assigns, !model.isTemplate {
-          Toggle("Right now", isOn: $model.draft.notifyNow)
-        }
+        if model.canNotifyNow { Toggle("Right now", isOn: $model.draft.notifyNow) }
       } header: {
         header(model.notifyLabel)
       }

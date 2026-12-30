@@ -172,7 +172,18 @@ final class ScheduleFormTests: XCTestCase {
     app.finishForm("Save")
     app.buttons["Edit Template"].tap()
     XCTAssertTrue(app.navigationBars["Edit Template"].waitForExistence(timeout: 10))
-    app.finishForm("Cancel")
+    app.putOnList("Sam's")
+    app.finishForm("Assign")
+
+    // What goes into it now is Sam's to do, and a template notifies nobody at once.
+    app.startTask("Sweep the porch")
+    app.flip("When it's done")
+    XCTAssertFalse(app.switches["Right now"].exists)
+    XCTAssertFalse(app.staticTexts["Notify Sam"].exists)
+    try app.performHoneydoFormAudit()
+    app.finishForm("Assign")
+    XCTAssertTrue(app.task("Sweep the porch").waitForExistence(timeout: 10))
+    XCTAssertEqual(app.task("Sweep the porch").text, "From you")
     app.closeProject("Spring cleaning")
     app.buttons["Complete \(kitchen)"].tap()
     XCTAssertTrue(

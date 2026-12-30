@@ -440,7 +440,8 @@ can be what the same check-off made on another phone.
 
 **What is linked by picks** is private or visible as a whole. A record says who may see it
 by itself, so hiding one writes the marks of each other one, completed and deleted ones
-included, and of the tasks that a project has or that went with it.
+included, and of the tasks that a project has, that went with it, or that can still be
+put back into it.
 
 - **An entry that stays visible** while its template is hidden, since no pick links the
   two, gets `template: null`, before anything else is written. It is a task of its own
@@ -449,11 +450,18 @@ included, and of the tasks that a project has or that went with it.
 - **When two phones' edits leave them apart,** as when one checks off an entry while
   another hides it, the next phone that holds both settles it. A visible one that was
   marked before the other was hidden is hidden too. One that can't be, since it is on
-  the other person's list or they assigned it, loses its pick instead. So does a deleted
-  one like that when someone hides the rest, which it doesn't keep from being hidden. Each
-  settling write
-  is only just later than what it replaces, as for a
+  the other person's list, or they assigned it or a task that a project has or that went
+  with it, loses its pick instead. So does a deleted one like that when someone hides the
+  rest, which it doesn't keep from being hidden. That write is only just later than the
+  pick, so that an entry that was taken back doesn't count as changed. Each settling
+  write, too, is only just later than what it replaces, as for a
   [project's copies](#projects--2026-12-28), and never shows anyone more.
+- **What one without its pick had made** stays when someone puts that one back, since
+  doing it again no longer makes another. So whichever phone takes the pick also has the
+  entry count as changed, by a `timesPutBack` of 0 with a clock of time 1. It does so for
+  one that someone deleted too, since they can still put that back. When a phone that
+  hasn't heard of this puts the first one back, the entry is gone only until the two edits
+  meet.
 
 **Rejected:**
 
@@ -601,7 +609,7 @@ phones agree, whichever of them holds the project:
 | The project | The task shows |
 | --- | --- |
 | Is there | In it |
-| Is private, and the task is visible, from the other person or on their list | On its own `list` |
+| Is private, deleted or not, and the task is visible, from the other person or on their list | On its own `list` |
 | Is visible, and the task is private | On its own `list`, still hidden |
 | Was deleted, along with the task | Nowhere, until someone puts the project back |
 | Was deleted by someone who didn't have the task yet | On its own `list` |
@@ -664,11 +672,12 @@ each task in it and the `done` of each of their items:
 | Moved to the other list | The task is in it there |
 | Hidden, and the task is its person's own | In it, and hidden. If the other phone got the task first, it shows it nowhere, and drops it once a phone of the project's person has synced |
 | Hidden, and the other person added the task | On the list of the project's person, visible to both, since an assigned task is never private |
+| Hidden, and the other person added the task and then deleted the project | On the same list, since their phone hears no more of the project and can't tell that the task went with it |
 | Shown to both, on another phone of the person who added the task while it was hidden | On their list, still hidden |
 | Moved to the other list and hidden there | On the list that the project was on |
 | Completed | In it, still to do. The project stays in Completed, and its count says that a task is left |
 | Checked off, when it repeats | In it, for the next turn |
-| Deleted | On the list |
+| Deleted | On the list, and hidden there if the project is and the task is its person's own |
 
 A task that one person takes out of a project while the other moves the project
 goes to the list that the later of them picked. One put into two projects goes into

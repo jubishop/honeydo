@@ -829,7 +829,11 @@ back and takes the rest, and nothing is left to make another.
   with nothing left to send, by when the server has answered.
 - **It does nothing** if the server kept the entry before, which then calls for its next one
   by itself, or if someone did that again after they put it back, since what this made
-  stays.
+  stays. Nor does it while it lacks the next entry's template, since the other person then
+  [hid them all](#templates-and-entries--2026-12-29), and can have the entry before still.
+- **When someone does the entry before again** without having heard that it is gone, and that
+  the other phone brought its next one back, there are two. Their phone keeps the ID then
+  too, and takes the later one away, unless someone changed that.
 - **A put back that comes after the 37 days** fares the same, since its phone keeps the ID
   as long.
 - **A next entry that is still [owed](#templates-and-entries--2026-12-29)** is made by the
@@ -908,7 +912,7 @@ told it is done. One that is deleted waits in
 | Edited on a phone that syncs only once it is gone for good | Gone |
 | Put back while the other person permanently deletes it | Back, for both, if that reached the server first, and otherwise gone from every phone |
 | Edited or completed while the other person deletes and then permanently deletes it | Gone |
-| An entry put back while the other person permanently deletes it | As for any task. If it is gone, the one it had made [stays](#what-an-erased-entry-had-scheduled--2026-12-30), or if someone did it again after putting it back, only the one that this made |
+| An entry put back while the other person permanently deletes it | As for any task. If it is gone, one next entry [stays](#what-an-erased-entry-had-scheduled--2026-12-30), even if someone did it again after putting it back |
 | Finished again, as a repeating project, while the other person permanently deletes a task of it | Done. No turn of its history lists the task |
 | Put back by one person while the other, who had put it back too, deletes it again | Whichever was later |
 | Completed by both people | Completed at the later time, by whoever that was. The assigner is told, unless their own reached the server first |

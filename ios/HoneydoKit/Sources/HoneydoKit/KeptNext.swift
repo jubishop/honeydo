@@ -27,29 +27,38 @@ extension Household {
 
   // Brings back each such entry that was taken away, once the server has answered all that this phone sent. If it
   // kept the task, that calls for its next entry by itself. If someone did the task again after they put it back,
-  // the entry that this made stays instead.
+  // the entry that this made stays instead, unless another phone that hadn't heard of it has brought back the one
+  // before. A phone that lacks the entry's template lacks the task only because the other person hid them all.
   func settleNext() throws {
     guard try store.read(KeptNext.canSettle) else { return }
     try store.edit(byPerson: false) { edit in
       guard try KeptNext.canSettle(edit.db) else { return }
       for kept in try KeptNext.takeAll(in: edit.db)
       where try edit.fetch(.task, kept.task) == nil {
-        guard let last = try kept.last(in: edit), last.isTakenBack else { continue }
-        countAsChanged(last, in: &edit)
+        let made = try kept.made(in: edit)
+        guard let last = made.last, try edit.fetch(.template, last.templateID) != nil else {
+          continue
+        }
+        if made.contains(where: { $0.bool(.takenBack) && !$0.isDeleted }) {
+          try takeBack(last.id, in: &edit)
+        } else if last.isTakenBack {
+          countAsChanged(last, in: &edit)
+        }
       }
     }
   }
 }
 
-// A task whose next entry stays if the task turns out to be gone for good, as this phone keeps it until then.
+// A task of which one next entry stays if the task turns out to be gone for good, as this phone keeps it until then.
 struct KeptNext {
   let task: UUID
-  // How often the task had been put back when it made the entry.
+  // How often the task had been put back when it made the first entry that can be the one.
   let timesPutBack: Int
 
+  // Keeps it, unless this phone keeps an earlier entry of the task already.
   func save(in db: Database) throws {
     try db.execute(
-      sql: "INSERT OR REPLACE INTO keptNext (task, timesPutBack) VALUES (?, ?)",
+      sql: "INSERT OR IGNORE INTO keptNext (task, timesPutBack) VALUES (?, ?)",
       arguments: [task.uuidString, timesPutBack]
     )
   }
@@ -58,19 +67,16 @@ struct KeptNext {
     try db.execute(sql: "DELETE FROM keptNext WHERE task = ?", arguments: [task.uuidString])
   }
 
-  // The entry, or the last that the task made after it.
-  fileprivate func last(in edit: RecordEdit) throws -> SyncRecord? {
-    var timesPutBack = timesPutBack
-    func made() throws -> SyncRecord? {
-      try edit.fetch(.task, SyncRecord.nextEntryID(after: task, timesPutBack: timesPutBack))
+  // That entry, and those that the task made after it.
+  fileprivate func made(in edit: RecordEdit) throws -> [SyncRecord] {
+    var made: [SyncRecord] = []
+    while let next = try edit.fetch(
+      .task,
+      SyncRecord.nextEntryID(after: task, timesPutBack: timesPutBack + made.count)
+    ) {
+      made.append(next)
     }
-    var last = try made()
-    while last != nil {
-      timesPutBack += 1
-      guard let later = try made() else { break }
-      last = later
-    }
-    return last
+    return made
   }
 
   // Whether there is any to settle and nothing waits to be sent.

@@ -457,6 +457,60 @@ struct ErasingTests {
     }
   }
 
+  // The server has heard that Ben put the trash back, so Ann's phone, which permanently deletes it, brings the bins
+  // back. He does the trash again before he hears of either, which makes bins too, and may put it back once more.
+  @Test(arguments: [false, true])
+  func anErasedEntryDoneAgainSchedulesOnce(isBackAgain: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addTurns("Trash", "Bins")
+      let trash = try ben.task("Trash").id
+      ben.time.set(10)
+      try ben.complete("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      ben.time.set(20)
+      try ben.household.setCompleted(trash, false)
+      #expect(await ben.sync() == .synced)
+      ann.time.set(30)
+      try ann.household.delete(trash)
+      try ann.erase("Trash")
+      for _ in 1...2 { #expect(await ann.sync() == .synced) }
+      #expect(try ann.upcoming(.second) == ["Bins"])
+      ben.time.set(40)
+      try ben.complete("Trash")
+      ben.time.set(50)
+      if isBackAgain { try ben.household.setCompleted(trash, false) }
+      try await converge([ben, ann, other], on: server)
+      for phone in [ann, ben, other] {
+        #expect(try phone.upcoming(.second) == ["Bins"])
+        #expect(try phone.open(.second).isEmpty && phone.deleted(.second).isEmpty)
+      }
+    }
+  }
+
+  // Ann does the trash and puts it back, not having heard that Ben hid it and the bins. Her phone loses the trash as
+  // it does one that is gone, but he still has it to do, so the bins that she took back stay away.
+  @Test(arguments: [false, true])
+  func aHiddenEntryIsNotGone(isDoneKnown: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addTurns("Trash", "Bins")
+      let trash = try ben.task("Trash").id
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(10)
+      try ann.complete("Trash")
+      if isDoneKnown { #expect(await ann.sync() == .synced) }
+      ben.time.set(15)
+      try ben.edit("Trash") { $0.isPrivate = true }
+      #expect(await ben.sync() == .synced)
+      ann.time.set(20)
+      try ann.household.setCompleted(trash, false)
+      try await converge([ann, ben, other], on: server)
+      #expect(try ann.titles().isEmpty)
+      for phone in [ben, other] {
+        #expect(try phone.open(.second) == ["Trash"] && phone.upcoming(.second).isEmpty)
+      }
+    }
+  }
+
   // Someone puts the trash back and then deletes it for good, which ends its turns with the bins: Ben by himself before
   // his phone syncs, or Ann once she has heard that he put it back.
   @Test(arguments: [false, true])

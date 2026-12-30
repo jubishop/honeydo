@@ -64,6 +64,10 @@ extension Household {
       in: &edit
     )
     edit.write(.task, record.id, [.scheduled: .integer(record.timesPutBack)])
+    if record.timesPutBack > 0 {
+      // The one before this comes back if the task turns out to be gone for good.
+      try KeptNext(task: record.id, timesPutBack: record.timesPutBack - 1).save(in: edit.db)
+    }
     return record.timesPutBack
   }
 

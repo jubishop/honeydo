@@ -26,18 +26,22 @@ extension Household {
     if record.deleted { values[.deleted] = .bool(false) }
     if record.pick != nil || record.integer(.scheduled) != nil {
       values[.timesPutBack] = .integer(record.timesPutBack + 1)
-      if let next = try fetchTask(record.nextEntryID, in: edit.db), !next.record.isDeleted,
-        try isAsMade(next, in: edit.db)
-      {
-        edit.write(
-          .task,
-          next.id,
-          Self.deletion(of: next).merging([.takenBack: .bool(true)]) { $1 }
-        )
+      if try takeBack(record.nextEntryID, in: &edit) {
         try KeptNext(task: record.id, timesPutBack: record.timesPutBack).save(in: edit.db)
       }
     }
     edit.write(.task, record.id, values)
+  }
+
+  // Takes away an entry that another one made, unless someone did, skipped, or changed it since, and returns
+  // whether it did.
+  @discardableResult
+  func takeBack(_ id: UUID, in edit: inout RecordEdit) throws -> Bool {
+    guard let entry = try fetchTask(id, in: edit.db), !entry.record.isDeleted,
+      try isAsMade(entry, in: edit.db)
+    else { return false }
+    edit.write(.task, id, Self.deletion(of: entry).merging([.takenBack: .bool(true)]) { $1 })
+    return true
   }
 
   // What anything that takes a task off its list writes. A project's tasks go with it.

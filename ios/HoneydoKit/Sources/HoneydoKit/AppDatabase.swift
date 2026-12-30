@@ -137,6 +137,17 @@ public struct AppDatabase: Sendable {
       // Builds before this one skipped the templates, and these fields, in what they pulled.
       try SyncTables.reconcile(in: db)
     }
+    migrator.registerMigration("erasedTasks") { db in
+      // Each task that this phone permanently deleted, and when, in milliseconds since the Unix epoch.
+      try db.execute(
+        sql: """
+          CREATE TABLE erasedTask (
+            id TEXT PRIMARY KEY NOT NULL,
+            erasedAt INTEGER NOT NULL
+          )
+          """
+      )
+    }
     return migrator
   }
 }

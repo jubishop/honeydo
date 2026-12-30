@@ -235,16 +235,51 @@ struct ErasingTests {
     }
   }
 
+  // Ben has just moved the task into a repeating project and finished a turn with it, which Ann, who permanently
+  // deletes it, hears of only then. That history leaves it and its items out too, whoever syncs first.
+  @Test(
+    arguments: [(false, false), (false, true), (true, false), (true, true)] as [(Bool, Bool)]
+  )
+  func aHistoryHeardOfLaterLeavesItOut(isBenFirst: Bool, wasInAProject: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      let daily = RepeatRule(every: 1, .done(.day), zone: zone)
+      try ben.addProject("Weekly", "Dust", repeats: daily)
+      try ben.addProject("Chores")
+      try ben.addTask("Mop", in: "Chores", "Bucket")
+      if !wasInAProject { try ben.edit("Mop") { $0.project = nil } }
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(10)
+      try ann.delete("Mop")
+      try ann.erase("Mop")
+      ben.time.set(20)
+      let weekly = try ben.task("Weekly").id
+      try ben.edit("Mop") { $0.project = weekly }
+      try ben.complete("Mop")
+      try ben.complete("Weekly")
+      #expect(try ben.pastTurns("Weekly") == [["Dust", "Mop *", "Bucket"]])
+
+      for phone in isBenFirst ? [ben, ann] : [ann, ben, ann] {
+        #expect(await phone.sync() == .synced)
+      }
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.pastTurns("Weekly") == [["Dust"]])
+        #expect(try phone.titles() == ["Chores", "Dust", "Weekly"])
+        let weekly = try #require(try phone.record(.task, weekly))
+        #expect(!"\(weekly.value(.itemHistory))".contains("Bucket"))
+      }
+    }
+  }
+
   // The server heard of Ben's put back before Ann permanently deleted the task, so it is in the project still. The
-  // turns from then on list it, also once it moves out.
+  // turns from then on list it, also once it moves out, and so do those of the next project that it is in, even once
+  // Ben hides it from Ann.
   @Test func theHistoryListsATaskThatTheServerKept() async throws {
     try await withPhones { server, ann, ben, other in
-      try ann.addProject(
-        "Chores",
-        "Dust",
-        "Mop",
-        repeats: RepeatRule(every: 1, .done(.day), zone: zone)
-      )
+      let daily = RepeatRule(every: 1, .done(.day), zone: zone)
+      try ben.addProject("Chores", "Dust", "Mop", repeats: daily)
+      try ben.addProject("Weekly", repeats: daily)
+      #expect(try await server.settle(ben, ann, other) == [])
       ann.time.set(10)
       try ann.delete("Mop")
       #expect(try await server.settle(ann, ben, other) == [])
@@ -262,11 +297,19 @@ struct ErasingTests {
         #expect(try phone.pastTurns("Chores") == [["Dust", "Mop *"]])
       }
       ben.time.set(50)
-      try ben.edit("Mop") { $0.project = nil }
+      let weekly = try ben.task("Weekly").id
+      try ben.edit("Mop") { $0.project = weekly }
+      try ben.complete("Mop")
+      try ben.complete("Weekly")
       #expect(try await server.settle(ben, ann, other) == [])
       for phone in [ann, ben, other] {
         #expect(try phone.pastTurns("Chores") == [["Dust", "Mop *"]])
       }
+      ben.time.set(60)
+      try ben.edit("Mop") { ($0.project, $0.isPrivate) = (nil, true) }
+      #expect(try await server.settle(ben, ann, other) == [])
+      #expect(try ann.titles() == ["Chores", "Dust", "Weekly"])
+      for phone in [ann, ben, other] { #expect(try phone.pastTurns("Weekly") == [["Mop *"]]) }
     }
   }
 

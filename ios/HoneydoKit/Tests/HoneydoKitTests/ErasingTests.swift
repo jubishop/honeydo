@@ -79,6 +79,45 @@ struct ErasingTests {
     }
   }
 
+  // The other person had moved it into a project that this phone hears of only later. It keeps the task's ID for that
+  // until it permanently deletes another 180 days on.
+  @Test(arguments: [(179, ["Dust"]), (180, ["Dust", "Mop"])] as [(Double, [String])])
+  func aHistoryHeardOfLaterLeavesItOut(after wait: Double, left: [String]) throws {
+    try withHousehold { household, time in
+      for title in ["Mop", "Trash"] { try household.add(title) }
+      let mop = try household.record("Mop").id
+      try household.delete(mop)
+      try household.erase(mop)
+      time.advance(by: wait * days)
+      let trash = try household.record("Trash").id
+      try household.delete(trash)
+      try household.erase(trash)
+      var history = ItemHistory()
+      history.add(
+        .done(1),
+        [
+          .init(text: "Dust", isChecked: true, task: UUID()),
+          .init(text: "Mop", isChecked: true, task: mop),
+        ]
+      )
+      let clock = SyncClock(time: 1, counter: 0, phone: UUID())
+      let values: [FieldName: FieldValue] = [
+        .title: .string("Weekly"), .list: .id(Person.second.id), .isProject: .bool(true),
+        .itemHistory: history.value,
+      ]
+      try household.store.receive([
+        SyncRecord(
+          type: .task,
+          id: UUID(),
+          fields: values.mapValues { SyncField($0, clock: clock) }
+        )
+      ])
+      try household.settleHistories()
+      let kept = try #require(try household.record("Weekly").itemHistory)
+      #expect(kept.turns.map { $0.items.map(\.text) } == [left])
+    }
+  }
+
   // Someone put it back, or it went for good, while the question showed.
   @Test func whatIsNotDeletedStays() throws {
     try withHousehold { household, time in

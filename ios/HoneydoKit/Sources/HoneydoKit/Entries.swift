@@ -61,7 +61,11 @@ extension Household {
       let held = try held(id, in: edit).held
       // What schedules a template would go on making entries of it.
       guard !held.record.isTemplate || held.project != nil else { throw Failure.missing }
-      if held.project != nil { try keepMissedTurns(of: held, by: now, in: &edit) }
+      if let project = held.project {
+        try keepMissedTurns(of: held, by: now, in: &edit)
+        // It stays changed once nothing is left of the task that tells of it.
+        if !project.isTemplate { countAsChanged(project, in: &edit) }
+      }
       var gone = [held]
       if held.project == nil, held.isCompleted {
         gone += try chains(in: edit.db).entries(of: held.record.templateID)
@@ -88,17 +92,22 @@ extension Household {
         try putBack(held, in: &edit)
         return
       }
-      edit.write(record, [.deleted: .bool(false)])
-      guard held.project == nil, record.integer(.completedAt) != nil else { return }
-      let chains = try chains(in: edit.db)
-      for other in chains.entries.values
-      where other.record.templateID == record.templateID && other.record.isDeleted
-        && other.record.integer(.completedAt) != nil
-        && other.record.fields[.deleted]?.clock == record.fields[.deleted]?.clock
-      {
-        edit.write(.task, other.id, [.deleted: .bool(false)])
+      for record in try [record] + timesDeleted(with: held, in: edit.db) {
+        edit.write(record, [.deleted: .bool(false)])
       }
     }
+  }
+
+  // The other times that a task was done, for one that was deleted along with them.
+  func timesDeleted(with held: HeldTask, in db: Database) throws -> [SyncRecord] {
+    let record = held.record
+    guard held.project == nil, record.integer(.completedAt) != nil else { return [] }
+    return try chains(in: db).entries.values.map(\.record)
+      .filter { other in
+        other.id != record.id && other.templateID == record.templateID && other.isDeleted
+          && other.integer(.completedAt) != nil
+          && other.fields[.deleted]?.clock == record.fields[.deleted]?.clock
+      }
   }
 
   // The tasks on the person's list that are completed or skipped, and whose pick has yet to make the entry after

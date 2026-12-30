@@ -272,10 +272,11 @@ struct TaskSummary {
 }
 
 // A deleted task: an arrow that puts it back, then its title, whether it is private, who deleted it, and
-// how long it can be put back. Nothing opens it.
+// how long it can be put back. Nothing opens it. A swipe offers to permanently delete it.
 struct DeletedTaskRow: View {
   let task: DeletedTask
   let model: ListModel
+  @State private var question: DeletionQuestion?
 
   var body: some View {
     // As in the other rows, for a day that ends.
@@ -306,6 +307,10 @@ struct DeletedTaskRow: View {
         .accessibilityAction(named: "Put Back", restore)
       }
     }
+    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+      Button("Delete", systemImage: "trash") { question = model.erasure(of: task) }.tint(.red)
+    }
+    .deletionAlert($question) { model.erase(task) }
   }
 
   // The project it goes back into, whether it was skipped, who did that or deleted it, when that wasn't the

@@ -48,13 +48,7 @@ final class TestPhone: HarnessPhone {
     }
     self.client = client
     server = .harness(honeydo, client: client)
-    engine = SyncEngine(
-      store: household.store,
-      server: server,
-      transport: link,
-      reporter: reporter,
-      now: now
-    )
+    engine = household.engine(for: server, over: link, reportingTo: reporter, now: now)
   }
 
   var store: PhoneStore { household.store }
@@ -71,6 +65,7 @@ final class TestPhone: HarnessPhone {
 // Runs `body` while a new server runs, with a phone of Ann's and two of Ben's, whose files it
 // removes after. No phone may meet a problem.
 func withPhones(
+  clock: any ServerClock = SystemClock(),
   _ body:
     @Sendable (TestServer, _ ann: TestPhone, _ ben: TestPhone, _ other: TestPhone) async throws
     -> Void
@@ -83,7 +78,9 @@ func withPhones(
     server.remove()
     for phone in [ann, ben, other] { phone.remove() }
   }
-  try await server.session([ann, ben, other]) { try await body(server, ann, ben, other) }
+  try await server.session([ann, ben, other], clock: clock) {
+    try await body(server, ann, ben, other)
+  }
   for phone in [ann, ben, other] { #expect(phone.reporter.reported.isEmpty) }
 }
 

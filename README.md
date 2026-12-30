@@ -36,7 +36,8 @@ the whole app, with more pictures.
   list.
 - **Private tasks:** the other person's phone never hears of one, for a gift to
   buy.
-- **Recently Deleted:** a deleted task can be put back for 30 days.
+- **Recently Deleted:** a deleted task can be put back for 30 days, or permanently
+  deleted sooner.
 - **Offline:** you can see and change tasks without a signal, and edits made on both
   phones merge when they sync. Notifications need a connection.
 

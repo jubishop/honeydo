@@ -179,8 +179,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
 
 // A task that someone deleted, for as long as either person can put it back.
 public struct DeletedTask: Identifiable, Hashable, Sendable {
-  // How many days that is, each of 24 hours, so it ends at one moment on both people's phones.
-  static let days = 30
+  static let days = Deletion.days
   private static let day: TimeInterval = 86_400
 
   // As it is once it is put back.
@@ -191,6 +190,10 @@ public struct DeletedTask: Identifiable, Hashable, Sendable {
   public let isSkipped: Bool
   // The write that did.
   let deletion: SyncClock
+  // How many tasks went with it, for a project.
+  let tasksAlong: Int
+  // How many other times that it was done went with it.
+  var timesAlong = 0
 
   public var id: UUID { task.id }
   public var title: String { task.title }
@@ -200,11 +203,7 @@ public struct DeletedTask: Identifiable, Hashable, Sendable {
   public var project: String? { task.project?.title }
 
   // When it goes for good.
-  var end: Date { Self.end(after: deletion) }
-
-  private static func end(after deletion: SyncClock) -> Date {
-    Date(milliseconds: deletion.time) + Double(days) * day
-  }
+  var end: Date { Date(milliseconds: deletion.time) + Double(Self.days) * Self.day }
 
   // How many days are left until then, the one under way included. The phone that deleted it can be
   // ahead of this one.
@@ -216,12 +215,11 @@ public struct DeletedTask: Identifiable, Hashable, Sendable {
   // the entry before it was put back comes only with another check-off of that, and nothing brings back a
   // task that a project's template had before that was made anew.
   static func canRestore(_ record: SyncRecord, in project: SyncRecord?, at now: Date) -> Bool {
-    guard record.isDeleted, !record.isTakenBack, let deletion = record.fields[.deleted]?.clock
-    else {
-      return false
-    }
+    guard let end = record.canRestoreUntil, !record.isTakenBack,
+      let deletion = record.fields[.deleted]?.clock
+    else { return false }
     if let made = project?.fields[.isProject]?.clock, deletion <= made { return false }
-    return end(after: deletion) > now
+    return end > now.milliseconds
   }
 
   // The task that a record holds, or nil for one that isn't deleted, that nobody can put back any more, or
@@ -237,6 +235,7 @@ public struct DeletedTask: Identifiable, Hashable, Sendable {
     guard let task = TaskItem(restored, holding: photos, at: now, in: calendar) else { return nil }
     self.task = task
     self.deletion = deletion
+    tasksAlong = held.goneTasks.count { $0.wentWith(record) }
     isSkipped = held.record.isSkipped
     deletedBy = held.record.deleter
   }

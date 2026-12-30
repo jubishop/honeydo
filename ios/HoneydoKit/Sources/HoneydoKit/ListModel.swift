@@ -280,6 +280,14 @@ public final class ListModel {
     perform { try household.restore(task.id) }
   }
 
+  // Permanently deletes a deleted task.
+  public func erase(_ task: DeletedTask) {
+    perform { try household.erase(task.id) }
+  }
+
+  // What to ask before that.
+  public func erasure(of task: DeletedTask) -> DeletionQuestion { household.erasure(of: task) }
+
   // How long a deleted task can still be put back, as of now.
   public func daysLeft(_ task: DeletedTask) -> String {
     let days = task.daysLeft(at: household.now)

@@ -91,12 +91,7 @@ public final class AppModel {
     samplePicture: Data?,
     onPerson: @escaping @MainActor (Person) -> Void
   ) {
-    let engine = SyncEngine(
-      store: household.store,
-      server: server,
-      transport: transport,
-      reporter: reporter
-    )
+    let engine = household.engine(for: server, over: transport, reportingTo: reporter)
     self.init(
       household: household,
       engine: engine,

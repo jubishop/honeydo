@@ -119,9 +119,14 @@ The rest is the agent's:
   whose list it is on, as Completed does. Nobody is named for a task that a build
   from before this deleted.
 - **An arrow puts it back** where it was, on the list, in Upcoming, or in
-  Completed, with everything it held. Nothing else can be done to a deleted task,
-  such as opening it or deleting it sooner.
-- **After 30 days** it leaves the group for good.
+  Completed, with everything it held. Beside
+  [permanently deleting it](#permanently-deleting-a-task--2026-12-29), nothing else
+  can be done to a deleted task, such as opening it.
+- **After 30 days** it leaves the group for good, and a week later it is really deleted,
+  from both phones and the server, with its photo (2026-12-30). The week is for a put
+  back from a phone that had no connection. Nobody is told. A repeating project's
+  history still lists such a task, unlike one that someone
+  [permanently deleted](#permanently-deleting-a-task--2026-12-29).
 - **Its reminders** come back with it, but only for times still ahead, as when a
   completed task is put back.
 - **A deleted private task** shows only to its own person.
@@ -137,7 +142,50 @@ The rest is the agent's:
 
 **Why:** Deleting was silent and for good, and a swipe did it without asking, so a
 slip could remove the other person's task without them ever knowing. This guards
-against slips without limiting anyone.
+against slips without limiting anyone. Really deleting the task afterward reverses the
+agent's choice to keep it hidden for good, which only spared a phone that was off
+meanwhile from sending it again. The server now refuses that, so nothing is kept that
+nobody can reach.
+
+### Permanently deleting a task — 2026-12-29
+
+**Decision:** Either person can permanently delete any task that they see in
+[Recently Deleted](#deleted-tasks-wait-30-days--2026-12-26), whoever deleted it and
+whichever list it was on. A swipe offers Delete, which asks once more. Then the task
+is really deleted: it leaves every screen and history, and its record and photo leave
+both phones and the server, which keeps only that its ID is gone. It goes one task at
+a time.
+
+The rest is the agent's:
+
+- **The question** is titled "Permanently delete" and the task's name, and says
+  "Neither of you can put it back." or for a private task, "You can't put it back." It
+  also says how many of a project's tasks go with it, or how many other times that a
+  task was done.
+- **It takes what putting it back would bring back,** so a project goes with the tasks
+  that were deleted along with it. One that the other person moved out or added
+  meanwhile stays, and shows on its own list.
+- **A repeating project's history** no longer lists the task, nor its items. A turn that
+  lists its tasks from before 2026-12-30 goes by the task's title, unless two of the
+  project's tasks share that.
+- **What another task schedules** still comes. Its
+  [template](#a-task-that-schedules-another--2026-12-28) stays while anything can still
+  call for it.
+- **Offline,** the task leaves the phone at once, and the rest when that syncs. If the
+  other person's put back reaches the server first, the task stays, and comes back to
+  the phone that permanently deleted it. Whatever reaches the server later is dropped.
+- **Nobody is told,** and nothing says that it was done. Backups keep the task until they
+  expire.
+
+**Why:** The owner wanted a way to really be rid of a task. One that nobody will want
+again has no reason to be kept.
+
+**Reverses** the agent's decision that a deleted task can't be deleted sooner than its 30
+days.
+
+**Rejected:** Delete Permanently in the question that every delete asks, which would put a
+slip that can't be undone one tap away; hiding the task and keeping its record, with its
+contents or without; and for now, a Delete All button for the group.
 
 ### Order of a list — 2026-12-25
 
@@ -588,7 +636,9 @@ For a [repeating](#repeating-tasks--2026-12-26) project:
   putting the last one back brings the checks back.
 - **The history** has the tasks of each turn, checked off or not, with their items
   beneath. A turn that nobody finished is there if anything in it was checked off.
-  They read as they did then, whatever is renamed, moved out, or deleted later.
+  They read as they did then, whatever is renamed, moved out, or deleted later, but
+  leave out a task that was
+  [permanently deleted](#permanently-deleting-a-task--2026-12-29).
 
 For deleting:
 

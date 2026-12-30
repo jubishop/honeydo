@@ -249,10 +249,10 @@ struct NotifiedHousehold {
         .filter { $0.token != marker.token && $0.body?.hasPrefix("Marker") != true }
     }
 
-    // Returns once the server waits for a next time or commit, which it does apart from a daily
-    // sweep and Apple's answers, since a registered phone always has a next midnight.
+    // Returns once the server waits for a next time or commit, which it does apart from its two daily
+    // sweeps and Apple's answers, since a registered phone always has a next midnight.
     private func senderRests() async {
-      await clock.sleeps { $0.count { $0 != APNs.timeout } > 1 }
+      await clock.sleeps { $0.count { $0 != APNs.timeout } > 2 }
     }
   }
 }

@@ -23,11 +23,9 @@ extension SyncRecord {
       // The other person's own goes into the project that they hid, once their phone hears of it.
       return assigner != nil || id(.list) == person.id ? .list : .nowhere
     }
-    // A visible one of the same person's is hidden with it. Any other stays out of a hidden project, even one that
-    // it was deleted along with, since the other person's phone hears of neither.
-    let isOwn = assigner == nil && id(.list) == project.id(.list)
-    if project.isPrivate, !isPrivate, !isOwn { return .list }
-    if project.isDeleted { return project.tasksDeletedAlong.contains(id) ? .nowhere : .list }
+    // Even one that it was deleted along with, since the other person's phone hears of neither.
+    if staysOut(of: project) { return .list }
+    if project.isDeleted { return wentWith(project) ? .nowhere : .list }
     // One that its person hid, as while the other put it into a project that both see, stays hidden, and so out.
     return isPrivate && !project.isPrivate ? .list : .project
   }
@@ -171,7 +169,9 @@ extension Household {
     else { return nil }
     guard entry.isProject else { return entry.isDeleted ? nil : HeldTask(entry.undeleted) }
     let named = try RecordColumns.fetchAll(entry.type, where: .project, is: entry.id, in: db)
-    let held = HeldTask(project: entry.undeleted, of: named, for: person, at: now)
+    let held = try HeldTask(project: entry.undeleted, of: named, for: person, at: now) {
+      try RecordColumns.fetch(entry.type, id: $0, in: db) != nil
+    }
     return try entry.isDeleted && isAsMade(held, in: db) ? nil : held
   }
 

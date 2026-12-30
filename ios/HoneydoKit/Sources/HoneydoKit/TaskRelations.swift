@@ -172,6 +172,7 @@ extension Household {
       let deletion: SyncClock
     }
     var last: [Group: DeletedTask] = [:]
+    var times: [Group: Int] = [:]
     var rest: [DeletedTask] = []
     for task in deleted {
       guard let time = task.task.completedAt, task.task.project == nil,
@@ -181,10 +182,16 @@ extension Household {
         continue
       }
       let group = Group(template: entry.record.templateID, deletion: task.deletion)
+      times[group, default: 0] += 1
       let other = last[group].map { ($0.task.completedAt ?? 0, $0.id.uuidString) }
       if other.map({ $0 < (time, task.id.uuidString) }) ?? true { last[group] = task }
     }
-    return rest + last.values
+    return rest
+      + last.map { group, task in
+        var task = task
+        task.timesAlong = times[group, default: 1] - 1
+        return task
+      }
   }
 }
 

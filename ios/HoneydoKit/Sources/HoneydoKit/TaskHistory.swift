@@ -77,13 +77,27 @@ extension Household {
       turned = whole
     }
     let record = turned.record
-    guard let written = record.itemHistory, let history = turned.itemHistory(at: time) else {
+    guard let written = turned.writtenHistory, let history = turned.itemHistory(at: time) else {
       return
     }
     let added = history.countChecked - written.countChecked
-    guard added > 0 else { return }
+    if added > 0 { write(history, of: record, laterBy: added * Self.checkWeight, in: &edit) }
+  }
+
+  // How much later each check that it adds makes a write: by more than all the tasks that the other phone can
+  // permanently delete meanwhile, each of which makes one later by 1. Nothing else would tell of the turn, while a task
+  // that is gone is left out of any history.
+  private static let checkWeight = 1_000
+
+  // Writes a history only just later than the one that the record holds, by this much of its clock's counter.
+  func write(
+    _ history: ItemHistory,
+    of record: SyncRecord,
+    laterBy count: Int,
+    in edit: inout RecordEdit
+  ) {
     let last = record.fields[.itemHistory]?.clock ?? edit.zero
-    let clock = SyncClock(time: last.time, counter: last.counter + added, phone: edit.phone)
+    let clock = SyncClock(time: last.time, counter: last.counter + count, phone: edit.phone)
     edit.write(.task, record.id, [.itemHistory: history.value], clock: clock)
   }
 }

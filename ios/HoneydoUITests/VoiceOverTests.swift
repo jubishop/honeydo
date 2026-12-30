@@ -28,9 +28,9 @@ final class VoiceOverTests: XCTestCase {
     )
   }
 
-  // A deleted task's row offers only to put it back, as its arrow does.
+  // A deleted task's row offers to put it back, as its arrow does, and to permanently delete it.
   @MainActor
-  func testOffersToPutADeletedTaskBack() throws {
+  func testOffersToPutADeletedTaskBackOrDeleteIt() throws {
     let app = XCUIApplication.honeydo(server: "sample-tasks")
     app.choose("Alex")
     app.show("Sam's")
@@ -42,7 +42,7 @@ final class VoiceOverTests: XCTestCase {
     let heard = try voiceOver.moveForward(to: "Book the dentist")
     XCTAssertTrue(heard.contains { $0.hasPrefix("Put Back Book the dentist") }, "\(heard)")
     XCTAssertEqual(heard.last?.contains("Deleted by you, 30 days left"), true, "\(heard)")
-    try voiceOver.expectActions(["Put Back"], of: "Book the dentist", in: app)
+    try voiceOver.expectActions(["Delete", "Put Back"], of: "Book the dentist", in: app)
   }
 
   // Double taps unfold the items and check one off, as each then says, and the form's items offer to move

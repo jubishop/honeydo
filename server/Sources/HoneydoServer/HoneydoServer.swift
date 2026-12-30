@@ -19,7 +19,7 @@ public struct HoneydoServer: ServerApp {
 
   public let definition = honeydo
   public let migrations: [Migration] = [
-    .syncTables, .notificationTables, .turnTable,
+    .syncTables, .notificationTables, .turnTable, .unusedTemplateTable,
   ]
   private let people: PeopleResponse
   private let credentials: Result<APNsCredentials?, any Error>
@@ -53,6 +53,19 @@ public struct HoneydoServer: ServerApp {
     )
   }
 
+  // A phone can erase only what someone deleted, with what went with it.
+  public func recordsToErase(
+    _ request: ErasureRequest,
+    in transaction: Transaction
+  ) async throws -> [SyncRecord] {
+    try await transaction.erasable(request)
+  }
+
+  public func recordErased(_ erasure: RecordErasure, in transaction: Transaction) async throws {
+    guard erasure.record.type == .task else { return }
+    try await transaction.forget(erasure.record)
+  }
+
   public func feedsRotated(at time: Int, in transaction: Transaction) async throws {
     try await transaction.restored(at: time)
   }
@@ -72,7 +85,14 @@ public struct HoneydoServer: ServerApp {
           await apns?.close()
           throw error
         }
-      }
+      },
+      .daily("erasing", on: server) {
+        try await server.write { transaction in
+          let now = server.clock.milliseconds
+          try await transaction.eraseExpired(at: now)
+          try await transaction.eraseUnusedTemplates(at: now)
+        }
+      },
     ]
   }
 

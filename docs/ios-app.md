@@ -63,7 +63,10 @@ task. The agent chose how on 2026-12-26, for
 - **Deleted tasks** wait in a collapsed Recently Deleted group below Completed. An
   arrow, which VoiceOver also offers as an action of the row, puts one back. A tap
   on its title does nothing (agent, for
-  [jubishop/honeydo#49](https://github.com/jubishop/honeydo/issues/49)).
+  [jubishop/honeydo#49](https://github.com/jubishop/honeydo/issues/49)). A swipe
+  offers to permanently delete it, which asks first and which VoiceOver offers too
+  (2026-12-29, for
+  [jubishop/honeydo#124](https://github.com/jubishop/honeydo/issues/124)).
 - **Assigning** is choosing the other person's list in the form, and choosing
   one's own makes a task one's own. A completed task has to be put back first.
 - **Private** is in the form only while it has one's own list, and not for a task

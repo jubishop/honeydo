@@ -249,12 +249,7 @@ struct TestApp {
     self.server = server
     self.notifications = notifications
     self.time = time
-    let engine = SyncEngine(
-      store: household.store,
-      server: testServer,
-      transport: server,
-      reporter: reporter
-    )
+    let engine = household.engine(for: testServer, over: server, reportingTo: reporter)
     model = AppModel(
       household: household,
       engine: engine,

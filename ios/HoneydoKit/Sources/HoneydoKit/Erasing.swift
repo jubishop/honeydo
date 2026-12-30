@@ -14,7 +14,9 @@ extension Household {
       guard let held = try fetchEither(id, in: edit.db),
         DeletedTask(held, holding: [], at: now, in: calendar) != nil
       else { return }
-      for record in try [held.record] + timesDeleted(with: held, in: edit.db) {
+      let gone = try [held.record] + timesDeleted(with: held, in: edit.db)
+      try forget(gone.filter { !$0.isProject && !$0.isTemplate }, in: &edit)
+      for record in gone {
         if record.isProject {
           let named = try RecordColumns.fetchAll(
             record.type,
@@ -23,8 +25,6 @@ extension Household {
             in: edit.db
           )
           for task in named where !task.wentWith(record) { Self.leaveProject(task, in: &edit) }
-        } else if !record.isTemplate {
-          try forget(record, in: &edit)
         }
         // Each by itself, so that one that was put back keeps no other.
         try edit.erase(unit(of: record, in: edit))
@@ -40,16 +40,19 @@ extension Household {
     return ([record.id] + along).map { RecordKey(type: record.type, id: $0) }
   }
 
-  // Leaves nothing of a task in the history of its project, or of any that it was in before.
-  private func forget(_ task: SyncRecord, in edit: inout RecordEdit) throws {
+  // Leaves nothing of these tasks in the history of the project of each, or of any that it was in before. It takes
+  // them all at once, since a task that was done for years has hundreds of times that go with it.
+  private func forget(_ tasks: [SyncRecord], in edit: inout RecordEdit) throws {
+    guard !tasks.isEmpty else { return }
     for project in try heldTasks(in: edit.db) where project.record.isProject {
       var history = project.writtenHistory
-      let isInHistory = history?.contains(task.id) ?? false
-      guard isInHistory || task.projectID == project.id else { continue }
-      // The other phone may still write one with the task, not having heard that it is gone.
-      edit.remove(.task, project.id, .checklist, item: task.id)
-      guard isInHistory else { continue }
-      history?.remove([task.id])
+      let past = Set(tasks.map(\.id).filter { history?.contains($0) ?? false })
+      // The other phone may still write one with a task, not having heard that it is gone.
+      for task in tasks where past.contains(task.id) || task.projectID == project.id {
+        edit.remove(.task, project.id, .checklist, item: task.id)
+      }
+      guard !past.isEmpty else { continue }
+      history?.remove(past)
       if let history { write(history, of: project.record, adding: 1, in: &edit) }
     }
   }

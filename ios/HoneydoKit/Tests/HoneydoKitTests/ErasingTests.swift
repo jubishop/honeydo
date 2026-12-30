@@ -3,6 +3,7 @@ import AppSyncPhone
 import Foundation
 import GRDB
 import HoneydoSync
+import Synchronization
 import Testing
 
 @testable import HoneydoKit
@@ -71,6 +72,39 @@ struct ErasingTests {
       #expect(try household.titles() == ["Dishes", "Trash"])
       try household.erase(UUID())
     }
+  }
+
+  // Each time that a task was done goes with it, which can be hundreds, so more of them read all the tasks no more
+  // often.
+  @Test func moreTimesTakeNoMorePassesOverTheTasks() throws {
+    func passes(done times: Int) throws -> Int {
+      try withHousehold { household, time in
+        try household.add("Trash")
+        try household.schedule("Trash", after: "Trash")
+        let template = try household.template("Trash")
+        try household.pick(template.id, for: template)
+        for _ in 1...times {
+          try household.setCompleted(#require(household.list(.owner).open.first).id, true)
+          time.advance(by: 4 * days)
+        }
+        try household.delete(#require(household.list(.owner).completed.first).id)
+        let gone = try #require(household.deleted(.owner).first)
+        #expect(gone.timesAlong == times - 1)
+        let count = Mutex(0)
+        try household.store.writer.write { db in
+          db.trace { event in
+            if "\(event)".hasSuffix(#"SELECT * FROM "task""#) { count.withLock { $0 += 1 } }
+          }
+        }
+        try household.erase(gone.id)
+        try household.store.writer.write { $0.trace(options: []) }
+        #expect(try household.deleted(.owner).isEmpty)
+        return count.withLock(\.self)
+      }
+    }
+    let once = try passes(done: 1)
+    #expect(once > 0)
+    #expect(try passes(done: 6) == once)
   }
 
   enum Left: CaseIterable { case own, theirs, assigned, wentAlong, putBackable }

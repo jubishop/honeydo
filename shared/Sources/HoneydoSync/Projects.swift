@@ -19,13 +19,14 @@ extension SyncRecord {
   public var turnChecks: TurnChecks { TurnChecks(value(.turnChecks)) ?? TurnChecks() }
 }
 
-// What was checked off of a task in the latest turns done of its project, by when each was, which putting the
-// project back restores. One with nothing checked off isn't here.
+// What was checked off of a task in the latest turns of its project, by when each ended. A build from before the
+// server went by them left out those that it had nothing checked off in.
 public struct TurnChecks: Hashable, Sendable {
   public struct Turn: Hashable, Sendable {
-    // When the turn was done, as the project's `History` has it.
+    // When the turn was done, as the project's `History` has it, or a time by which one that nobody did had
+    // ended.
     public let done: Int
-    // When the task was completed, or nil when only items of its checklist were checked off.
+    // When the task was completed, or nil when it was open as the turn ended.
     public let completedAt: Int?
     // Who completed it, when that is known.
     public let completer: Person?
@@ -33,8 +34,14 @@ public struct TurnChecks: Hashable, Sendable {
     public let checked: Set<UUID>
   }
 
-  // As many as a `History` can restore, the latest last.
+  // Those that were done, which putting the project back restores: as many as a `History` can, the latest last.
   public private(set) var turns: [Turn] = []
+  // Those that were skipped or made way for the next, as many again. They tell the server who completed the task
+  // in them, and that they ended. That build leaves them out of what it writes.
+  private var passed: [Turn] = []
+
+  // All of them.
+  public var ended: [Turn] { turns + passed }
 
   public init() {}
 
@@ -50,6 +57,12 @@ public struct TurnChecks: Hashable, Sendable {
     turns = Array((turns + [turn]).suffix(History.undoable))
   }
 
+  // Adds one that ended by a time with nobody doing it.
+  public mutating func pass(_ end: Int, completedAt: Int?, completer: Person?) {
+    let turn = Turn(done: end, completedAt: completedAt, completer: completer, checked: [])
+    passed = Array((passed + [turn]).suffix(History.undoable))
+  }
+
   public mutating func remove(_ done: Int) { turns.removeAll { $0.done == done } }
 
   // Nil for what isn't one.
@@ -59,16 +72,30 @@ public struct TurnChecks: Hashable, Sendable {
       guard members.isEmpty else { return nil }
       return
     }
-    guard case .array(let turns) = turns else { return nil }
-    for turn in turns {
-      guard let turn = Turn(turn) else { return nil }
-      self.turns.append(turn)
+    guard let turns = Self.turns(turns),
+      let passed = Self.turns(members[Self.passedKey] ?? .array([]))
+    else { return nil }
+    (self.turns, self.passed) = (turns, passed)
+  }
+
+  private static func turns(_ json: JSONValue) -> [Turn]? {
+    guard case .array(let members) = json else { return nil }
+    var turns: [Turn] = []
+    for member in members {
+      guard let turn = Turn(member) else { return nil }
+      turns.append(turn)
     }
+    return turns
   }
 
   private static let key = "turns"
+  private static let passedKey = "passed"
 
-  public var value: FieldValue { .object([Self.key: .array(turns.map(\.json))]) }
+  public var value: FieldValue {
+    var members = [Self.key: JSONValue.array(turns.map(\.json))]
+    if !passed.isEmpty { members[Self.passedKey] = .array(passed.map(\.json)) }
+    return .object(members)
+  }
 }
 
 extension TurnChecks.Turn {

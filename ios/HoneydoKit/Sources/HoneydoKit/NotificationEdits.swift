@@ -49,7 +49,9 @@ extension Household {
           return true
         }
         if held.project != nil {
-          try keepMissedTurns(of: held, by: Date(milliseconds: edit.now), in: &edit)
+          let now = Date(milliseconds: edit.now)
+          try keepMissedTurns(of: held, by: now, in: &edit)
+          keepPassedTurn(of: held, by: now, in: &edit)
         }
       } else if wasHeld {
         return false

@@ -431,6 +431,32 @@ struct ProjectTests {
     }
   }
 
+  // Ann's phone, which hadn't heard, finished the project after he did it, and synced first, so her write clears
+  // the task. Without Apple's settings, it waits, whatever else changes meanwhile.
+  @Test(arguments: [false, true])
+  func aTaskThatALaterWriteClearedTellsOnce(isHeardFirst: Bool) async throws {
+    try await NotifiedHousehold.with { household in
+      let (garden, dig) = (UUID(), UUID())
+      try await household.session(hasKey: false) { run in
+        try await run.register()
+        try await Self.assignDaily(garden, dig, by: run.ann)
+        if isHeardFirst {
+          // In the turn before, which her phone knows that he finished.
+          try await run.ben.complete(dig, at: noon + 1)
+          let values = Self.finish(at: noon + 2, completed: (noon + 1, .second))
+          try await run.ben.edit(dig, at: noon + 2, values)
+        }
+        try await run.ann.edit(dig, at: noon + 5, [.completedAt: .null])
+        try await run.ben.complete(dig, at: noon + 4)
+        try await run.ann.edit(dig, at: noon + 6, [.title: .string("Dig deep")])
+      }
+      try await household.session { run in
+        let told = try await run.pushes().compactMap(\.title)
+        #expect(told == Array(repeating: "Ben finished a task", count: isHeardFirst ? 2 : 1))
+      }
+    }
+  }
+
   // Without Apple's settings, it waits. Finishing the project leaves it, and putting the task back drops it.
   @Test(arguments: [false, true])
   func finishingAProjectLeavesWhatWaitsToBeSent(isPutBack: Bool) async throws {
@@ -453,6 +479,37 @@ struct ProjectTests {
       try await household.session { run in
         let told = try await run.pushes().compactMap(\.title)
         #expect(told == (isPutBack ? [] : ["Ben finished a task"]))
+      }
+    }
+  }
+
+  // Nobody can take back what he did in a turn that was skipped. So it waits, though Ann's phone, which hadn't
+  // heard, then finishes the project without it.
+  @Test func aTaskDoneInASkippedTurnWaitsToBeSent() async throws {
+    try await NotifiedHousehold.with { household in
+      try await household.session(hasKey: false) { run in
+        try await run.register()
+        let (garden, dig) = (UUID(), UUID())
+        try await Self.assignDaily(garden, dig, by: run.ann)
+        var (his, hers) = (TurnChecks(), TurnChecks())
+        his.pass(noon + 2, completedAt: noon + 1, completer: .second)
+        try await run.ben.edit(
+          dig,
+          at: noon + 2,
+          [
+            .completedAt: .null, .completedBy: .id(Person.second.id), .turnChecks: his.value,
+          ]
+        )
+        hers.add(noon + 3, completedAt: nil, completer: nil, checked: [])
+        try await run.ann.edit(
+          dig,
+          at: noon + 3,
+          [.completedAt: .null, .turnChecks: hers.value]
+        )
+      }
+      try await household.session { run in
+        let told = try await run.pushes().compactMap(\.title)
+        #expect(told == ["Ben finished a task"])
       }
     }
   }

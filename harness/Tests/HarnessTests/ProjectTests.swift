@@ -846,6 +846,30 @@ struct RepeatingProjectTests {
     }
   }
 
+  // Ben checks the project off, and Ann skips the same turn later, not having heard. What her phone kept of the
+  // turn that she skipped doesn't replace what his did.
+  @Test(arguments: [false, true])
+  func aTurnThatTheOtherPersonSkippedToGetsItsChecksBack(isBenFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try Self.addChores(by: ann)
+      ann.time.set(5)
+      try ann.complete("Shop")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(10)
+      try ben.complete("Mop")
+      try ben.complete("Chores")
+      ann.time.set(20)
+      try ann.skip("Chores")
+      try await settle(server, isBenFirst ? [ben, ann, other] : [ann, ben, other])
+      other.time.set(30)
+      try other.household.setCompleted(other.task("Chores").id, false)
+      try await settle(server, [other, ann, ben])
+      for phone in [ann, ben, other] {
+        #expect(try phone.shown(.second) == ["Chores [Mop *, Pack (Towels, Hats), Shop *]"])
+      }
+    }
+  }
+
   // Ann checks the project off while Ben, whose phone hasn't heard, takes a task out and deletes another. The
   // turn's entry has them all, and its checks come back to those still in it.
   @Test(arguments: [false, true])

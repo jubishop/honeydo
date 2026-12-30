@@ -514,6 +514,80 @@ struct RepeatingProjectTests {
     }
   }
 
+  // One that was deleted by the time the turn was done has what it had then too.
+  @Test func puttingBackFindsTheChecksOfADeletedTask() throws {
+    try withRoutine { household, time in
+      try household.complete("Floss")
+      let floss = try household.task("Floss").id
+      try household.delete(floss)
+      time.advance(by: 60)
+      try household.complete("Routine")
+      time.advance(by: 60)
+      try household.restore(floss)
+      #expect(try household.tasks(of: "Routine") == clear)
+      try household.complete("Routine", false)
+      #expect(try household.tasks(of: "Routine") == ["Bathe (Soap, Towel)", "Floss *", "Read"])
+    }
+  }
+
+  // The turns that nobody did, by whether each still had the task done as it ended.
+  private static func passed(_ title: String, in household: Household) throws -> [Bool] {
+    try household.record(title).turnChecks.ended.filter { $0.checked.isEmpty }
+      .map { turn in
+        #expect(turn.completer == (turn.completedAt == nil ? nil : .owner))
+        return turn.completedAt != nil
+      }
+  }
+
+  // What someone did in a turn stays with the task when the turn ends otherwise than done, for the server.
+  @Test func aTurnThatNobodyDidKeepsWhoCompletedItsTasks() throws {
+    try withRoutine { household, time in
+      try household.complete("Floss")
+      try household.complete("Read")
+      time.advance(by: 60)
+      try household.complete("Read", false)
+      try household.skip(household.task("Routine"))
+      #expect(try Self.passed("Floss", in: household) == [true])
+      #expect(try Self.passed("Read", in: household) == [false])
+      #expect(try Self.passed("Bathe", in: household) == [false])
+
+      // It is on Saturday's turn by now, which makes way, as Sunday's then does.
+      time.advance(by: 60)
+      try household.complete("Floss")
+      time.advance(by: 48 * hour)
+      try household.complete("Floss")
+      #expect(try Self.passed("Floss", in: household) == [true, true])
+      time.advance(by: 24 * hour)
+      try household.edit("Routine") { $0.due = .day(Day(noon + 240 * hour, in: losAngeles)) }
+      #expect(try Self.passed("Floss", in: household) == [true, true, true])
+      #expect(try household.tasks(of: "Routine") == clear)
+      #expect(try Self.passed("Read", in: household) == [false, false])
+    }
+  }
+
+  // However many turns nobody did meanwhile, each that was done still comes back.
+  @Test func puttingBackFindsTheChecksPastTurnsThatNobodyDid() throws {
+    try withRoutine { household, time in
+      for title in ["Floss", "Read"] {
+        try household.complete(title)
+        time.advance(by: 60)
+        try household.complete("Routine")
+        time.advance(by: 60)
+      }
+      for _ in 0..<12 {
+        try household.complete("Floss")
+        time.advance(by: 60)
+        try household.skip(household.task("Routine"))
+        time.advance(by: 60)
+      }
+      #expect(try household.record("Floss").turnChecks.ended.count == 2 + 10)
+      try household.complete("Routine", false)
+      #expect(try household.tasks(of: "Routine") == ["Bathe (Soap, Towel)", "Floss", "Read *"])
+      try household.complete("Routine", false)
+      #expect(try household.tasks(of: "Routine") == ["Bathe (Soap, Towel)", "Floss *", "Read"])
+    }
+  }
+
   // Nothing is written as a missed turn makes way, and each of these edits would lose what tells of it.
   @Test(
     arguments: [

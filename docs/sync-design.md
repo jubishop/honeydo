@@ -120,7 +120,7 @@ is the only other type.
 | `deletedBy` | The person who deleted it | Not known |
 | `isProject` | Boolean | It is a task, not a [project](#projects--2026-12-28) |
 | `project` | The ID of the project it is in, or `null` | In none |
-| `turnChecks` | What was checked off of it in the last turns done of its project | Nothing known |
+| `turnChecks` | What was checked off of it in the [last turns](#projects--2026-12-28) of its project | Nothing known |
 | `deletedTasks` | On a project, the IDs of the tasks that were deleted along with it | None were |
 | `template` | The ID of the [template](#templates-and-entries--2026-12-29) that made it, or `null` once it has none | Nobody's entry but its own |
 | `timesPutBack` | How often it was put back, on a task that had a pick | Never |
@@ -620,11 +620,22 @@ each task in it and the `done` of each of their items:
   `done: false` on every task and item in it.
 - **When a missed turn moves,** nothing is written. A completion counts only if its
   clock is no earlier than when the turn took over, as an item's check does.
-- **`turnChecks`,** on each task, holds what was checked off of it in each of the last
-  ten turns done, by the time that the turn was:
+- **`turnChecks`,** on each task, holds what was checked off of it, if anything, in each of
+  the last ten turns done, by the time that the turn was:
   `{"turns": [{"done": 1798000000000, "completedAt": 1797990000000, "completedBy": "…", "checked": ["…"]}]}`.
   Putting the project back writes that again. On the project's record, the IDs of
   every item in it could pass the push limit.
+- **Turns that nobody did** are there too, the last ten of them, in a list of their own,
+  `passed`. In the same form, each has who completed the task in a turn that was skipped
+  or made way, and as `done`, a time by which that turn had ended. The
+  [server](#scheduling-notifications--2026-12-25) tells of what was done in them, and
+  goes by them to tell one turn from the next. The edit that would lose this writes it:
+  one that checks the project off or skips a turn, writes its dates, takes the task out,
+  or completes it again.
+- **The write of a `passed` entry** is only just later than the `turnChecks` it adds to,
+  so it never replaces what another phone kept of a turn done. The server reads each one
+  that a push brings, even one that loses. A build from before `passed` drops the list
+  with the next turn done, and keeps nothing of a turn that had nothing checked off.
 - **The history** is the project's
   [`itemHistory`](#what-was-checked-off--2026-12-27), whose lists hold a task with
   items as its text and theirs, `[3, [4, 5]]`. The digits then go down the list,
@@ -754,6 +765,7 @@ told it is done. One that is deleted waits in
 | Moved by both people to their own list, as after one had sent it to the other | On the list of whoever moved it last, as their own |
 | Completed while the other person moves it to their own list | On that list, in Completed, with who did it |
 | Completed while its assigner takes it out of a project | On the same person's list, in Completed. The assigner is told |
+| Completed before its assigner, whose phone hadn't heard, checks off its repeating project or skips a turn of it | Open, for the next turn. The assigner is told |
 | Made private while the other person moves it to their own list | On that list, whichever was later, and visible to both unless they hid it there |
 | Made private on one phone after another of the same person's moved it to the other list and back, or into a project and out | Private |
 | Made private while the other person edits, completes, or deletes it | Hidden from them all the same, with what they did |
@@ -837,7 +849,7 @@ took the push.
 | Chosen | At `notifyAt` | The same person |
 | Snoozed | At `snoozedUntil` | The same person |
 | Assigned | At once, when a push brings a new assignment with `notifyNow` on | The same person |
-| Done | At once, when a push completes an assigned task, or adds to its history or `turnChecks`, with `notifyWhenDone` on, unless `completedBy` says that its assigner did it | `assignedBy` |
+| Done | At once, when a push completes an assigned task, or adds a completion to its history or `turnChecks`, with `notifyWhenDone` on, unless `completedBy` says that its assigner did it | `assignedBy` |
 
 - **Moving and canceling:** a changed time replaces the waiting notification.
   Completing or deleting the task drops what waits, and moving it to the other list
@@ -868,26 +880,28 @@ took the push.
   been done more times than before, by a write since it was assigned. So moving an
   older build's `completedAt` into the history tells nobody again. Nor does putting
   a repeating project back, which gives its tasks back what completed them.
-- **A task in a repeating project** counts as done once more when it has a completion
-  from after the last write to `completedAt` that the server knew of and, if that
-  write completed it, from a later turn. When the same push finishes the project,
-  which clears `completedAt`, `turnChecks` still has it. A later turn began since that
-  write if `turnChecks` has a turn done since, if the project's dates were written
-  since, or if a missed turn made way since, by those dates or, once they are newer,
-  by the missed turns in `itemHistory`. So one done twice in a turn, as on two phones,
-  counts once. Nor does a completion count again when a phone that hasn't heard that
-  someone took it back finishes the project with it.
-- **Told to nobody:** [#114](https://github.com/jubishop/honeydo/issues/114) tracks
-  each of these.
-  - What was done in a turn that made way or was skipped before the phone synced, as
-    nothing says who did it.
-  - What was done again, when nothing says that a turn ended in between: one that made
-    way, once the project no longer repeats that way, or one that was skipped, once the
-    project's dates are newer. So too when the push brings the task before the
-    project's new dates, as it does when its first edit skips the turn or unchecks the
-    task, unless `turnChecks` or the old dates tell of the turn's end.
-  - What was done before the other person's phone, which hadn't heard, finished the
-    project and synced first, since that cleared the task later.
+- **A task in a repeating project** counts as done once more when a push brings a
+  completion from after the last one that the server knew of, by the latest write to
+  `completedBy`, which stays when the task is cleared. It comes in `completedAt`, or once
+  its turn ended, in `turnChecks`. It counts even if another phone, which hadn't heard,
+  ended the turn and synced first, whose later write clears it.
+  - **After one that the server knew of,** it counts only if the server had the task open
+    again before it, or if a turn ended in between. So one done twice in a turn, as on
+    two phones, counts once. Nor does a completion count again when a phone that hasn't
+    heard that someone took it back finishes the project with it.
+  - **A turn ended in between** if `turnChecks` has one that did, if the project's dates
+    were written since, or if a missed turn made way since, by those dates or, once they
+    are newer, by the missed turns in `itemHistory`.
+- **Told to nobody:**
+  - What was done before the other person did it in a later turn, when theirs reached the
+    server first, since only the last completion that the server knew of tells it what it
+    had heard.
+  - What a phone on a build from before [`passed`](#projects--2026-12-28) did in a turn
+    that made way or was skipped before it synced, as nothing says who did it. So too
+    what it did again, when nothing it sends says that a turn ended in between.
+  - What was done after the other person's phone, with its clock set ahead, ended the
+    project's turn, until the real time passes that phone's. Completions are compared by
+    each phone's own time. [#121](https://github.com/jubishop/honeydo/issues/121) tracks it.
 - **A task that left its project** by the time the server hears counts as it would
   there, both when the project gave it back a completion and when it was done again.
 - **Waking:** the sender sleeps until the next time in either table, the next

@@ -414,7 +414,10 @@ extension Household {
         return
       }
       guard task.isCompleted != completed else { return }
-      if held.project != nil { try keepMissedTurns(of: held, by: now, in: &edit) }
+      if held.project != nil {
+        try keepMissedTurns(of: held, by: now, in: &edit)
+        keepPassedTurn(of: held, by: now, in: &edit)
+      }
       if completed {
         try complete(held, in: &edit)
       } else {

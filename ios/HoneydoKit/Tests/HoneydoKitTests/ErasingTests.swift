@@ -58,6 +58,27 @@ struct ErasingTests {
     }
   }
 
+  // A project's tasks go with it from the history of one that they were in before too.
+  @Test func aProjectsTasksLeaveEveryHistory() throws {
+    try withHousehold { household, _ in
+      try household.addProject("Chores", "Mop", "Dust")
+      try household.addProject("Trip", "Book")
+      let (chores, trip) = (try household.task("Chores"), try household.task("Trip").id)
+      var history = ItemHistory()
+      history.add(
+        .done(1),
+        chores.tasks.map { .init(text: $0.title, isChecked: true, task: $0.id) }
+      )
+      try household.store.edit { $0.write(.task, chores.id, [.itemHistory: history.value]) }
+      try household.edit("Mop") { $0.project = trip }
+      try household.delete(trip)
+      try household.erase(trip)
+      let left = try #require(try household.record("Chores").itemHistory)
+      #expect(left.turns.map { $0.items.map(\.text) } == [["Dust"]])
+      #expect(try household.titles() == ["Chores", "Dust"])
+    }
+  }
+
   // Someone put it back, or it went for good, while the question showed.
   @Test func whatIsNotDeletedStays() throws {
     try withHousehold { household, time in

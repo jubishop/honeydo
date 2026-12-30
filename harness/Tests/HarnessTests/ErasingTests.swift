@@ -235,6 +235,41 @@ struct ErasingTests {
     }
   }
 
+  // The server heard of Ben's put back before Ann permanently deleted the task, so it is in the project still. The
+  // turns from then on list it, also once it moves out.
+  @Test func theHistoryListsATaskThatTheServerKept() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.addProject(
+        "Chores",
+        "Dust",
+        "Mop",
+        repeats: RepeatRule(every: 1, .done(.day), zone: zone)
+      )
+      ann.time.set(10)
+      try ann.delete("Mop")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(20)
+      try ben.restore("Mop")
+      #expect(await ben.sync() == .synced)
+      ann.time.set(30)
+      try ann.erase("Mop")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ann.time.set(40)
+      try ann.complete("Mop")
+      try ann.complete("Chores")
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.pastTurns("Chores") == [["Dust", "Mop *"]])
+      }
+      ben.time.set(50)
+      try ben.edit("Mop") { $0.project = nil }
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.pastTurns("Chores") == [["Dust", "Mop *"]])
+      }
+    }
+  }
+
   // Ben only dusts in one turn, and his phone writes that as he begins the next, while Ann, who hasn't heard, permanently
   // deletes the other tasks. The turn stays, whoever syncs first.
   @Test(arguments: [false, true])

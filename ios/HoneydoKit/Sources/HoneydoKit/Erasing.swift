@@ -15,20 +15,20 @@ extension Household {
         DeletedTask(held, holding: [], at: now, in: calendar) != nil
       else { return }
       let gone = try [held.record] + timesDeleted(with: held, in: edit.db)
-      try forget(gone.filter { !$0.isProject && !$0.isTemplate }, in: &edit)
-      for record in gone {
-        if record.isProject {
-          let named = try RecordColumns.fetchAll(
-            record.type,
-            where: .project,
-            is: record.id,
-            in: edit.db
-          )
-          for task in named where !task.wentWith(record) { Self.leaveProject(task, in: &edit) }
-        }
-        // Each by itself, so that one that was put back keeps no other.
-        try edit.erase(unit(of: record, in: edit))
+      var along: [SyncRecord] = []
+      for project in gone where project.isProject {
+        let named = try RecordColumns.fetchAll(
+          project.type,
+          where: .project,
+          is: project.id,
+          in: edit.db
+        )
+        along += named.filter { $0.wentWith(project) }
+        for task in named where !task.wentWith(project) { Self.leaveProject(task, in: &edit) }
       }
+      try forget(gone + along, in: &edit)
+      // Each by itself, so that one that was put back keeps no other.
+      for record in gone { try edit.erase(unit(of: record, in: edit)) }
     }
   }
 
@@ -40,11 +40,15 @@ extension Household {
     return ([record.id] + along).map { RecordKey(type: record.type, id: $0) }
   }
 
-  // Leaves nothing of these tasks in the history of the project of each, or of any that it was in before. It takes
-  // them all at once, since a task that was done for years has hundreds of times that go with it.
-  private func forget(_ tasks: [SyncRecord], in edit: inout RecordEdit) throws {
+  // Leaves nothing of the tasks among these in the history of the project of each, or of any that it was in before,
+  // but for a project that goes too. It takes them all at once, since a task that was done for years has hundreds of
+  // times that go with it.
+  private func forget(_ gone: [SyncRecord], in edit: inout RecordEdit) throws {
+    let tasks = gone.filter { !$0.isProject && !$0.isTemplate }
     guard !tasks.isEmpty else { return }
-    for project in try heldTasks(in: edit.db) where project.record.isProject {
+    let ids = Set(gone.map(\.id))
+    for project in try heldTasks(in: edit.db)
+    where project.record.isProject && !ids.contains(project.id) {
       var history = project.writtenHistory
       let past = Set(tasks.map(\.id).filter { history?.contains($0) ?? false })
       // The other phone may still write one with a task, not having heard that it is gone.

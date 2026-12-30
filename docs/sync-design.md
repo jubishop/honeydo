@@ -777,6 +777,8 @@ use its ID again, but restoring a backup from before.
   permanently deletes it also writes the history without it, only just later than the last
   write, by 1 of its counter. So a check-off that the phone hadn't heard of wins, and so does
   [a turn that made way](#what-was-checked-off--2026-12-27), which nothing else would tell of.
+  The removal counts only on a phone that doesn't hold the task, so one that the server kept,
+  since a put back reached it first, is in the turns from then on.
 - **Its project's entry** counts as changed by that removal, so putting back what made the
   entry doesn't take it.
 - **What it had scheduled** stays, as does its template while any entry, done and deleted

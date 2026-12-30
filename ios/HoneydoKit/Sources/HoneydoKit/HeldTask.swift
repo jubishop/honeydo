@@ -17,15 +17,25 @@ struct HeldTask: Hashable, Sendable {
   // For a project that is gone, those that went with it, which show nowhere until it is back. Of a hidden one, also
   // its person's own that were added meanwhile, which show on their list, until they are hidden too.
   let goneTasks: [SyncRecord]
+  // Those that someone permanently deleted from a project, but for any that this phone holds, which the server kept
+  // since it had heard first that someone put them back.
+  private let erasedTasks: Set<UUID>
 
   init(_ record: SyncRecord, in project: SyncRecord? = nil) {
     self.record = record
     self.project = project
     (tasks, deletedTasks, goneTasks) = ([], [], [])
+    erasedTasks = record.erasedTasks
   }
 
-  // `named` are the tasks that name the project.
-  init(project: SyncRecord, of named: [SyncRecord], for person: Person, at now: Date) {
+  // `named` are the tasks that name the project, and `isHeld` tells whether the phone holds one, in it or not.
+  init(
+    project: SyncRecord,
+    of named: [SyncRecord],
+    for person: Person,
+    at now: Date,
+    isHeld: (UUID) throws -> Bool
+  ) rethrows {
     let tasks = named.filter { $0.home(in: project.undeleted, for: person) == .project }
       .sorted {
         ($0.string(.position), $0.id.uuidString) < ($1.string(.position), $1.id.uuidString)
@@ -41,6 +51,7 @@ struct HeldTask: Hashable, Sendable {
     goneTasks = tasks.filter {
       along.contains($0.id) || isHidden && !$0.isPrivate && !$0.isDeleted
     }
+    erasedTasks = try project.erasedTasks.filter { try !isHeld($0) }
   }
 
   var id: UUID { record.id }
@@ -111,7 +122,7 @@ struct HeldTask: Hashable, Sendable {
     guard var history = record.itemHistory, record.isProject else { return record.itemHistory }
     let titles = Dictionary(grouping: allTasks) { $0.string(.title) }
     history.identify(titles.compactMapValues { $0.count == 1 ? $0[0].id : nil })
-    history.remove(record.erasedTasks)
+    history.remove(erasedTasks)
     return history
   }
 
@@ -197,10 +208,17 @@ extension Household {
       uniqueKeysWithValues: records.filter(\.isProject).map { ($0.id, $0) }
     )
     let named = Dictionary(grouping: records.filter { $0.projectID != nil }) { $0.projectID }
+    let ids = Set(records.map(\.id))
     let now = now
     return records.compactMap { record in
       if record.isProject {
-        return HeldTask(project: record, of: named[record.id] ?? [], for: person, at: now)
+        return HeldTask(
+          project: record,
+          of: named[record.id] ?? [],
+          for: person,
+          at: now,
+          isHeld: ids.contains
+        )
       }
       let project = record.projectID.flatMap { projects[$0] }
       switch record.home(in: project, for: person) {
@@ -233,7 +251,9 @@ extension Household {
     else { return nil }
     if record.isProject {
       let named = try RecordColumns.fetchAll(type, where: .project, is: id, in: db)
-      return HeldTask(project: record, of: named, for: person, at: now)
+      return try HeldTask(project: record, of: named, for: person, at: now) {
+        try RecordColumns.fetch(type, id: $0, in: db) != nil
+      }
     }
     guard let projectID = record.projectID else { return HeldTask(record) }
     let project = try RecordColumns.fetch(type, id: projectID, in: db)

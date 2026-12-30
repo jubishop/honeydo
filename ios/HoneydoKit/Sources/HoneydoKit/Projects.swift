@@ -169,7 +169,9 @@ extension Household {
     else { return nil }
     guard entry.isProject else { return entry.isDeleted ? nil : HeldTask(entry.undeleted) }
     let named = try RecordColumns.fetchAll(entry.type, where: .project, is: entry.id, in: db)
-    let held = HeldTask(project: entry.undeleted, of: named, for: person, at: now)
+    let held = try HeldTask(project: entry.undeleted, of: named, for: person, at: now) {
+      try RecordColumns.fetch(entry.type, id: $0, in: db) != nil
+    }
     return try entry.isDeleted && isAsMade(held, in: db) ? nil : held
   }
 

@@ -27,7 +27,7 @@ extension Household {
     if record.pick != nil || record.integer(.scheduled) != nil {
       values[.timesPutBack] = .integer(record.timesPutBack + 1)
       if let next = try fetchTask(record.nextEntryID, in: edit.db), !next.record.isDeleted,
-        next.isAsMade
+        try isAsMade(next, in: edit.db)
       {
         edit.write(
           .task,

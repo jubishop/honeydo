@@ -1,7 +1,9 @@
 import AppSync
 import AppSyncPhone
 import Foundation
+import GRDB
 import HoneydoSync
+import Synchronization
 import Testing
 
 @testable import HoneydoKit
@@ -364,6 +366,101 @@ struct ScheduleTests {
       try household.putBack(kitchen)
       #expect(try household.records(.task)[made.id] == record)
       #expect(try household.open(.owner) == [kitchen])
+    }
+  }
+
+  // A task that is moved out of a project's entry changes that, whatever becomes of its template since: hiding what
+  // schedules it cuts the entry from it, and someone can delete the task from it.
+  @Test(arguments: ["nothing", "hidden", "deleted"])
+  func puttingBackLeavesAnEntryThatATaskLeft(since: String) throws {
+    try withHousehold { household, time in
+      try household.add(kitchen)
+      var draft = TaskDraft(list: .owner)
+      (draft.title, draft.isProject) = ("Garden", true)
+      try household.add(draft)
+      let garden = try household.task("Garden").id
+      for title in ["Weed", "Water"] { try household.add(title, in: garden) }
+      try household.schedule("Garden", after: kitchen)
+      let water = try #require(try household.template("Garden").tasks.last).id
+      try household.delete(garden)
+      try household.check(kitchen)
+      let entry = try #require(try household.list(.owner).upcoming.first).id
+      time.advance(by: 60)
+      try household.edit("Water") { $0.project = nil }
+      switch since {
+      case "hidden":
+        try household.edit(kitchen) { $0.isPrivate = true }
+        #expect(try household.records(.task)[entry]?.value(.template) == .null)
+      case "deleted": try household.delete(water)
+      default: break
+      }
+
+      try household.putBack(kitchen)
+      let left = try household.list(.owner).upcoming
+      #expect(left.map(\.id) == [entry] && left.first?.tasks.map(\.title) == ["Weed"])
+      #expect(try household.open(.owner) == ["Water", kitchen])
+
+      // As with any other that stays, the next check-off makes another.
+      try household.check(kitchen)
+      let next = try household.list(.owner).upcoming.filter { $0.id != entry }
+      #expect(next.map(\.title) == ["Garden"])
+      #expect(next.first?.tasks.count == (since == "deleted" ? 1 : 2))
+    }
+  }
+
+  // Deleting a task from a project's entry changes that, also once nobody can put the task back any more.
+  @Test(arguments: [1, 31])
+  func puttingBackLeavesAnEntryThatATaskWasDeletedFrom(daysBefore: Int) throws {
+    try withHousehold { household, time in
+      try household.add(kitchen)
+      var draft = TaskDraft(list: .owner)
+      (draft.title, draft.isProject) = ("Garden", true)
+      try household.add(draft)
+      let garden = try household.task("Garden").id
+      for title in ["Weed", "Water"] { try household.add(title, in: garden) }
+      try household.schedule("Garden", after: kitchen, days: 90)
+      try household.delete(garden)
+      try household.check(kitchen)
+      let entry = try #require(try household.list(.owner).upcoming.first)
+      try household.delete(#require(entry.tasks.last).id)
+      time.advance(by: Double(daysBefore) * dayLength)
+
+      try household.putBack(kitchen)
+      let left = try household.list(.owner).upcoming
+      #expect(left.map(\.id) == [entry.id] && left.first?.tasks.map(\.title) == ["Weed"])
+    }
+  }
+
+  // Every phone asks this of each entry that was taken back whenever anything changes, so more templates make for no
+  // more reads.
+  @Test func moreTemplatesTakeNoMoreReads() throws {
+    try withHousehold { household, _ in
+      func addProject(_ title: String, of tasks: [String], after picker: String) throws {
+        try household.add(picker)
+        var draft = TaskDraft(list: .owner)
+        (draft.title, draft.isProject) = (title, true)
+        try household.add(draft)
+        for task in tasks { try household.add(task, in: household.task(title).id) }
+        try household.schedule(title, after: picker)
+        try household.delete(household.task(title).id)
+      }
+      try addProject("Garden", of: ["Weed", "Water"], after: kitchen)
+      try household.check(kitchen)
+      let entry = try #require(try household.list(.owner).upcoming.first).id
+      func reads() throws -> Int {
+        try household.store.read { db in
+          let held = try #require(try household.fetchTask(entry, in: db))
+          let count = Mutex(0)
+          db.trace { _ in count.withLock { $0 += 1 } }
+          defer { db.trace(options: []) }
+          let isAsMade = try household.isAsMade(held, in: db)
+          #expect(isAsMade)
+          return count.withLock(\.self)
+        }
+      }
+      let before = try reads()
+      try addProject("Shed", of: ["Sweep", "Sort", "Oil"], after: bathroom)
+      #expect(try reads() == before)
     }
   }
 

@@ -172,7 +172,7 @@ extension Household {
     guard entry.isProject else { return entry.isDeleted ? nil : HeldTask(entry.undeleted) }
     let named = try RecordColumns.fetchAll(entry.type, where: .project, is: entry.id, in: db)
     let held = HeldTask(project: entry.undeleted, of: named, for: person, at: now)
-    return entry.isDeleted && held.isAsMade ? nil : held
+    return try entry.isDeleted && isAsMade(held, in: db) ? nil : held
   }
 
   // Gives those tasks the copies that their projects have, and has `deleted` say that those entries are back. A

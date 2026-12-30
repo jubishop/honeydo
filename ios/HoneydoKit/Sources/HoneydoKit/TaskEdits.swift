@@ -288,6 +288,9 @@ extension Household {
         // What was checked off for the project's last turn doesn't count where the task goes either.
         try keepMissedTurns(of: held, by: now, in: &edit)
         if let start = project.tookOver(at: now) { uncheck(held, asOf: start, in: &edit) }
+        // No phone may hold both this task and the template that tells where it came from, as once each person
+        // has hidden one of them.
+        countAsChanged(project, in: &edit)
       }
       if draft.scheduling != original.scheduling { values[.repeats] = draft.scheduling }
       if let pick = draft.pick, draft.picked != original.picked {

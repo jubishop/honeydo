@@ -1,7 +1,9 @@
 import AppSync
 import AppSyncPhone
 import Foundation
+import GRDB
 import HoneydoSync
+import Synchronization
 import Testing
 
 @testable import HoneydoKit
@@ -426,6 +428,39 @@ struct ScheduleTests {
       try household.putBack(kitchen)
       let left = try household.list(.owner).upcoming
       #expect(left.map(\.id) == [entry.id] && left.first?.tasks.map(\.title) == ["Weed"])
+    }
+  }
+
+  // Every phone asks this of each entry that was taken back whenever anything changes, so more templates make for no
+  // more reads.
+  @Test func moreTemplatesTakeNoMoreReads() throws {
+    try withHousehold { household, _ in
+      func addProject(_ title: String, of tasks: [String], after picker: String) throws {
+        try household.add(picker)
+        var draft = TaskDraft(list: .owner)
+        (draft.title, draft.isProject) = (title, true)
+        try household.add(draft)
+        for task in tasks { try household.add(task, in: household.task(title).id) }
+        try household.schedule(title, after: picker)
+        try household.delete(household.task(title).id)
+      }
+      try addProject("Garden", of: ["Weed", "Water"], after: kitchen)
+      try household.check(kitchen)
+      let entry = try #require(try household.list(.owner).upcoming.first).id
+      func reads() throws -> Int {
+        try household.store.read { db in
+          let held = try #require(try household.fetchTask(entry, in: db))
+          let count = Mutex(0)
+          db.trace { _ in count.withLock { $0 += 1 } }
+          defer { db.trace(options: []) }
+          let isAsMade = try household.isAsMade(held, in: db)
+          #expect(isAsMade)
+          return count.withLock(\.self)
+        }
+      }
+      let before = try reads()
+      try addProject("Shed", of: ["Sweep", "Sort", "Oil"], after: bathroom)
+      #expect(try reads() == before)
     }
   }
 

@@ -75,12 +75,17 @@ extension Household {
       entry.tasks.allSatisfy(\.isAsMade)
     else { return false }
     guard entry.record.isProject else { return true }
+    let named = Set(entry.tasks.map(\.id))
+    let others = try String.fetchAll(db, sql: "SELECT id FROM template WHERE project IS NOT NULL")
+      .compactMap(UUID.init(uuidString:)).map(entry.record.copyID).filter { !named.contains($0) }
+    // As one read, since every change on the phone asks this again of each entry that was taken back.
     return
-      try String.fetchAll(db, sql: "SELECT id FROM template WHERE project IS NOT NULL")
-      .compactMap(UUID.init(uuidString:))
+      try SQLRequest<String>(
+        literal: "SELECT id FROM task WHERE id IN \(others.map(\.uuidString))"
+      )
+      .fetchAll(db).compactMap(UUID.init(uuidString:))
       .allSatisfy { id in
-        guard let copy = try RecordColumns.fetch(.task, id: entry.record.copyID(of: id), in: db)
-        else { return true }
+        guard let copy = try RecordColumns.fetch(.task, id: id, in: db) else { return true }
         return copy.isAsMade && !copy.isDeleted
       }
   }

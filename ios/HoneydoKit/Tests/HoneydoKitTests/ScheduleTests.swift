@@ -367,6 +367,45 @@ struct ScheduleTests {
     }
   }
 
+  // A task that is moved out of a project's entry changes that, whatever becomes of its template since: hiding what
+  // schedules it cuts the entry from it, and someone can delete the task from it.
+  @Test(arguments: ["nothing", "hidden", "deleted"])
+  func puttingBackLeavesAnEntryThatATaskLeft(since: String) throws {
+    try withHousehold { household, time in
+      try household.add(kitchen)
+      var draft = TaskDraft(list: .owner)
+      (draft.title, draft.isProject) = ("Garden", true)
+      try household.add(draft)
+      let garden = try household.task("Garden").id
+      for title in ["Weed", "Water"] { try household.add(title, in: garden) }
+      try household.schedule("Garden", after: kitchen)
+      let water = try #require(try household.template("Garden").tasks.last).id
+      try household.delete(garden)
+      try household.check(kitchen)
+      let entry = try #require(try household.list(.owner).upcoming.first).id
+      time.advance(by: 60)
+      try household.edit("Water") { $0.project = nil }
+      switch since {
+      case "hidden":
+        try household.edit(kitchen) { $0.isPrivate = true }
+        #expect(try household.records(.task)[entry]?.value(.template) == .null)
+      case "deleted": try household.delete(water)
+      default: break
+      }
+
+      try household.putBack(kitchen)
+      let left = try household.list(.owner).upcoming
+      #expect(left.map(\.id) == [entry] && left.first?.tasks.map(\.title) == ["Weed"])
+      #expect(try household.open(.owner) == ["Water", kitchen])
+
+      // As with any other that stays, the next check-off makes another.
+      try household.check(kitchen)
+      let next = try household.list(.owner).upcoming.filter { $0.id != entry }
+      #expect(next.map(\.title) == ["Garden"])
+      #expect(next.first?.tasks.count == (since == "deleted" ? 1 : 2))
+    }
+  }
+
   // A drag, or a sort, isn't a change to the task.
   @Test func puttingBackTakesAnEntryThatWasDragged() throws {
     try withHousehold { household, _ in

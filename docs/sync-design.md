@@ -405,7 +405,9 @@ every person's edit, with the time of the check-off or pick as their counter. So
   held. A checklist item that was removed from it comes back under another ID, which
   follows from the first.
 - **"Changed since"** means that a field has a later clock than that, other than
-  `position`, `template`, and those that say who may see it.
+  `position`, `template`, and those that say who may see it. A project's entry has also
+  changed once a task that it was made with has. One that was moved out names the project
+  no more, but its ID still tells that it came from there.
 - **The server** takes the counter for the time that such a field was written, so an entry
   reminds nobody of a time from before the check-off.
 

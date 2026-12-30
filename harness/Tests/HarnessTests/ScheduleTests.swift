@@ -117,6 +117,36 @@ struct ScheduleTests {
     }
   }
 
+  // Ben's other phone moves a task out of the kitchen project that came of his trash. He puts the trash back on the
+  // first, whether that has heard or not, and the project stays without the task.
+  @Test(arguments: [false, true])
+  func anEntryThatATaskLeftOutlastsPuttingBack(isHeard: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.add("Trash", to: .second)
+      try ben.add("Kitchen", to: .second) { $0.isProject = true }
+      let kitchen = try ben.task("Kitchen").id
+      for title in ["Dishes", "Mop"] { try ben.add(title, to: .second) { $0.project = kitchen } }
+      try ben.schedule("Kitchen", after: "Trash")
+      try ben.delete("Kitchen")
+      ben.time.set(10)
+      try ben.complete("Trash")
+      try await settle(server, [ben, ann, other])
+      other.time.set(20)
+      try other.edit("Mop") { $0.project = nil }
+      if isHeard { try await settle(server, [other, ben, ann]) }
+      ben.time.set(30)
+      try ben.household.setCompleted(ben.list(of: .second).completed[0].id, false)
+      #expect(try ben.upcoming(.second) == (isHeard ? ["Kitchen"] : []))
+      try await settle(server, [ben, other, ann])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second) == ["Mop", "Trash"])
+        let entries = try phone.list(of: .second).upcoming
+        #expect(entries.map(\.title) == ["Kitchen"])
+        #expect(entries.first?.tasks.map(\.title) == ["Dishes"])
+      }
+    }
+  }
+
   // Ben puts the kitchen back while his other phone, which hasn't heard, skips it or checks it off later. That
   // counts, though the entry that both had made went when he put it back, so another one comes.
   @Test(arguments: [false, true], [false, true])

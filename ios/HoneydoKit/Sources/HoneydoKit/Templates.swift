@@ -1,6 +1,7 @@
 import AppSync
 import AppSyncPhone
 import Foundation
+import GRDB
 import HoneydoSync
 
 // Making a template from a task, and an entry from a template. Each is a whole copy of what the other is at that
@@ -63,6 +64,22 @@ extension Household {
       in: &edit
     )
     edit.write(.task, record.id, [.scheduled: .integer(record.timesPutBack)])
+  }
+
+  // Whether nobody has changed what a template made since it did, the tasks of a project included. One that
+  // someone moved out names the project no more, so each is found by its ID, which follows from the project's and
+  // that of the template's task. Every template counts, since hiding one can cut a project from it.
+  func isAsMade(_ entry: HeldTask, in db: Database) throws -> Bool {
+    guard entry.record.isAsMade, entry.deletedTasks.isEmpty,
+      entry.tasks.allSatisfy(\.isAsMade)
+    else { return false }
+    guard entry.record.isProject else { return true }
+    return
+      try String.fetchAll(db, sql: "SELECT id FROM template WHERE project IS NOT NULL")
+      .compactMap(UUID.init(uuidString:))
+      .allSatisfy { id in
+        try RecordColumns.fetch(.task, id: entry.record.copyID(of: id), in: db)?.isAsMade ?? true
+      }
   }
 
   // Copies a task or template, with the tasks of a project, to another record. `values` are what it holds in
@@ -175,9 +192,6 @@ extension SyncRecord {
 }
 
 extension HeldTask {
-  // Whether nobody has changed what a template made since it did, the tasks of a project included.
-  var isAsMade: Bool { record.isAsMade && deletedTasks.isEmpty && tasks.allSatisfy(\.isAsMade) }
-
   // Whose list a copy of a task in this project is on, who may see it, and who assigned the task itself. One that
   // has yet to follow the project to another list is from whoever moved that, as it will be once a phone settles
   // it.

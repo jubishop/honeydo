@@ -377,7 +377,9 @@ other than `notifyNow`, and `deleted` and `deletedBy` for a project's tasks.
 - **A type of its own** keeps it off a list on builds from before it, which skip a type
   they don't know, and keeps the server from scheduling anything for it.
 - **A project's template** has a `template` for each task in it, whose `project` names
-  it, as a project's tasks name that.
+  it, as a project's tasks name that. Each has the project's `list` and marks but its
+  task's own `assignedBy`, and so does each task of an entry. Builds up to 1.0.1 (15)
+  wrote the project's there, and what they made stays as it is.
 
 **IDs** follow from what each is made from, so two phones apart make one of each:
 
@@ -427,8 +429,14 @@ on a phone without the template. A check-off or a skip is also left without it w
 another phone had put the entry back before, which took away the one that both had made.
 The next updated phone of the task's person that holds the template makes the entry, as of
 the time of the check-off or skip, when `scheduled` isn't its `timesPutBack` and the pick
-is no later. When two phones each put an entry back, the count can end at one whose entry
-was taken back, so making the next one goes on to the first count without that.
+is no later.
+
+**When two phones each put an entry back,** both raise `timesPutBack` to the same number,
+whose entry one of them may have made by checking it off again in between. The next
+check-off or skip takes that one for its own while it is still to do and names the same
+template, and otherwise raises the count to the first with no entry like that. Making what
+a check-off was left without passes over only those that were taken back, since any other
+can be what the same check-off made on another phone.
 
 **What is linked by picks** is private or visible as a whole. A record says who may see it
 by itself, so hiding one writes the marks of each other one, completed and deleted ones
@@ -792,6 +800,7 @@ told it is done. One that is deleted waits in
 | An entry checked off while the other person edits the template | Done. The new entry has what the template had on the phone that checked it off |
 | An entry put back while the other person changes or finishes the one it made | Back, and the one it made stays |
 | An entry put back, and then checked off or skipped on a phone that hasn't heard | Done or skipped, with a new entry once a phone of its person has both |
+| An entry put back by both people, of whom one had checked it off again before the other put it back | To do, and what that check-off made stays. The next check-off makes another only if that one was done, skipped, or deleted, or went into a project |
 | Both people pick one task for two others | Both schedule the same template |
 | An entry checked off while its person hides it on another phone | Done, with a new entry, which is hidden once a phone of its person has both |
 | Made private on one phone and assigned on another of the same person's | Assigned, and so visible. Each person is told what they would be had nobody hidden it |
@@ -906,7 +915,11 @@ took the push.
     what it did again, when nothing it sends says that a turn ended in between.
   - What was done after the other person's phone, with its clock set ahead, ended the
     project's turn, until the real time passes that phone's. Completions are compared by
-    each phone's own time. [#121](https://github.com/jubishop/honeydo/issues/121) tracks it.
+    each phone's own time. The owner
+    [accepted this](https://github.com/jubishop/honeydo/issues/121) on 2026-12-29: it takes
+    an iPhone whose owner turned off automatic time and set the clock ahead, it costs one
+    notification and nothing of the task or its history, and a fix would add more special
+    cases to what counts as done.
 - **A task that left its project** by the time the server hears counts as it would
   there, both when the project gave it back a completion and when it was done again.
 - **Waking:** the sender sleeps until the next time in either table, the next

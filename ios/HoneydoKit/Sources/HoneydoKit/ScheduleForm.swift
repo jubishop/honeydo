@@ -237,10 +237,10 @@ extension TaskFormModel {
   // neither.
   public var linkedPrivacy: String? {
     if isOwn, let held = unhideable {
-      let title = held.record.string(.title)
       let why =
         held.list == person
-        ? "\(otherName) assigned \(title) to you" : "\(title) is on \(otherName)'s list"
+        ? "\(otherName) assigned \((held.assigned ?? held.record).string(.title)) to you"
+        : "\(held.record.string(.title)) is on \(otherName)'s list"
       return "This can't be private, since \(why)."
     }
     guard let record = chains.held(ownID)?.record, record.isPrivate != isHidden, !isInProject,

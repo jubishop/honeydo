@@ -229,9 +229,13 @@ struct Chains: Hashable, Sendable {
   }
 }
 
-extension HeldTask {
+extension SyncRecord {
   // Whether it is an entry that is neither completed nor deleted.
-  var isToDo: Bool { !record.isDeleted && record.integer(.completedAt) == nil }
+  var isToDo: Bool { !isDeleted && integer(.completedAt) == nil }
+}
+
+extension HeldTask {
+  var isToDo: Bool { record.isToDo }
 }
 
 extension Pick {

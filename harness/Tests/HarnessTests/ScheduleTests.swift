@@ -175,6 +175,97 @@ struct ScheduleTests {
     }
   }
 
+  // What becomes of an entry before the check-off that would have made it.
+  enum Meanwhile: CaseIterable { case nothing, done, skipped, deleted, inAProject }
+
+  // Both people put the kitchen back, and Ben had checked it off again by then. So it is to do, though the
+  // bathroom that came of that is there. Whatever becomes of that one, the next check-off leaves one to do.
+  @Test(arguments: Meanwhile.allCases)
+  func puttingBackByBothPeopleSchedulesTheNext(meanwhile: Meanwhile) async throws {
+    try await withPhones { server, ann, ben, other in
+      try await putKitchenBackTwice(server, ann, ben, other)
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second) == ["Kitchen"])
+        #expect(try phone.upcoming(.second) == ["Bathroom"])
+      }
+      let first = try ann.task("Bathroom").id
+      ann.time.set(40)
+      try ann.end("Bathroom", meanwhile)
+      try await settle(server, [ben, other, ann])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second).contains("Kitchen"))
+        #expect(try phone.templates(.second).contains("Bathroom"))
+      }
+      ben.time.set(50)
+      try ben.complete("Kitchen")
+      try await settle(server, [ben, other, ann])
+      for phone in [ann, ben, other] {
+        #expect(try !phone.open(.second).contains("Kitchen"))
+        let entries = try phone.list(of: .second).upcoming.filter { $0.title == "Bathroom" }
+        #expect(entries.count == 1 && (entries.first?.id == first) == (meanwhile == .nothing))
+      }
+    }
+  }
+
+  // Ben's other phone checks the kitchen off, or skips it, before it hears that he did, and that the bathroom
+  // that came of that was done, skipped, or deleted. No other one comes, also when both people had put the kitchen
+  // back, and the bathroom from before was deleted, of which the other phone can have heard.
+  enum Before: CaseIterable { case nothing, putBackByBoth, putBackByBothUnheard }
+
+  @Test(arguments: Before.allCases, [Meanwhile.done, .skipped, .deleted])
+  func anEntryThatEndedStaysTheOnlyOne(before: Before, meanwhile: Meanwhile) async throws {
+    try await withPhones { server, ann, ben, other in
+      if before == .nothing {
+        try ben.addCircle(on: .second)
+        try ben.delete("Bathroom")
+        #expect(try await server.settle(ben, ann, other) == [])
+      } else {
+        try await putKitchenBackTwice(server, ann, ben, other)
+        ann.time.set(40)
+        try ann.delete("Bathroom")
+        #expect(try await server.settle(ann, ben) == [])
+        if before == .putBackByBoth { #expect(await other.sync() == .synced) }
+      }
+      ben.time.set(50)
+      try ben.complete("Kitchen")
+      #expect(try await server.settle(ben, ann) == [])
+      ann.time.set(60)
+      try ann.end("Bathroom", meanwhile)
+      #expect(try await server.settle(ann, ben) == [])
+      other.time.set(70)
+      if meanwhile == .skipped { try other.skip("Kitchen") } else { try other.complete("Kitchen") }
+      try await settle(server, [other, ben, ann])
+      for phone in [ann, ben, other] {
+        #expect(try !phone.open(.second).contains("Kitchen"))
+        #expect(try !phone.upcoming(.second).contains("Bathroom"))
+        #expect(try phone.completed(.second).contains("Bathroom") == (meanwhile == .done))
+      }
+    }
+  }
+
+  // Each of the two puts the kitchen back before hearing that the other did. Ben has checked it off again since,
+  // which made another bathroom.
+  private func putKitchenBackTwice(
+    _ server: TestServer,
+    _ ann: TestPhone,
+    _ ben: TestPhone,
+    _ other: TestPhone
+  ) async throws {
+    try ben.addCircle(on: .second)
+    try ben.delete("Bathroom")
+    ben.time.set(10)
+    let kitchen = try ben.task("Kitchen").id
+    try ben.complete("Kitchen")
+    #expect(try await server.settle(ben, ann, other) == [])
+    ben.time.set(20)
+    try ben.household.setCompleted(kitchen, false)
+    ben.time.set(21)
+    try ben.household.setCompleted(kitchen, true)
+    ann.time.set(30)
+    try ann.household.setCompleted(kitchen, false)
+    try await settle(server, [ben, other, ann])
+  }
+
   // Ben's phone has the build before templates, which takes the kitchen for an ordinary task. His other phone
   // makes the entry as of then, and Ann hears of the check-off once.
   @MainActor
@@ -375,6 +466,78 @@ struct ScheduleTests {
     }
   }
 
+  // Ben's trash schedules his kitchen project, in which Ann put the dishes, and into whose template she puts the
+  // mopping. She hears of either in the next entry as she did of the first dishes.
+  @Test func aTaskInAProjectsNextEntryTellsItsAssigner() async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await NotificationTests.assignInAProject(by: ann, to: ben, on: run.server) {
+        $0.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      ben.time.set(20)
+      try ben.add("Trash", to: .second)
+      try ben.schedule("Kitchen", after: "Trash")
+      #expect(try await run.server.settle(ben, ann) == [])
+      let template = try ann.template("Kitchen").id
+      ann.time.set(25)
+      try ann.add("Mop", to: .second) { draft in
+        draft.project = template
+        draft.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      for phone in [ann, ben] {
+        #expect(try phone.template("Kitchen").tasks.map(\.assignedBy) == [.owner, .owner])
+      }
+      ben.time.set(30)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [NotificationTests.done])
+
+      ben.time.set(40)
+      try ben.complete("Kitchen")
+      try ben.complete("Trash")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [])
+      run.clock.advance(by: .seconds(4 * dayLength))
+      ben.time.set(4 * dayLength + 40)
+      let entry = try #require(
+        try ben.list(of: .second).open.first { $0.title == "Kitchen" }
+      )
+      #expect(entry.tasks.map(\.title) == ["Dishes", "Mop"])
+      for task in entry.tasks {
+        #expect(task.assignedBy == .owner)
+        try ben.household.setCompleted(task.id, true)
+        #expect(try await run.server.settle(ben, ann) == [])
+        #expect(try await run.heard() == [NotificationTests.done], "\(task.title)")
+      }
+    }
+  }
+
+  // Ben's own dishes in a project that Ann assigned him.
+  @Test func anOwnTaskInAProjectsNextEntryStaysOnesOwn() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Kitchen", to: .second) { $0.isProject = true }
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(10)
+      let kitchen = try ben.task("Kitchen").id
+      try ben.add("Dishes", to: .second) { $0.project = kitchen }
+      try ben.add("Trash", to: .second)
+      try ben.schedule("Kitchen", after: "Trash")
+      let template = try ben.template("Kitchen")
+      ben.time.set(20)
+      try ben.complete("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      let entries = try [ann, ben, other].flatMap { try $0.list(of: .second).upcoming }
+      #expect(entries.count == 3)
+      for project in [template] + entries {
+        #expect(project.title == "Kitchen" && project.assignedBy == .owner)
+        #expect(project.tasks.map(\.title) == ["Dishes"])
+        #expect(project.tasks.map(\.assignedBy) == [nil])
+      }
+    }
+  }
+
   // Syncs these phones until each has what they settle by themselves, as the app does whenever one hears of
   // something.
   private func settle(
@@ -423,17 +586,37 @@ extension TestPhone {
     )
   }
 
+  // Does this to an entry on Ben's list.
+  fileprivate func end(_ title: String, _ meanwhile: ScheduleTests.Meanwhile) throws {
+    switch meanwhile {
+    case .nothing: break
+    case .done: try complete(title)
+    case .skipped: try skip(title)
+    case .deleted: try delete(title)
+    case .inAProject:
+      try add("Chores", to: .second) { $0.isProject = true }
+      let project = try task("Chores").id
+      try edit(title) { $0.project = project }
+    }
+  }
+
   // Two chores that take turns, each 3 days after the other.
   fileprivate func addCircle(on list: Person, isPrivate: Bool = false) throws {
     for title in ["Bathroom", "Kitchen"] {
       try add(title, to: list, isPrivate: isPrivate) { $0.notifyWhenDone = true }
     }
-    func templateID(_ title: String) throws -> UUID {
-      let id = try task(title).id
-      return try #require(try records().first { $0.id == id }).templateID
-    }
-    try pick(templateID("Bathroom"), for: task("Kitchen"))
+    try schedule("Bathroom", after: "Kitchen")
     try pick(templateID("Kitchen"), for: template("Bathroom"))
+  }
+
+  // Has checking off one task on a list schedule another.
+  fileprivate func schedule(_ picked: String, after title: String) throws {
+    try pick(templateID(picked), for: task(title))
+  }
+
+  private func templateID(_ title: String) throws -> UUID {
+    let id = try task(title).id
+    return try #require(try records().first { $0.id == id }).templateID
   }
 
   // Has checking a task off schedule another, by the ID of its template, as the form does.

@@ -200,26 +200,30 @@ extension SyncRecord {
   }
 }
 
-// What became of a record that `deleted` says is gone.
+// What became of a record that has `deleted`.
 extension SyncRecord {
   // Whether it is gone from its list, which it isn't once someone checked off an entry that was skipped on
   // another phone, or changed one that putting another back was to take away.
   public var isDeleted: Bool {
-    guard deleted else { return false }
     if isMarkedSkipped { return integer(.completedAt) == nil }
-    return !isMarkedTakenBack || isAsMade
+    return deleted && (!isWithDeletion(.takenBack) || isAsMade)
   }
 
   // Whether someone skipped it, rather than deleted it.
   public var isSkipped: Bool { isDeleted && isMarkedSkipped }
 
   // Whether putting back the entry that made it took it away, which leaves nothing to put back.
-  public var isTakenBack: Bool { isDeleted && isMarkedTakenBack }
+  public var isTakenBack: Bool { isDeleted && !isMarkedSkipped && isWithDeletion(.takenBack) }
 
-  // Each counts only while it is from the same write as `deleted`.
-  private var isMarkedSkipped: Bool { isWithDeletion(.skipped) }
-  private var isMarkedTakenBack: Bool { isWithDeletion(.takenBack) }
+  // Until someone puts it back or deletes it, which writes one of these two. A phone that hadn't heard that it was
+  // skipped can have written `deleted` later without them, as it took the entry away or brought it back.
+  private var isMarkedSkipped: Bool {
+    isWithDeletion(.skipped)
+      || fields[.deleted] != nil && bool(.skipped)
+        && isAsNew(.skipped, as: [.timesPutBack, .deletedBy])
+  }
 
+  // Whether a field is set, and by the same write as `deleted`.
   private func isWithDeletion(_ field: FieldName) -> Bool {
     bool(field) && fields[field]?.clock == fields[.deleted]?.clock
   }

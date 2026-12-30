@@ -182,6 +182,154 @@ struct ScheduleTests {
     try ben.complete("Trash")
   }
 
+  // What Ann does, and when each phone syncs, around Ben putting back the kitchen that he did.
+  enum Step { case skips, putsBack, erasesKitchen, annSyncs, benPutsKitchenBack, benSyncs }
+
+  // Ann skips the bathroom that came of the kitchen, and may put it back or permanently delete the kitchen, while Ben
+  // puts the kitchen back. In every order of that, and whatever either has heard by then, the bathroom is as she left
+  // it: skipped, with the next kitchen, or back.
+  @Test(
+    arguments: ([
+      [.skips], [.skips, .putsBack], [.skips, .erasesKitchen], [.erasesKitchen, .skips],
+    ] as [[Step]])
+    .flatMap(orders)
+  )
+  func aSkippedEntryStaysAsItWasLeft(order: [Step]) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addCircle(on: .second)
+      try ben.delete("Bathroom")
+      ben.time.set(10)
+      let kitchen = try ben.task("Kitchen").id
+      try ben.complete("Kitchen")
+      let bathroom = try ben.task("Bathroom").id
+      #expect(try await server.settle(ben, ann, other) == [])
+      for (index, step) in order.enumerated() {
+        for phone in [ann, ben] { phone.time.set(20 + index) }
+        switch step {
+        case .skips: try ann.skip("Bathroom")
+        case .putsBack: try ann.household.restore(bathroom)
+        case .erasesKitchen:
+          try ann.household.delete(kitchen)
+          try ann.household.erase(kitchen)
+        case .annSyncs: #expect(await ann.sync() == .synced)
+        case .benPutsKitchenBack: try ben.household.setCompleted(kitchen, false)
+        case .benSyncs: #expect(await ben.sync() == .synced)
+        }
+      }
+      try await converge([ben, ann, other], on: server)
+      let isSkipped = !order.contains(.putsBack)
+      for phone in [ann, ben, other] {
+        let list = try phone.list(of: .second)
+        #expect(list.open.map(\.title) == (order.contains(.erasesKitchen) ? [] : ["Kitchen"]))
+        #expect(list.upcoming.map(\.title) == [isSkipped ? "Kitchen" : "Bathroom"])
+        let gone = list.deleted.first { $0.id == bathroom }
+        #expect(gone?.isSkipped == (isSkipped ? true : nil))
+        #expect(gone?.deletedBy == (isSkipped ? .owner : nil))
+      }
+    }
+  }
+
+  // Every order of Ann's steps with a sync of hers anywhere among them, and Ben's putting the kitchen back with one
+  // of his, but for those in which either hears first that what they would skip or put back is gone.
+  private static func orders(of steps: [Step]) -> [[Step]] {
+    func inserting(_ step: Step, in steps: [Step]) -> [[Step]] {
+      (0...steps.count).map { steps[..<$0] + [step] + steps[$0...] }
+    }
+    func merging(_ some: ArraySlice<Step>, _ others: ArraySlice<Step>) -> [[Step]] {
+      guard let first = some.first, let other = others.first else { return [Array(some + others)] }
+      return merging(some.dropFirst(), others).map { [first] + $0 }
+        + merging(some, others.dropFirst()).map { [other] + $0 }
+    }
+    let impossible: [[Step]] = [
+      [.benPutsKitchenBack, .benSyncs, .annSyncs, .skips],
+      [.erasesKitchen, .annSyncs, .benSyncs, .benPutsKitchenBack],
+    ]
+    return inserting(.annSyncs, in: steps)
+      .flatMap { ann in
+        inserting(.benSyncs, in: [.benPutsKitchenBack]).flatMap { merging(ann[...], $0[...]) }
+      }
+      .filter { order in !impossible.contains { steps in order.filter(steps.contains) == steps } }
+  }
+
+  // As above, but the trash, which is permanently deleted, had made a kitchen project. Ben's phone has brought that
+  // back by the time it hears that Ann had skipped it. Its tasks went with it, and come back with it.
+  @Test func aSkippedProjectKeepsItsTasks() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addKitchenCircle("Dishes", "Mop")
+      ben.time.set(10)
+      let trash = try ben.task("Trash").id
+      try ben.complete("Trash")
+      let kitchen = try ben.task("Kitchen").id
+      #expect(try await server.settle(ben, ann, other) == [])
+      try ann.household.delete(trash)
+      try ann.household.erase(trash)
+      #expect(await ann.sync() == .synced)
+      ann.time.set(20)
+      try ann.skip("Kitchen")
+      ben.time.set(30)
+      try ben.household.setCompleted(trash, false)
+      #expect(await ben.sync() == .synced)
+      #expect(try ben.upcoming(.second) == ["Kitchen"])
+      try await converge([ann, ben, other], on: server)
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second).isEmpty)
+        #expect(try phone.upcoming(.second) == ["Trash"])
+        let gone = try phone.list(of: .second).deleted.first { $0.id == kitchen }
+        #expect(gone?.isSkipped == true && gone?.tasksAlong == 2)
+      }
+      ben.time.set(40)
+      try ben.household.restore(kitchen)
+      // The server reminds of no time from before this.
+      let back = try ben.records().first { $0.id == kitchen }?.fields[.deleted]
+      #expect(back?.value == .bool(false))
+      #expect(back?.clock.time == milliseconds(PhoneTime.start) + 40_000)
+      try await converge([ben, ann, other], on: server)
+      for phone in [ann, ben, other] {
+        let entries = try phone.list(of: .second).upcoming
+        #expect(entries.map(\.id) == [kitchen])
+        #expect(entries.first?.tasks.map(\.title) == ["Dishes", "Mop"])
+      }
+    }
+  }
+
+  // Both people put the bathroom back, Ben twice, and Ann then skips it, so Ben's phone makes the kitchen after it by a
+  // higher count than either had. That isn't putting it back, so it stays skipped, though Ben's other phone, which has
+  // heard of none of this, puts back the kitchen that it came of.
+  @Test func makingWhatASkipLacksLeavesItSkipped() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addCircle(on: .second)
+      try ben.delete("Bathroom")
+      ben.time.set(10)
+      let kitchen = try ben.task("Kitchen").id
+      try ben.complete("Kitchen")
+      let bathroom = try ben.task("Bathroom").id
+      #expect(try await server.settle(ben, ann, other) == [])
+      ben.time.set(11)
+      try ben.complete("Bathroom")
+      #expect(try await server.settle(ben, ann) == [])
+      for (index, isCompleted) in [false, true, false].enumerated() {
+        ben.time.set(12 + index)
+        try ben.household.setCompleted(bathroom, isCompleted)
+      }
+      ann.time.set(20)
+      try ann.household.setCompleted(bathroom, false)
+      ann.time.set(21)
+      try ann.skip("Bathroom")
+      ben.time.set(30)
+      #expect(try await server.settle(ann, ben) == [])
+      try ben.household.makeOwedEntries()
+      other.time.set(40)
+      try other.household.setCompleted(kitchen, false)
+      try await converge([other, ben, ann], on: server)
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second) == ["Kitchen"])
+        #expect(try phone.upcoming(.second) == ["Kitchen"])
+        let gone = try phone.list(of: .second).deleted.first { $0.id == bathroom }
+        #expect(gone?.isSkipped == true && gone?.deletedBy == .owner)
+      }
+    }
+  }
+
   // Ben puts the kitchen back while his other phone, which hasn't heard, skips it or checks it off later. That
   // counts, though the entry that both had made went when he put it back, so another one comes.
   @Test(arguments: [false, true], [false, true])
@@ -851,8 +999,10 @@ extension TestPhone {
 
   // Ben's trash, which schedules a kitchen project of his, whose entries schedule the trash again. None of those
   // is there yet.
-  fileprivate func addKitchenCircle() throws {
+  fileprivate func addKitchenCircle(_ tasks: String...) throws {
     try add("Kitchen", to: .second) { $0.isProject = true }
+    let kitchen = try task("Kitchen").id
+    for title in tasks { try add(title, to: .second) { $0.project = kitchen } }
     try add("Trash", to: .second)
     try schedule("Kitchen", after: "Trash")
     try pick(templateID("Trash"), for: template("Kitchen"))

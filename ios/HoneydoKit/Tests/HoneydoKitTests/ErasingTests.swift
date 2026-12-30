@@ -167,11 +167,12 @@ struct ErasingTests {
     #expect(try passes(done: 6) == once)
   }
 
-  enum Left: CaseIterable { case own, theirs, assigned, wentAlong, putBackable }
+  enum Left: CaseIterable { case own, theirs, assigned, wentAlong, putBackable, skipped }
 
   // A task whose project is gone for good is on a list by itself, which this phone says of Alex's own. The other
   // person's phone does of theirs, since theirs alone knows whether the project is only hidden. While someone can
-  // put the project back, the task stays in it.
+  // put the project back, the task stays in it, even if a phone that hadn't heard that it was skipped has brought it
+  // back.
   @Test(arguments: Left.allCases)
   func takesATaskOutOfAProjectThatIsGone(left: Left) throws {
     try withHousehold { household, time in
@@ -182,18 +183,21 @@ struct ErasingTests {
       if left == .theirs || left == .assigned { values[.list] = .id(Person.second.id) }
       if left == .assigned { values[.assignedBy] = .id(Person.owner.id) }
       try household.store.edit { $0.write(.task, task, values) }
-      if left == .wentAlong || left == .putBackable {
+      if [.wentAlong, .putBackable, .skipped].contains(left) {
         try household.store.edit { edit in
           edit.write(
             .task,
             project,
             [
               .title: .string("Trip"), .list: .id(Person.owner.id), .isProject: .bool(true),
-              .deleted: .bool(true),
+              .deleted: .bool(true), .skipped: .bool(left == .skipped),
               .deletedTasks: .idSet(left == .wentAlong ? [task] : []),
             ]
           )
         }
+      }
+      if left == .skipped {
+        try household.store.edit { $0.write(.task, project, [.deleted: .bool(false)]) }
       }
       func isOut() throws -> Bool {
         try household.settleLeftovers()
@@ -202,7 +206,7 @@ struct ErasingTests {
       }
       #expect(try isOut() == (left == .own))
       time.advance(by: 30 * days)
-      #expect(try isOut() == [.own, .putBackable].contains(left))
+      #expect(try isOut() == [.own, .putBackable, .skipped].contains(left))
     }
   }
 

@@ -45,10 +45,12 @@ extension Household {
     // to do and of this template. One that was done or skipped may have made it by the same check-off on another
     // phone, so whoever ended it since did so for good.
     let isToDo = record.isToDo
+    // One that was skipped already stays so only while no count is later, as putting it back writes.
+    let clock = record.isSkipped ? edit.justAfter(record, writing: [.timesPutBack]) : edit.clock
     while try isSpent(record, isToDo: isToDo, on: template, in: edit) {
       let timesPutBack = FieldValue.integer(record.timesPutBack + 1)
-      edit.write(.task, record.id, [.timesPutBack: timesPutBack])
-      record.fields[.timesPutBack] = SyncField(timesPutBack, clock: edit.clock)
+      edit.write(.task, record.id, [.timesPutBack: timesPutBack], clock: clock)
+      record.fields[.timesPutBack] = SyncField(timesPutBack, clock: clock)
     }
     let day = day ?? Day(Date(milliseconds: time), in: pick.calendar)
     let turn = template.record.templateDates.turn(on: pick.day(after: day), in: pick.calendar)

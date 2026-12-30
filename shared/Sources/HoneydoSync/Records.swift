@@ -119,7 +119,7 @@ extension RecordType {
       // What was checked off of it in the latest turns done of its project.
       .turnChecks: .mutable(.object),
       // The tasks that a project had when someone deleted it, which went with it. It counts only while it is
-      // from the same write as `deleted`.
+      // from the same write as `deleted`, or as new as `skipped`.
       .deletedTasks: .mutable(.idSet),
       .photo: .mutable(.optional(.photo)),
       // When it was completed, or null while it is open. Checking off a repeating task leaves it null,
@@ -142,8 +142,8 @@ extension RecordType {
       .snoozedUntil: .mutable(.optional(.integer)),
       // One that was deleted can be put back, with everything it held.
       .deleted: .mutable(.bool),
-      // Who deleted it. It counts only while it is from the same write as `deleted`, since an older build
-      // writes that alone.
+      // Who deleted or skipped it. It counts only while it is from the same write as `deleted` or `skipped`,
+      // since an older build writes `deleted` alone.
       .deletedBy: .mutable(.member(Person.allCases.map(\.id))),
       // The template that made it, or null once it is a task of its own. The task that a template was made
       // from has none.
@@ -152,9 +152,10 @@ extension RecordType {
       .timesPutBack: .mutable(.integer),
       // What that was when it last scheduled one.
       .scheduled: .mutable(.integer),
-      // Whether it is gone because someone skipped it, or put back the entry whose check-off made it. Each
-      // counts only while it is from the same write as `deleted`.
+      // Whether it is gone because someone skipped it, which counts until someone puts it back or deletes it.
       .skipped: .mutable(.bool),
+      // Whether it is gone because someone put back the entry whose check-off made it. It counts only while it
+      // is from the same write as `deleted`.
       .takenBack: .mutable(.bool),
     ]
   ) { record throws(RejectionReason) in

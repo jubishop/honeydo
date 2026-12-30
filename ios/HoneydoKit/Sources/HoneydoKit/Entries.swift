@@ -23,8 +23,9 @@ extension Household {
     let record = held.record
     var values: [FieldName: FieldValue] = [:]
     if record.integer(.completedAt) != nil { values[.completedAt] = .null }
-    if record.deleted { values[.deleted] = .bool(false) }
-    if record.pick != nil || record.integer(.scheduled) != nil {
+    // Also when another phone had brought it back unheard, since the server reminds of no time from before this write.
+    if record.deleted || record.isSkipped { values[.deleted] = .bool(false) }
+    if record.isSkipped || record.pick != nil || record.integer(.scheduled) != nil {
       values[.timesPutBack] = .integer(record.timesPutBack + 1)
       if try takeBack(record.nextEntryID, in: &edit) {
         try KeptNext(task: record.id, timesPutBack: record.timesPutBack).save(in: edit.db)
@@ -174,7 +175,7 @@ extension Household {
 extension SyncRecord {
   // The write that completed or skipped it, or nil for one that is to do or that someone deleted.
   fileprivate var whenLeft: SyncClock? {
-    if isSkipped { return fields[.deleted]?.clock }
+    if isSkipped { return fields[.skipped]?.clock }
     return isDeleted || integer(.completedAt) == nil ? nil : fields[.completedAt]?.clock
   }
 }

@@ -779,6 +779,15 @@ use its ID again, but restoring a backup from before.
   [a turn that made way](#what-was-checked-off--2026-12-27), which nothing else would tell of.
   The removal counts only on a phone that doesn't hold the task, so one that the server kept,
   since a put back reached it first, is in the turns from then on.
+- **In a history that the phone hears of only later,** as when the other person had just
+  moved the task into a repeating project and finished a turn with it, the phone that
+  permanently deleted it does the same as a sync ends. For that it keeps the task's ID in a
+  table of its own, until the server gives the task back. Each later permanent deletion on
+  that phone drops the IDs that are over 180 days old, so a history that comes after that
+  can go on listing the task.
+- **A hidden project's history** can list the task for good. When the other person had moved
+  it into a project that only they see, the phone that permanently deleted it never hears of
+  that. It takes the task out only if they show the project while it still has the ID.
 - **Its project's entry** counts as changed by that removal, so putting back what made the
   entry doesn't take it.
 - **What it had scheduled** stays, as does its template while any entry, done and deleted
@@ -799,9 +808,11 @@ person whose list it isn't on would take the project for hidden, and
 Each write is only just later than the one that put the task in, so it loses to a move into
 another project.
 
-**Rejected:** the task's ID on each past turn from before, which nothing says for sure, and a
+**Rejected:** the task's ID on each past turn from before, which nothing says for sure; a
 field of its own for the tasks that were removed, which each phone would have to pull
-everything for once.
+everything for once; and having the server tell each person's phones what was permanently
+deleted, which would reach a hidden project's history too, but would change the shared sync
+code for a rare case that leaves only a title and its items.
 
 ## What each phone receives — 2026-12-25
 

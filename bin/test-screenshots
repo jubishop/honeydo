@@ -60,21 +60,26 @@ except KeyboardInterrupt:
         SIMULATOR.unlink()
     sys.exit(130)
 """
-# Runs bin/screenshots, and sends it a stop at its first line after bin/new-simulator's end.
-STOP_ONCE_MADE = """\
+# Runs bin/screenshots, and sends it a stop between two of its steps: at its first line after bin/new-simulator's end,
+# or as the deletion begins.
+STOP_BETWEEN = """\
 import os
 import runpy
 import signal
 import sys
 
-SCREENSHOTS = sys.argv.pop(1)
+MOMENT, SCREENSHOTS = sys.argv.pop(1), sys.argv.pop(1)
+
+
+def reached(frame, event):
+    if MOMENT == "deleting":
+        return event == "call" and frame.f_code.co_name == "delete_unfinished"
+    maker = frame.f_locals.get("maker") if frame.f_code.co_filename == SCREENSHOTS else None
+    return event == "line" and maker and maker.returncode is not None
 
 
 def trace(frame, event, _argument):
-    if frame.f_code.co_filename != SCREENSHOTS:
-        return None
-    maker = frame.f_locals.get("maker")
-    if event == "line" and maker and maker.returncode is not None:
+    if reached(frame, event):
         sys.settrace(None)
         print("stopped", flush=True)
         signal.raise_signal(signal.SIGTERM)
@@ -148,12 +153,15 @@ class Screenshots(unittest.TestCase):
                     self.assertEqual(process.returncode, 130, error)
                     self.assertFalse(self.simulator.exists(), "The Simulator was left")
 
-    def test_a_stop_between_the_makers_end_and_the_read_of_its_udid_leaves_no_simulator(self):
-        process = self.start("-c", STOP_ONCE_MADE)
-        output, error = process.communicate(timeout=HANG_SECONDS)
-        self.assertEqual(output, "stopped\n", error)
-        self.assertEqual(process.returncode, 130, error)
-        self.assertFalse(self.simulator.exists(), "The Simulator was left")
+    def test_a_stop_between_two_steps_leaves_no_simulator(self):
+        for moment in ("made", "deleting"):
+            with self.subTest(stopped=moment):
+                self.simulator.unlink(missing_ok=True)
+                process = self.start("-c", STOP_BETWEEN, moment)
+                output, error = process.communicate(timeout=HANG_SECONDS)
+                self.assertEqual(output, "stopped\n", error)
+                self.assertEqual(process.returncode, 130, error)
+                self.assertFalse(self.simulator.exists(), "The Simulator was left")
 
 
 if __name__ == "__main__":

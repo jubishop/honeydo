@@ -49,16 +49,54 @@ extension Household {
     let ids = Set(gone.map(\.id))
     for project in try heldTasks(in: edit.db)
     where project.record.isProject && !ids.contains(project.id) {
-      var history = project.writtenHistory
-      let past = Set(tasks.map(\.id).filter { history?.contains($0) ?? false })
-      // The other phone may still write one with a task, not having heard that it is gone.
-      for task in tasks where past.contains(task.id) || task.projectID == project.id {
-        edit.remove(.task, project.id, .checklist, item: task.id)
+      let history = project.writtenHistory
+      let named = tasks.filter {
+        $0.projectID == project.id || history?.contains($0.id) ?? false
       }
-      guard !past.isEmpty else { continue }
-      history?.remove(past)
-      if let history { write(history, of: project.record, laterBy: 1, in: &edit) }
+      leaveOut(Set(named.map(\.id)), of: project, in: &edit)
     }
+    try ErasedTasks.add(tasks.map(\.id), at: edit.now, in: edit.db)
+  }
+
+  // Leaves tasks out of a project's history for good, though the other phone may still write one with them, not having
+  // heard that they are gone.
+  private func leaveOut(
+    _ tasks: Set<UUID>,
+    of project: HeldTask,
+    in edit: inout RecordEdit
+  ) {
+    for task in tasks { edit.remove(.task, project.id, .checklist, item: task) }
+    guard var history = project.writtenHistory, tasks.contains(where: history.contains) else {
+      return
+    }
+    history.remove(tasks)
+    write(history, of: project.record, laterBy: 1, in: &edit)
+  }
+
+  // Leaves what this phone permanently deleted out of each history that it has heard of since, as when the other
+  // person had moved a task into another project meanwhile. Only for a phone that has just heard all that the server
+  // has, since one that it holds again by then is one that the server kept, which histories go on listing.
+  func settleHistories() throws {
+    let isSettled = try store.read { db in
+      try !ErasedTasks.areHeld(in: db) && relisted(in: db).isEmpty
+    }
+    guard !isSettled else { return }
+    try store.edit(byPerson: false) { edit in
+      try ErasedTasks.dropHeld(in: edit.db)
+      for (project, tasks) in try relisted(in: edit.db) { leaveOut(tasks, of: project, in: &edit) }
+    }
+  }
+
+  // The projects whose histories list tasks that this phone permanently deleted, with those tasks.
+  private func relisted(in db: Database) throws -> [(project: HeldTask, tasks: Set<UUID>)] {
+    try ErasedTasks.written(in: db)
+      .compactMap { id, tasks in
+        guard let project = try fetchTask(id, in: db), let history = project.writtenHistory else {
+          return nil
+        }
+        let listed = tasks.filter(history.contains)
+        return listed.isEmpty ? nil : (project, listed)
+      }
   }
 
   // Takes a task out of a project that is gone for good. It loses to a move into another that this phone hasn't
@@ -104,6 +142,53 @@ extension Household {
   }
 }
 
+// The IDs of the tasks that this phone permanently deleted, by which it finds them in a history that it hears of later.
+private enum ErasedTasks {
+  // How long it keeps one at least, 180 days, by when the other person's phone has most likely synced.
+  private static let life = 180 * 86_400_000
+
+  static func add(_ tasks: [UUID], at now: Int, in db: Database) throws {
+    try db.execute(sql: "DELETE FROM erasedTask WHERE erasedAt <= ?", arguments: [now - life])
+    for task in tasks {
+      try db.execute(
+        sql: "INSERT OR REPLACE INTO erasedTask (id, erasedAt) VALUES (?, ?)",
+        arguments: [task.uuidString, now]
+      )
+    }
+  }
+
+  // Whether this phone holds any of them again.
+  static func areHeld(in db: Database) throws -> Bool {
+    try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM erasedTask JOIN task USING (id))")
+      ?? false
+  }
+
+  static func dropHeld(in db: Database) throws {
+    try db.execute(sql: "DELETE FROM erasedTask WHERE id IN (SELECT id FROM task)")
+  }
+
+  // Those that each project's history has the IDs of as the record holds it, by project. The history can leave one out
+  // all the same.
+  static func written(in db: Database) throws -> [UUID: Set<UUID>] {
+    let rows = try Row.fetchAll(
+      db,
+      sql: """
+        SELECT task.id AS project, erasedTask.id AS erased
+          FROM task JOIN erasedTask ON instr(task.itemHistory, erasedTask.id) > 0
+          WHERE task.isProject
+        """
+    )
+    var tasks: [UUID: Set<UUID>] = [:]
+    for row in rows {
+      guard let project = UUID(uuidString: row["project"]),
+        let erased = UUID(uuidString: row["erased"])
+      else { continue }
+      tasks[project, default: []].insert(erased)
+    }
+    return tasks
+  }
+}
+
 extension Household {
   // What syncs this phone, and settles those as each cycle ends, before another can begin.
   func engine(
@@ -131,6 +216,7 @@ private struct LeftoverSettler: SyncObserver {
     guard report.failure == nil else { return }
     do {
       try household.settleLeftovers()
+      try household.settleHistories()
     } catch {
       reporter.report(.failure(error.reportedName))
     }

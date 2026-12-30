@@ -40,9 +40,10 @@ extension Household {
         guard let last = made.last, try edit.fetch(.template, last.templateID) != nil else {
           continue
         }
-        if made.dropLast().contains(where: { $0.wentOn && $0.bool(.takenBack) }) {
+        let ongoing = try made.filter { try wentOn($0, in: edit.db) }
+        if ongoing.contains(where: { $0.id != last.id && $0.bool(.takenBack) }) {
           try takeBack(last.id, in: &edit)
-        } else if last.isTakenBack, !made.contains(where: \.wentOn) {
+        } else if last.isTakenBack, ongoing.isEmpty {
           // It loses to whatever someone did since, and still counts as made. The other phone may bring back or make
           // another before it hears of this, so this one looks again once it has sent it.
           let clock = edit.justAfter(last, writing: [.deleted])
@@ -52,13 +53,12 @@ extension Household {
       }
     }
   }
-}
 
-extension SyncRecord {
-  // Whether the routine goes on from an entry: it is still to do, or someone did or skipped it, even if putting
-  // back the one before it took it away since.
-  fileprivate var wentOn: Bool {
-    !isDeleted || integer(.completedAt) != nil || bool(.skipped)
+  // Whether the routine goes on from an entry: it is still to do, or about to be back since someone changed a task
+  // of it, or someone did or skipped it, even if putting back the one before it took it away since.
+  private func wentOn(_ entry: SyncRecord, in db: Database) throws -> Bool {
+    try !entry.isDeleted || entry.integer(.completedAt) != nil || entry.bool(.skipped)
+      || revived(entry, in: db) != nil
   }
 }
 

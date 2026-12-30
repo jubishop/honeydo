@@ -539,6 +539,27 @@ struct ErasingTests {
     }
   }
 
+  // As above, but the trash schedules a project, whose own record doesn't tell that Ann checked off a task of it.
+  @Test func aProjectThatWentOnIsTheOnlyOne() async throws {
+    try await withPhones { server, ann, ben, other in
+      let (trash, entry) = try ben.makeKitchen()
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(20)
+      try ann.household.delete(trash)
+      try ann.erase("Trash")
+      try ann.household.setCompleted(#require(entry.tasks.first).id, true)
+      for (time, isDone) in [(30, false), (40, true)] {
+        ben.time.set(time)
+        try ben.household.setCompleted(trash, isDone)
+      }
+      try await converge([ann, ben, other], on: server)
+      for phone in [ann, ben, other] {
+        #expect(try phone.list(of: .second).upcoming.map(\.id) == [entry.id])
+        #expect(try phone.open(.second).isEmpty)
+      }
+    }
+  }
+
   // Both phones miss the bins at once, and each brings back those that it last knew of, before it hears of the other's.
   @Test func bothPhonesBringBackOneEntry() async throws {
     try await withPhones { server, ann, ben, other in

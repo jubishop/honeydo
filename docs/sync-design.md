@@ -838,7 +838,7 @@ back and takes the rest, and nothing is left to make another.
   Whichever hears of both takes the later one away, unless someone changed that. For this,
   what was brought back still counts as made.
 - **If the routine went on from the first one,** as when the other person did, skipped, or
-  changed it, no other comes back beside it.
+  changed it or a task of it, no other comes back beside it.
 - **A put back that comes after the 37 days** fares the same, since its phone keeps the ID
   as long.
 - **A next entry that is still [owed](#templates-and-entries--2026-12-29)** is made by the
@@ -850,7 +850,8 @@ routine, as by deleting it, before the other's permanent deletion. The next one 
 back too, and they can delete that. Nor does a phone look again when it had nothing to bring
 back. If someone then does, skips, or changes the next entry while the other person, who
 hasn't heard, does the entry before again, the routine goes on from both, as it does when
-nobody permanently deleted anything.
+nobody permanently deleted anything. The same goes if they then permanently delete the next
+entry that this made, though the routine goes on, since nothing is left to tell so.
 
 **Rejected:**
 

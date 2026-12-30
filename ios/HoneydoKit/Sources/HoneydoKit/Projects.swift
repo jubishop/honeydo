@@ -164,7 +164,7 @@ extension Household {
 
   // An entry that was skipped though someone had done it, or taken back though someone had changed it, or a task
   // of it, since a template made it, as it is once it is back, or nil for any other.
-  private func revived(_ entry: SyncRecord, in db: Database) throws -> HeldTask? {
+  func revived(_ entry: SyncRecord, in db: Database) throws -> HeldTask? {
     guard entry.deleted, !entry.isDeleted || entry.isTakenBack, let person = try Self.person(db)
     else { return nil }
     guard entry.isProject else { return entry.isDeleted ? nil : HeldTask(entry.undeleted) }

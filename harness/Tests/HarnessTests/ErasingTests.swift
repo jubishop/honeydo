@@ -390,8 +390,227 @@ struct ErasingTests {
   }
 }
 
+// What the server erases by itself, 37 days after someone deleted it, by a clock that only the test moves.
+@Suite(.timeLimit(.minutes(5)))
+struct ExpiryTests {
+  enum Kind: CaseIterable { case assigned, hidden, withPhoto, project, inAProject, skipped }
+
+  // Not a moment before, and from both phones as each syncs.
+  @Test(arguments: Kind.allCases)
+  func aDeletedTaskIsGoneAfter37Days(kind: Kind) async throws {
+    let photo = kind == .withPhoto ? try await samplePhoto() : nil
+    let clock = SharedClock()
+    try await withPhones(clock: clock) { server, ann, ben, other in
+      switch kind {
+      case .assigned: try ann.add("Shelf", to: .second)
+      case .hidden: try ben.add("Shelf", to: .second, isPrivate: true)
+      case .withPhoto: try ben.add("Shelf", to: .second, photo: photo)
+      case .project: try ben.addProject("Shelf", "Measure", "Paint")
+      case .inAProject: try ben.addProject("Hall", "Shelf")
+      case .skipped: try ben.addTurns("Shelf", "Next")
+      }
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(10)
+      if kind == .skipped {
+        try ben.skip("Shelf")
+      } else {
+        let hall = kind == .inAProject ? try ben.task("Hall").tasks.first : nil
+        try ben.household.delete(hall?.id ?? ben.task("Shelf").id)
+      }
+      #expect(try await server.settle(ben, ann, other) == [])
+      let all = try ben.titles()
+
+      try await clock.pass(37 * day)
+      #expect(try await server.settle(ann, ben, other) == [])
+      #expect(try ben.titles() == all)
+      if let photo { #expect(server.keeps(photo)) }
+      try await clock.pass(day)
+      #expect(try await server.settle(ann, ben, other) == [])
+      let left =
+        switch kind {
+        case .assigned, .hidden, .withPhoto, .project: [String]()
+        case .inAProject: ["Hall"]
+        // The next entry, and both templates.
+        case .skipped: ["Next", "Next", "Shelf"]
+        }
+      for phone in [ann, ben, other] {
+        #expect(try phone.titles() == left)
+        #expect(try phone.photos().isEmpty)
+      }
+      // The next sweep of photos finds that nothing names it.
+      try await clock.pass(day)
+      if let photo { #expect(!server.keeps(photo)) }
+    }
+  }
+
+  // Someone puts it back on the 30th day, without a connection until later. The server waits a week for that, and
+  // whatever comes later is dropped.
+  @Test(arguments: [(29, true), (36, true), (38, false)])
+  func aPutBackHasAWeekToReachTheServer(syncs: Int, isKept: Bool) async throws {
+    let clock = SharedClock()
+    try await withPhones(clock: clock) { server, ann, ben, other in
+      try ann.addProject("Trip", "Book")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ann.time.set(10)
+      try ann.delete("Trip")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(29 * day)
+      try ben.restore("Trip")
+      try await clock.pass(syncs * day)
+      #expect(await ben.sync() == .synced)
+      try await clock.pass(40 * day)
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second) == (isKept ? ["Trip"] : []))
+        #expect(try phone.titles() == (isKept ? ["Book", "Trip"] : []))
+      }
+    }
+  }
+
+  // Unlike once someone permanently deletes it.
+  @Test func aRepeatingProjectsHistoryKeepsIt() async throws {
+    let clock = SharedClock()
+    try await withPhones(clock: clock) { server, ann, ben, other in
+      try ann.addProject(
+        "Chores",
+        "Dust",
+        repeats: RepeatRule(every: 1, .done(.day), zone: zone)
+      )
+      try ann.addTask("Mop", in: "Chores", "Bucket")
+      try ann.complete("Mop")
+      ann.time.set(10)
+      try ann.complete("Chores")
+      try ann.delete("Mop")
+      #expect(try await server.settle(ann, ben, other) == [])
+      try await clock.pass(38 * day)
+      other.time.set(38 * day)
+      try other.complete("Chores")
+      #expect(try await server.settle(other, ann, ben) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.titles() == ["Chores", "Dust"])
+        #expect(try phone.pastTurns("Chores") == [["Dust"], ["Dust", "Mop *", "Bucket"]])
+      }
+    }
+  }
+
+  // A task that Ben added to his project while Ann deleted it stays on both people's phones once the project goes,
+  // though his heard of that only then.
+  @Test func aTaskAddedMeanwhileStaysOnBothPhones() async throws {
+    let clock = SharedClock()
+    try await withPhones(clock: clock) { server, ann, ben, other in
+      try ben.addProject("Trip", "Book")
+      #expect(try await server.settle(ben, ann, other) == [])
+      ben.link.goOffline()
+      ann.time.set(10)
+      try ann.delete("Trip")
+      ben.time.set(20)
+      try ben.addTask("Tent", in: "Trip")
+      #expect(await ann.sync() == .synced)
+      try await clock.pass(38 * day)
+      for phone in [ann, ben, other] { phone.time.set(38 * day) }
+      ben.link.reconnect()
+      for phone in [ben, ann, other, ben] { #expect(await phone.sync() == .synced) }
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.titles() == ["Tent"])
+        #expect(try phone.open(.second) == ["Tent"])
+      }
+    }
+  }
+
+  // The entry that a put back took away has nothing left to put back, but its record waits as long. What someone
+  // deleted from it no longer counts as a change once that is gone, so another put back takes such an entry too.
+  @Test func anEntryThatWasTakenBackGoes() async throws {
+    let clock = SharedClock()
+    try await withPhones(clock: clock) { server, ann, ben, other in
+      try ben.addProject("Kitchen", "Dishes", "Floor")
+      try ben.add("Trash", to: .second)
+      try ben.schedule("Kitchen", after: "Trash")
+      try ben.delete("Kitchen")
+      let trash = try ben.task("Trash").id
+      ben.time.set(10)
+      try ben.complete("Trash")
+      ben.time.set(20)
+      let entry = try #require(try ben.list(of: .second).upcoming.first)
+      try ben.household.delete(#require(entry.tasks.first).id)
+      #expect(try await server.settle(ben, ann, other) == [])
+      try await clock.pass(38 * day)
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(38 * day)
+      try ann.household.setCompleted(trash, false)
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second) == ["Trash"] && phone.upcoming(.second).isEmpty)
+        #expect(try phone.record(.task, entry.id)?.isTakenBack == true)
+      }
+      try await clock.pass(38 * day)
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] { #expect(try phone.record(.task, entry.id) == nil) }
+      ben.time.set(76 * day)
+      try ben.complete("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        let entry = try #require(try phone.list(of: .second).upcoming.first)
+        #expect(entry.tasks.map(\.title) == ["Dishes", "Floor"])
+      }
+    }
+  }
+
+  // The template of a task goes a week after the last thing that used it, and not while anything does, even an entry
+  // that is done or one that scheduled it.
+  @Test func aTemplateGoesOnceNothingUsesIt() async throws {
+    let clock = SharedClock()
+    try await withPhones(clock: clock) { server, ann, ben, other in
+      try ben.addProject("Kitchen", "Dishes")
+      try ben.add("Trash", to: .second)
+      try ben.schedule("Kitchen", after: "Trash")
+      ben.time.set(10)
+      try ben.delete("Kitchen")
+      try ben.erase("Kitchen")
+      try ben.complete("Trash")
+      let entry = try #require(try ben.list(of: .second).upcoming.first)
+      try ben.household.delete(entry.id)
+      try ben.erase("Kitchen")
+      #expect(try await server.settle(ben, ann, other) == [])
+      try await clock.pass(40 * day)
+      #expect(try await server.settle(ben, ann, other) == [])
+      // The trash that is done still calls for the template if someone puts that back.
+      #expect(try ann.titles() == ["Dishes", "Kitchen", "Trash"])
+
+      ben.time.set(40 * day)
+      try ben.delete("Trash")
+      try ben.erase("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      try await clock.pass(day)
+      try await clock.pass(6 * day)
+      #expect(try await server.settle(ben, ann, other) == [])
+      #expect(try ann.titles() == ["Dishes", "Kitchen"])
+      try await clock.pass(day)
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] { #expect(try phone.records().isEmpty) }
+    }
+  }
+}
+
 private func samplePhoto() async throws -> PreparedPhoto {
   try await PhotoPreparation.photo(from: SamplePicture.ofTask)
+}
+
+extension SharedClock {
+  // Passes this many seconds, and returns once the server's daily work is done.
+  fileprivate func pass(_ seconds: Int) async throws {
+    await sleeping(for: .seconds(day), by: 2)
+    advance(by: .seconds(seconds))
+    await sleeping(for: .seconds(day), by: 2)
+  }
+}
+
+extension HarnessServer {
+  // Whether the server still has a photo, whether or not anything names it.
+  fileprivate func keeps(_ photo: PreparedPhoto) -> Bool {
+    let file = "photos/\(photo.address.prefix(2))/\(photo.address).jpg"
+    return FileManager.default.fileExists(atPath: directory.appending(path: file).path)
+  }
 }
 
 extension TestPhone {

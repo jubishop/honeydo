@@ -277,7 +277,8 @@ each title with "Honeydo check: ". Afterward:
 
 1. Delete the tasks in the app, then
    [permanently delete](product-brief.md#permanently-deleting-a-task--2026-12-29) each
-   in Recently Deleted, and let the app sync, which takes them off the server too.
+   in Recently Deleted, and let the app sync, which takes them off the server too. A
+   template that one of them had goes by itself a week later.
 2. Send `DELETE /v1/devices/<install ID>`, whose ID is `phoneID` in the app's
    `syncState` table, or the server goes on sending that person's notifications to
    the Simulator.

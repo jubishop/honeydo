@@ -122,7 +122,11 @@ The rest is the agent's:
   Completed, with everything it held. Beside
   [permanently deleting it](#permanently-deleting-a-task--2026-12-29), nothing else
   can be done to a deleted task, such as opening it.
-- **After 30 days** it leaves the group for good.
+- **After 30 days** it leaves the group for good, and a week later it is really deleted,
+  from both phones and the server, with its photo (2026-12-30). The week is for a put
+  back from a phone that had no connection. Nobody is told. A repeating project's
+  history still lists such a task, unlike one that someone
+  [permanently deleted](#permanently-deleting-a-task--2026-12-29).
 - **Its reminders** come back with it, but only for times still ahead, as when a
   completed task is put back.
 - **A deleted private task** shows only to its own person.
@@ -138,7 +142,10 @@ The rest is the agent's:
 
 **Why:** Deleting was silent and for good, and a swipe did it without asking, so a
 slip could remove the other person's task without them ever knowing. This guards
-against slips without limiting anyone.
+against slips without limiting anyone. Really deleting the task afterward reverses the
+agent's choice to keep it hidden for good, which only spared a phone that was off
+meanwhile from sending it again. The server now refuses that, so nothing is kept that
+nobody can reach.
 
 ### Permanently deleting a task — 2026-12-29
 

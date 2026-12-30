@@ -712,8 +712,8 @@ into a project that both see on another.
 
 ## Deleted tasks — 2026-12-26
 
-**Decision (agent):** A deleted task's record stays, on the server and on each
-phone that [may see it](#what-each-phone-receives--2026-12-25), with everything it
+**Decision (agent):** A deleted task's record stays for 37 days, on the server and on
+each phone that [may see it](#what-each-phone-receives--2026-12-25), with everything it
 held. So putting it back takes one field, whichever phone does it.
 
 - **The 30 days** in which it
@@ -721,14 +721,34 @@ held. So putting it back takes one field, whichever phone does it.
   from the time on the clock of `deleted`, each of them 24 hours, so they end at
   one moment on both phones. Each phone works out what is left, and nothing is
   written when they are over.
+- **Seven days later** the server [erases](app-sync/README.md#erasing-a-record) the
+  record, so that a task that a phone without a connection put back in time stays. It
+  looks at startup and then once a day, by its own clock, so the record can last a day
+  longer. A put back that comes later is dropped, and the task leaves that phone too.
+- **What goes with it** is what
+  [permanently deleting it](#permanently-deleting-a-task--2026-12-30) takes. But its
+  project's `checklist` gets nothing, so the project's history still lists it, and an
+  entry that it was deleted from no longer counts as changed by that.
+- **An entry that was taken back** goes as long after that, unless someone had changed a
+  task of it, since it is then [there again](#templates-and-entries--2026-12-29).
 - **Tasks deleted before `deletedBy`** can be put back too, by an updated phone,
   and name nobody. A build from before it shows a task again once it is put back.
-- **Its photo** stays on the server and on each phone that has it. A phone that
-  lacks it fetches it only once the task is put back.
+- **Its photo** stays on the server and on each phone that has it for as long. A phone
+  that lacks it fetches it only once the task is put back.
 
-**Rejected:** deleting the record or its photo once the 30 days are over. Records
-take little room, and when this was decided, a phone that was off meanwhile could
-send the task again.
+**A template that nothing uses** goes too, with a project's tasks, once the server has
+found it unused for seven days. No entry of it is left by then, done or deleted, nor any
+pick that leads to it. The server keeps since when in its `unused_templates` table. The
+seven days are for an entry that a phone made without a connection, which could otherwise
+never have its template back.
+
+**Reverses** the choice of 2026-12-26 to keep the record and its photo for good, for
+[jubishop/honeydo#125](https://github.com/jubishop/honeydo/issues/125). Then, a phone that
+was off meanwhile could send the task again. Now the server never takes a record whose ID
+was erased.
+
+**Rejected:** erasing it as the 30 days end, which would drop a put back that was made in
+time but hadn't synced.
 
 ## Permanently deleting a task — 2026-12-30
 
@@ -832,6 +852,8 @@ told it is done. One that is deleted waits in
 | Deleted while its assigner edits or completes it | Deleted |
 | Deleted by both people | Deleted at the later time, by whoever that was |
 | Deleted and put back while the other person edits it | Back, with the edit |
+| Put back in time by a phone that syncs only later | Back, if that reached the server within 37 days of when it was deleted, and otherwise gone from every phone |
+| Edited on a phone that syncs only once it is gone for good | Gone |
 | Put back while the other person permanently deletes it | Back, for both, if that reached the server first, and otherwise gone from every phone |
 | Edited or completed while the other person deletes and then permanently deletes it | Gone |
 | Finished again, as a repeating project, while the other person permanently deletes a task of it | Done. No turn of its history lists the task |

@@ -19,7 +19,7 @@ public struct HoneydoServer: ServerApp {
 
   public let definition = honeydo
   public let migrations: [Migration] = [
-    .syncTables, .notificationTables, .turnTable,
+    .syncTables, .notificationTables, .turnTable, .unusedTemplateTable,
   ]
   private let people: PeopleResponse
   private let credentials: Result<APNsCredentials?, any Error>
@@ -85,7 +85,14 @@ public struct HoneydoServer: ServerApp {
           await apns?.close()
           throw error
         }
-      }
+      },
+      .daily("erasing", on: server) {
+        try await server.write { transaction in
+          let now = server.clock.milliseconds
+          try await transaction.eraseExpired(at: now)
+          try await transaction.eraseUnusedTemplates(at: now)
+        }
+      },
     ]
   }
 

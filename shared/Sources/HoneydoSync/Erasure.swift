@@ -6,18 +6,24 @@ import Foundation
 public enum Deletion {
   // For how many either person can put it back.
   public static let days = 30
+  // For how many more the server keeps it, so that one that a phone without a connection put back in time stays.
+  public static let daysToHear = 7
 
   private static let day = 86_400_000
 
   // Those in milliseconds.
   fileprivate static let life = days * day
+  public static let timeToHear = daysToHear * day
 }
 
-// What goes for good, once someone permanently deletes it.
+// What goes for good, once someone permanently deletes it or its time is up.
 extension SyncRecord {
   // When nobody can put it back any more, in milliseconds since the Unix epoch, or nil unless it is gone from its
   // list.
   public var canRestoreUntil: Int? { deletedAt.map { $0 + Deletion.life } }
+
+  // When the server erases it though nobody asked, or nil unless it is gone from its list.
+  public var staysUntil: Int? { canRestoreUntil.map { $0 + Deletion.timeToHear } }
 
   private var deletedAt: Int? { isDeleted ? fields[.deleted]?.clock.time : nil }
 

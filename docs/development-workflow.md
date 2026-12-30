@@ -27,7 +27,7 @@ it before running `direnv allow`; search does not need it.
 
 Follow the [check schedule](foundation/engineering-policy.md#checks).
 `bin/check --full` runs the foundation checks, then `bin/check-application`,
-which tests `bin/erase-test-tasks` and how `bin/screenshots` stops and, on a Mac
+which tests how `bin/screenshots` stops and, on a Mac
 with Xcode, runs `bin/check-ios --landing --reuse`, the
 [Swift checks](#swift-checks). Elsewhere it runs only the
 [shared package](#shared-package)'s and the [server](#server)'s tests after
@@ -275,11 +275,9 @@ has the production server use for that phone. The household's real tasks are
 there, so add only private tasks, which the other person never sees, and begin
 each title with "Honeydo check: ". Afterward:
 
-1. Delete the tasks in the app and let it sync. They would stay in that person's
-   Recently Deleted for 30 days, so erase them from the server and every phone:
-   `bin/erase-test-tasks root@<knight's tailnet address>` lists the deleted tasks
-   with such a title, those that went with their project included, and with their
-   IDs added, erases them. It refuses any other task.
+1. Delete the tasks in the app, then
+   [permanently delete](product-brief.md#permanently-deleting-a-task--2026-12-29) each
+   in Recently Deleted, and let the app sync, which takes them off the server too.
 2. Send `DELETE /v1/devices/<install ID>`, whose ID is `phoneID` in the app's
    `syncState` table, or the server goes on sending that person's notifications to
    the Simulator.

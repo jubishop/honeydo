@@ -128,7 +128,7 @@ extension Household {
     var values: [FieldName: FieldValue] = [.snoozedUntil: .null]
     if var items = held.itemHistory(at: now) {
       items.removeDone(at: done)
-      if items != record.itemHistory { values[.itemHistory] = items.value }
+      if items != held.writtenHistory { values[.itemHistory] = items.value }
     }
     if let undo = history.removeLast() {
       values.merge(undo.turn.values) { $1 }

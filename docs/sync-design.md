@@ -43,7 +43,9 @@ for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48), and fr
 [a private mark for each person](#whose-mark-hides-a-task--2026-12-28), for
 [jubishop/honeydo#93](https://github.com/jubishop/honeydo/issues/93), and
 [templates and entries](#templates-and-entries--2026-12-29) on 2026-12-29, for
-[jubishop/honeydo#105](https://github.com/jubishop/honeydo/issues/105). They
+[jubishop/honeydo#105](https://github.com/jubishop/honeydo/issues/105), and
+[permanently deleting a task](#permanently-deleting-a-task--2026-12-30) on 2026-12-30, for
+[jubishop/honeydo#124](https://github.com/jubishop/honeydo/issues/124). They
 rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -107,7 +109,7 @@ is the only other type.
 | `history` | When it was done, and what putting it back takes | Never done as a repeating task |
 | `itemHistory` | [What was checked off](#what-was-checked-off--2026-12-27) in each past turn | None that had a checklist |
 | `photo` | A photo address or `null` | No photo |
-| `checklist` | Its [items](#checklists--2026-12-26) | No checklist |
+| `checklist` | Its [items](#checklists--2026-12-26), or on a project, which has none, the [tasks that were permanently deleted](#permanently-deleting-a-task--2026-12-30) from it, as items that were removed | No checklist |
 | `completedAt` | When it was completed, or `null` | Open |
 | `completedBy` | The person who completed it, or did a repeating task the last time | Not known |
 | `notifyWhenStarts` | Boolean | Off |
@@ -211,6 +213,7 @@ through a merge. The table leaves out one's own
 | Skip a turn of it | What checking it off writes, but `history`, `completedBy`, and in `itemHistory`, that turn |
 | Delete | `deleted: true`; `deletedBy`: oneself |
 | Put a deleted task back | `deleted: false`. The task returns to its old place |
+| Permanently delete a deleted task | Nothing on it: its record [goes](#permanently-deleting-a-task--2026-12-30). On its project, its removal from `checklist`, and `itemHistory` without it |
 | Add to a project, or put into one | `project`; a `position` at its end; `private` as the project has it, if either is private, as making it private writes it; `list` too, if the project is private; for a task that was on the other list, what moving it writes too; and `null` for each date, `repeats`, and `snoozedUntil` that it had |
 | Take out of a project onto a list | `project: null`; `list`, a `position` on top, and `private` and `assignedBy`, as moving it writes them; and its dates as the form shows them |
 | Move, hide, or show a project | What a task writes, and on every task in it, the same `private`, and if it moved, `list` and `assignedBy`, with `notifyNow` and `notifyWhenDone` off |
@@ -403,7 +406,8 @@ every person's edit, with the time of the check-off or pick as their counter. So
   makes it. What someone changed of that entry meanwhile stays.
 - **A template that ended and is made anew** has ordinary clocks, to replace what it
   held. A checklist item that was removed from it comes back under another ID, which
-  follows from the first.
+  follows from the first. So does a project's task that the template lacks, since it may
+  have had one that was [erased](#permanently-deleting-a-task--2026-12-30).
 - **"Changed since"** means that a field has a later clock than that, other than
   `position`, `template`, and those that say who may see it.
 - **The server** takes the counter for the time that such a field was written, so an entry
@@ -434,7 +438,9 @@ is no later.
 **When two phones each put an entry back,** both raise `timesPutBack` to the same number,
 whose entry one of them may have made by checking it off again in between. The next
 check-off or skip takes that one for its own while it is still to do and names the same
-template, and otherwise raises the count to the first with no entry like that. Making what
+template, and otherwise raises the count to the first with no entry like that. One that was
+made, which `scheduled` tells, and that the phone lacks was
+[erased](#permanently-deleting-a-task--2026-12-30), so the count passes it too. Making what
 a check-off was left without passes over only those that were taken back, since any other
 can be what the same check-off made on another phone.
 
@@ -559,7 +565,9 @@ them, is there once:
   as one that an older build added, shows without items.
 - **A phone leaves alone** an `itemHistory` that it can't read, as a build from
   before [projects](#projects--2026-12-28) does with one whose lists have items
-  beneath others.
+  beneath others, and one from before
+  [permanent deletion](#permanently-deleting-a-task--2026-12-30) with one that says
+  which tasks its items were.
 
 **Rejected:** keeping it in `history`, which a build from before this writes back
 without what it doesn't know, and an item for each turn in a
@@ -620,7 +628,8 @@ phones agree, whichever of them holds the project:
 `snoozedUntil`, or `repeats`, whatever they hold, as when the other person sets one
 while the task goes into the project. So the server needs no other record to schedule
 nothing for it and leave it out of the badge. One that shows on its own list because
-its project is gone writes `project: null` with its next edit in the form.
+its project is gone writes `project: null` with its next edit in the form, or once the
+project is [gone for good](#permanently-deleting-a-task--2026-12-30).
 
 **Order:** the least `position` comes first, as in a
 [checklist](#checklists--2026-12-26), so tasks that two people add at the end settle
@@ -661,6 +670,11 @@ each task in it and the `done` of each of their items:
   items as its text and theirs, `[3, [4, 5]]`. The digits then go down the list,
   each task before its items. A build from before projects leaves such a history
   alone.
+- **Which task each was** is there too since 2026-12-30, so that
+  [permanently deleting](#permanently-deleting-a-task--2026-12-30) one can take it out.
+  The history then has `tasks`, a list of IDs, and a task's place in that comes last, as
+  in `[3, [4, 5], 0]`. The next write to a history from before adds the ID of each task
+  whose title only one of the project's tasks has.
 - **An edit to a task in it** that would lose what tells of a turn that made way, such
   as its first check in the new one, a new title, or moving it out, first writes that
   turn's entry on the project, in the same edit.
@@ -711,16 +725,55 @@ held. So putting it back takes one field, whichever phone does it.
   and name nobody. A build from before it shows a task again once it is put back.
 - **Its photo** stays on the server and on each phone that has it. A phone that
   lacks it fetches it only once the task is put back.
-- **An erased task stays erased.** `bin/erase-test-tasks`
-  [erases a deleted test task](development-workflow.md#trying-a-release-build-against-production):
-  it deletes the record from the server and leaves a removal in each feed that
-  carried it. A phone that pushes its copy anyway, such as one that updates to a
-  build with a new field before it pulls the removal, has the server store nothing
-  and gets the removal. Only restoring a backup from before brings the task back.
 
 **Rejected:** deleting the record or its photo once the 30 days are over. Records
 take little room, and when this was decided, a phone that was off meanwhile could
 send the task again.
+
+## Permanently deleting a task — 2026-12-30
+
+**Decision (agent):** [Permanently deleting](product-brief.md#permanently-deleting-a-task--2026-12-29)
+a task [erases its record](app-sync/README.md#erasing-a-record). The server drops the
+record and leaves a removal in each feed that carried it, so nothing can bring it back or
+use its ID again, but restoring a backup from before.
+
+- **What goes** is what putting it back would bring back. The phone asks for each entry
+  that was deleted along with a completed one by itself, so that one that was put back
+  keeps no other. It asks for a project with its `deletedTasks` as one.
+- **The server lets go** only of what is deleted as it hears of it, and of the tasks that
+  went with such a project. If the project was put back and deleted again since, with a
+  task that the phone doesn't name, it keeps all of them, since nothing would show that
+  task or put it back without the project. It also drops its own rows about the task, so
+  nobody hears of it and no badge counts it.
+- **In a project's history,** a removal of the task from the project's `checklist` says for
+  good that it is gone. A build from before this takes such a removal too. Each phone
+  leaves out of the history whatever names a task that was removed. So it stays out though
+  the other phone, which hadn't heard, writes the history with it again. The phone that
+  permanently deletes it also writes the history without it, only just later than the last
+  write, so that a check-off that the phone hadn't heard of wins.
+- **Its project's entry** counts as changed by that removal, so putting back what made the
+  entry doesn't take it.
+- **What it had scheduled** stays, as does its template while any entry, done and deleted
+  ones included, or any pick leads to that.
+
+**A task that is left over** from a project that is gone for good, as when one person added
+it while the other deleted the project, gets `project: null`. Without that, the phone of the
+person whose list it isn't on would take the project for hidden, and
+[show the task nowhere](#projects--2026-12-28). It gets that from:
+
+- **The phone that permanently deletes the project,** for each such task that it has.
+- **The phone of the task's own person,** which knows that the task isn't in a project that
+  they hid, once a sync ends with the project missing. Until then, the project could be
+  yet to come. So a task that they added to a project which the other person took and hid
+  meanwhile stays on their list too.
+- **Any phone,** once nobody can put the project back.
+
+Each write is only just later than the one that put the task in, so it loses to a move into
+another project.
+
+**Rejected:** the task's ID on each past turn from before, which nothing says for sure, and a
+field of its own for the tasks that were removed, which each phone would have to pull
+everything for once.
 
 ## What each phone receives — 2026-12-25
 
@@ -779,6 +832,9 @@ told it is done. One that is deleted waits in
 | Deleted while its assigner edits or completes it | Deleted |
 | Deleted by both people | Deleted at the later time, by whoever that was |
 | Deleted and put back while the other person edits it | Back, with the edit |
+| Put back while the other person permanently deletes it | Back, for both, if that reached the server first, and otherwise gone from every phone |
+| Edited or completed while the other person deletes and then permanently deletes it | Gone |
+| Finished again, as a repeating project, while the other person permanently deletes a task of it | Done. No turn of its history lists the task |
 | Put back by one person while the other, who had put it back too, deletes it again | Whichever was later |
 | Completed by both people | Completed at the later time, by whoever that was. The assigner is told, unless their own reached the server first |
 | Assigned back while its first assigner edits it | On the first assigner's list, with the edit. A switch both changed keeps the later write |

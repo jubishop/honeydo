@@ -1,6 +1,6 @@
 import XCTest
 
-// Deleting asks first, and a deleted task can be put back.
+// Deleting asks first, and a deleted task can be put back, or permanently deleted, which asks again.
 final class DeletionTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -77,6 +77,35 @@ final class DeletionTests: XCTestCase {
     XCTAssertTrue(app.buttons["Upcoming (1)"].waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["Recently Deleted (1)"].exists)
   }
+
+  // The group goes with its last task.
+  @MainActor
+  func testPermanentlyDeletesDeletedTasks() throws {
+    let app = XCUIApplication.honeydo()
+    app.choose("Alex")
+    app.addTask("Wash the car")
+    app.addTask("Buy a gift", isPrivate: true)
+    for title in ["Wash the car", "Buy a gift"] { app.delete(title) }
+    app.buttons["Recently Deleted (2)"].tap()
+    app.askToPermanentlyDelete("Wash the car")
+    XCTAssertTrue(app.staticTexts["Neither of you can put it back."].exists)
+    try app.performHoneydoAudit()
+    app.alerts.buttons["Cancel"].tap()
+    XCTAssertTrue(app.permanentDeletionQuestion("Wash the car").waitForNonExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["Recently Deleted (2)"].exists)
+
+    app.askToPermanentlyDelete("Wash the car")
+    app.alerts.buttons["Delete"].tap()
+    XCTAssertTrue(app.buttons["Recently Deleted (1)"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.deletedTask("Wash the car").exists)
+    XCTAssertTrue(app.deletedTask("Buy a gift").exists)
+    try app.performHoneydoAudit()
+    app.askToPermanentlyDelete("Buy a gift")
+    XCTAssertTrue(app.staticTexts["You can't put it back."].exists)
+    app.alerts.buttons["Delete"].tap()
+    XCTAssertTrue(app.staticTexts["No Tasks"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.deletedTask("Buy a gift").exists)
+  }
 }
 
 extension XCUIApplication {
@@ -85,5 +114,19 @@ extension XCUIApplication {
   fileprivate func cancelDeletion(_ title: String) {
     alerts.buttons["Cancel"].tap()
     XCTAssertTrue(deletionQuestion(title).waitForNonExistence(timeout: 10))
+  }
+
+  // Swipes a deleted task's row to permanently delete it, which asks first.
+  @MainActor
+  fileprivate func askToPermanentlyDelete(_ title: String) {
+    XCTAssertTrue(deletedTask(title).waitForExistence(timeout: 10))
+    deletedTask(title).swipeLeft()
+    buttons["Delete"].tap()
+    XCTAssertTrue(permanentDeletionQuestion(title).waitForExistence(timeout: 10))
+  }
+
+  @MainActor
+  fileprivate func permanentDeletionQuestion(_ title: String) -> XCUIElement {
+    alerts["Permanently delete \u{201C}\(title)\u{201D}?"]
   }
 }

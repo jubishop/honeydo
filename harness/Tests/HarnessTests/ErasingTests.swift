@@ -1,0 +1,481 @@
+import AppSync
+import AppSyncHarness
+import AppSyncPhone
+import AppSyncServer
+import Foundation
+import HoneydoSync
+import Testing
+
+@testable import HoneydoKit
+
+private let day = 24 * 3600
+private let zone = "America/Los_Angeles"
+
+// What becomes of a task, and of all that hangs on it, once someone permanently deletes it.
+@Suite(.timeLimit(.minutes(5)))
+struct ErasingTests {
+  enum Kind: CaseIterable { case own, assigned, hidden, repeating, withPhoto }
+
+  // Whichever person does it. The server keeps nothing of it to send, nor its photo.
+  @Test(arguments: Kind.allCases)
+  func aTaskIsGoneFromBothPhonesAndTheServer(kind: Kind) async throws {
+    let photo = kind == .withPhoto ? try await samplePhoto() : nil
+    try await withPhones { server, ann, ben, other in
+      switch kind {
+      case .own: try ann.add("Shelf", to: .owner)
+      case .assigned: try ann.add("Shelf", to: .second)
+      case .hidden: try ben.add("Shelf", to: .second, isPrivate: true)
+      case .withPhoto: try ben.add("Shelf", to: .second, photo: photo)
+      case .repeating:
+        try ben.add("Shelf", to: .second, due: Due(at: minute(60))) {
+          $0.repeats = RepeatRule(every: 1, .done(.day), zone: zone)
+        }
+        try ben.complete("Shelf")
+      }
+      #expect(try await server.settle(ann, ben, other) == [])
+      let (deleter, eraser) = kind == .hidden ? (ben, other) : (ann, ben)
+      deleter.time.set(10)
+      try deleter.delete("Shelf")
+      #expect(try await server.settle(deleter, eraser, ann, other) == [])
+      if let photo { #expect(try await ann.answer(for: photo) == 200) }
+
+      eraser.time.set(20)
+      try eraser.erase("Shelf")
+      #expect(try eraser.records().isEmpty)
+      #expect(try await server.settle(eraser, ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.records().isEmpty && phone.photos().isEmpty)
+        #expect(try await server.feed(of: phone).records.isEmpty)
+      }
+      if let photo { #expect(try await ann.answer(for: photo) == 404) }
+    }
+  }
+
+  // Ann's phone does it all without a connection, for a task that the server never heard of, and for one that both
+  // phones have.
+  @Test(arguments: [false, true])
+  func aTaskDeletedOfflineIsGoneOnceThePhoneSyncs(isKnown: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      if isKnown {
+        try ann.add("Shelf", to: .second)
+        #expect(try await server.settle(ann, ben, other) == [])
+      }
+      ann.link.goOffline()
+      if !isKnown { try ann.add("Shelf", to: .second) }
+      ann.time.set(10)
+      try ann.delete("Shelf")
+      try ann.erase("Shelf")
+      #expect(await ann.sync() == .offline)
+      #expect(try ann.records().isEmpty)
+      ann.link.reconnect()
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] { #expect(try phone.records().isEmpty) }
+    }
+  }
+
+  enum Meanwhile { case putBack, edited }
+
+  // Ben puts the task back, or edits it, while Ann permanently deletes it. A put back that the server hears of
+  // first keeps it, also for Ann. Anything later is dropped, and his phone loses it too.
+  @Test(
+    arguments: [(.putBack, true), (.putBack, false), (.edited, true), (.edited, false)]
+      as [(Meanwhile, Bool)]
+  )
+  func theServerGoesByWhatItHearsOfFirst(meanwhile: Meanwhile, isBenFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Shelf", to: .second)
+      #expect(try await server.settle(ann, ben, other) == [])
+      ann.time.set(10)
+      if meanwhile == .edited {
+        ben.time.set(20)
+        try ben.edit("Shelf") { $0.note = "The oak one" }
+      }
+      try ann.delete("Shelf")
+      if meanwhile == .putBack {
+        #expect(try await server.settle(ann, ben, other) == [])
+        ben.time.set(20)
+        try ben.restore("Shelf")
+      }
+      ann.time.set(30)
+      try ann.erase("Shelf")
+      let order = isBenFirst ? [ben, ann, other] : [ann, ben, other]
+      #expect(try await server.settle(order[0], order[1], order[2]) == [])
+      let isKept = meanwhile == .putBack && isBenFirst
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second) == (isKept ? ["Shelf"] : []))
+        #expect(try phone.records().count == (isKept ? 1 : 0))
+      }
+    }
+  }
+
+  // The tasks that went with it do again, and those that were moved out or deleted before stay.
+  @Test(arguments: [false, true])
+  func aProjectGoesWithTheTasksDeletedAlongWithIt(isOffline: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.addProject("Trip", "Book", "Pack", "Tent", "Maps")
+      #expect(try await server.settle(ann, ben, other) == [])
+      if isOffline { ben.link.goOffline() }
+      ben.time.set(10)
+      try ben.edit("Tent") { $0.project = nil }
+      try ben.delete("Maps")
+      ben.time.set(20)
+      try ben.delete("Trip")
+      #expect(try ben.erasure("Trip") == "Its 2 tasks go with it. Neither of you can put it back.")
+      try ben.erase("Trip")
+      ben.link.reconnect()
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second) == ["Tent"])
+        #expect(try phone.deleted(.second) == ["Maps"])
+        #expect(try phone.titles() == ["Maps", "Tent"])
+      }
+      try ann.restore("Maps")
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second).sorted() == ["Maps", "Tent"])
+      }
+    }
+  }
+
+  // Someone adds a task to the project while Ann deletes that, before the phone that permanently deletes it has
+  // heard or after. It stays, on its own list, on both people's phones.
+  @Test(
+    arguments: [(false, false), (false, true), (true, false), (true, true)] as [(Bool, Bool)]
+  )
+  func aTaskAddedMeanwhileStaysOnBothPhones(isHeard: Bool, isAssigned: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addProject("Trip", "Book")
+      #expect(try await server.settle(ben, ann, other) == [])
+      let (deleter, adder) = isAssigned ? (other, ann) : (ann, ben)
+      deleter.time.set(10)
+      try deleter.delete("Trip")
+      adder.time.set(20)
+      try adder.addTask("Tent", in: "Trip")
+      if isHeard { #expect(try await server.settle(adder, deleter, ann, other) == []) }
+      deleter.time.set(30)
+      try deleter.erase("Trip")
+      #expect(await deleter.sync() == .synced)
+      // Ben's phone takes it out of the project if nothing has.
+      for phone in [adder, ben, deleter] { #expect(await phone.sync() == .synced) }
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second) == ["Tent"])
+        #expect(try phone.titles() == ["Tent"])
+        #expect(try phone.records().allSatisfy { $0.projectID == nil })
+      }
+    }
+  }
+
+  // Ben put the project back, added a task, and deleted it again. Ann, who hadn't heard, didn't mean that one,
+  // which nothing would show without the project.
+  @Test func aProjectDeletedAgainWithAnotherTaskStays() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.addProject("Trip", "Book")
+      ann.time.set(10)
+      try ann.delete("Trip")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(20)
+      try ben.restore("Trip")
+      try ben.addTask("Tent", in: "Trip")
+      try ben.delete("Trip")
+      #expect(await ben.sync() == .synced)
+      ann.time.set(30)
+      try ann.erase("Trip")
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.deleted(.second) == ["Trip"])
+        #expect(try phone.open(.second).isEmpty)
+      }
+      try ann.erase("Trip")
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] { #expect(try phone.records().isEmpty) }
+    }
+  }
+
+  // The project's history leaves it and its items out, even once Ben, who hadn't heard, finishes another turn
+  // with it, and keeps the rest.
+  @Test func theHistoryOfARepeatingProjectLeavesItOut() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.addProject(
+        "Chores",
+        "Dust",
+        repeats: RepeatRule(every: 1, .schedule(.any, missed: .move), zone: zone)
+      )
+      try ann.addTask("Mop", in: "Chores", "Bucket")
+      try ann.complete("Mop")
+      ann.time.set(10)
+      try ann.complete("Chores")
+      #expect(try await server.settle(ann, ben, other) == [])
+      #expect(try ben.pastTurns("Chores") == [["Dust", "Mop *", "Bucket"]])
+
+      let mop = try ben.task("Mop").id
+      ben.time.set(day + 10)
+      try ben.complete("Dust")
+      try ben.complete("Mop")
+      try ben.complete("Chores")
+      ann.time.set(day + 5)
+      try ann.delete("Mop")
+      try ann.erase("Mop")
+      #expect(try ann.pastTurns("Chores") == [["Dust"]])
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.pastTurns("Chores") == [["Dust *"], ["Dust"]])
+        #expect(try phone.titles() == ["Chores", "Dust"])
+      }
+      // The next one to write the history leaves nothing of it there either.
+      other.time.set(2 * day + 10)
+      try other.complete("Chores")
+      #expect(try await server.settle(other, ann, ben) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.pastTurns("Chores") == [["Dust"], ["Dust *"], ["Dust"]])
+        let chores = try #require(try phone.records().first { $0.string(.title) == "Chores" })
+        #expect(try #require(chores.itemHistory).contains(mop) == false)
+        #expect(!"\(chores.value(.itemHistory))".contains("Bucket"))
+      }
+    }
+  }
+
+  // The completed entries that were deleted together go together. The task still comes again, though none of its
+  // entries is left.
+  @Test func theOtherTimesThatATaskWasDoneGoWithIt() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addTurns("Trash", "Bins")
+      for (turn, title) in ["Trash", "Bins", "Trash", "Bins", "Trash"].enumerated() {
+        ben.time.set(4 * (turn + 1) * day)
+        try ben.complete(title)
+      }
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(20 * day + 10)
+      try ann.household.delete(#require(try ann.list(of: .second).completed.first).id)
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(20 * day + 20)
+      #expect(
+        try ben.erasure("Trash")
+          == "The other 2 times it was done go with it. Neither of you can put it back."
+      )
+      try ben.erase("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.upcoming(.second) == ["Bins"] && phone.completed(.second) == ["Bins"])
+        #expect(try phone.deleted(.second).isEmpty)
+        #expect(
+          try phone.records().filter { $0.string(.title) == "Trash" }.map(\.type) == [.template]
+        )
+      }
+      ben.time.set(24 * day)
+      try ben.complete("Bins")
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] { #expect(try phone.upcoming(.second) == ["Trash"]) }
+    }
+  }
+
+  // The entry that a skipped one made way for goes on.
+  @Test func aSkippedEntryGoesAlone() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addTurns("Trash", "Bins")
+      ben.time.set(10)
+      try ben.skip("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(20)
+      try ann.erase("Trash")
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.upcoming(.second) == ["Bins"] && phone.deleted(.second).isEmpty)
+      }
+      ben.time.set(4 * day)
+      try ben.complete("Bins")
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] { #expect(try phone.upcoming(.second) == ["Trash"]) }
+    }
+  }
+
+  // The entry that checking off the trash made is permanently deleted. Putting the trash back and doing it again
+  // makes another, even once Ben, who hadn't heard that Ann did just that, has put it back too, which leaves it
+  // to call for the very entry that is gone.
+  @Test(arguments: [false, true])
+  func puttingBackWhatMadeItMakesAnother(isBackTwice: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addTurns("Trash", "Bins")
+      let trash = try ben.task("Trash").id
+      ben.time.set(10)
+      try ben.complete("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      if isBackTwice {
+        ben.time.set(50)
+        try ben.household.setCompleted(trash, false)
+        ann.time.set(20)
+        try ann.household.setCompleted(trash, false)
+        try ann.household.setCompleted(trash, true)
+      }
+      ann.time.set(30)
+      try ann.delete("Bins")
+      try ann.erase("Bins")
+      #expect(try await server.settle(ann, ben, other) == [])
+      if !isBackTwice {
+        ben.time.set(50)
+        #expect(try ben.upcoming(.second).isEmpty)
+        try ben.household.setCompleted(trash, false)
+      }
+      #expect(try ben.open(.second) == ["Trash"])
+      ben.time.set(60)
+      try ben.complete("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.upcoming(.second) == ["Bins"])
+        #expect(try phone.completed(.second) == ["Trash"])
+      }
+    }
+  }
+
+  // Ben permanently deletes the dishes from a kitchen project's template, and ends that. When he schedules the
+  // kitchen again, which has dishes still, so do its next entries.
+  @Test func aTemplateMadeAnewHasWhatWasErasedFromIt() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addProject("Kitchen", "Dishes", "Floor")
+      try ben.add("Trash", to: .second)
+      try ben.schedule("Kitchen", after: "Trash")
+      let dishes = try #require(
+        try ben.keptTemplate("Kitchen").tasks.first { $0.title == "Dishes" }
+      )
+      ben.time.set(10)
+      try ben.household.delete(dishes.id)
+      try ben.household.erase(dishes.id)
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.keptTemplate("Kitchen").tasks.map(\.title) == ["Floor"])
+      }
+      ben.time.set(20)
+      try ben.edit("Trash") { ($0.picked, $0.repeats) = (nil, nil) }
+      ben.time.set(30)
+      try ben.schedule("Kitchen", after: "Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.keptTemplate("Kitchen").tasks.map(\.title) == ["Dishes", "Floor"])
+      }
+      ben.time.set(40)
+      try ben.complete("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] {
+        let entry = try #require(try phone.list(of: .second).upcoming.first)
+        #expect(entry.tasks.map(\.title) == ["Dishes", "Floor"])
+      }
+    }
+  }
+
+  // A project's waiting entry that a task was permanently deleted from isn't as it was made, so putting back what
+  // made it leaves it.
+  @Test func anEntryThatLostATaskStays() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addProject("Kitchen", "Dishes", "Floor")
+      try ben.add("Trash", to: .second)
+      try ben.schedule("Kitchen", after: "Trash")
+      try ben.delete("Kitchen")
+      let trash = try ben.task("Trash").id
+      ben.time.set(10)
+      try ben.complete("Trash")
+      ben.time.set(20)
+      let entry = try #require(try ben.list(of: .second).upcoming.first)
+      try ben.household.delete(#require(entry.tasks.first { $0.title == "Dishes" }).id)
+      try ben.erase("Dishes")
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(30)
+      try ann.household.setCompleted(trash, false)
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        let entry = try #require(try phone.list(of: .second).upcoming.first)
+        #expect(entry.tasks.map(\.title) == ["Floor"])
+        #expect(try phone.open(.second) == ["Trash"])
+      }
+    }
+  }
+}
+
+private func samplePhoto() async throws -> PreparedPhoto {
+  try await PhotoPreparation.photo(from: SamplePicture.ofTask)
+}
+
+extension TestPhone {
+  // Ben's project with these tasks.
+  fileprivate func addProject(
+    _ title: String,
+    _ tasks: String...,
+    repeats: RepeatRule? = nil
+  ) throws {
+    try add(title, to: .second, due: repeats.map { _ in Due(at: minute(60)) }) {
+      ($0.isProject, $0.repeats) = (true, repeats)
+    }
+    for task in tasks { try addTask(task, in: title) }
+  }
+
+  // Adds a task with these items to a project.
+  fileprivate func addTask(_ title: String, in project: String, _ items: String...) throws {
+    let project = try task(project)
+    try add(title, to: project.list) {
+      $0.project = project.id
+      $0.checklist = items.map { TaskDraft.Item(text: $0) }
+    }
+  }
+
+  // Two chores of Ben's that take turns, each 3 days after the other, with an entry of the first.
+  fileprivate func addTurns(_ first: String, _ second: String) throws {
+    for title in [second, first] { try add(title, to: .second) }
+    try schedule(second, after: first)
+    let template = try #require(try record(.task, task(first).id)).templateID
+    let opened = TaskDraft(try keptTemplate(second), for: .second)
+    var draft = opened
+    draft.repeats = RepeatRule(every: 3, .done(.day), zone: zone)
+    draft.picked = template
+    try household.save(draft, over: opened, to: keptTemplate(second).id)
+    try delete(second)
+    try erase(second)
+  }
+
+  // Has checking off one task schedule another, as the form does.
+  fileprivate func schedule(_ picked: String, after title: String) throws {
+    let id = try task(picked).id
+    let template = try #require(try record(.task, id)).templateID
+    try edit(title) {
+      $0.repeats = RepeatRule(every: 3, .done(.day), zone: zone)
+      $0.picked = template
+    }
+  }
+
+  fileprivate func keptTemplate(_ title: String) throws -> TaskItem {
+    try #require(try list(of: .second).templates.first { $0.title == title })
+  }
+
+  private func inTrash(_ title: String) throws -> DeletedTask {
+    let deleted = try Person.allCases.flatMap { try list(of: $0).deleted }
+    return try #require(deleted.first { $0.title == title }, "No deleted task \(title)")
+  }
+
+  // Permanently deletes a deleted task, from either list.
+  fileprivate func erase(_ title: String) throws { try household.erase(inTrash(title).id) }
+
+  // What the app says before that.
+  fileprivate func erasure(_ title: String) throws -> String {
+    try household.erasure(of: inTrash(title)).message
+  }
+
+  // The titles of all that the phone holds, deleted or not.
+  fileprivate func titles() throws -> [String] { try records().map { $0.string(.title) }.sorted() }
+
+  // What each past turn of a project has, the latest first: each task and then its items, such as "Mop *" for one
+  // that was done.
+  fileprivate func pastTurns(_ title: String) throws -> [[String]] {
+    try task(title).history(in: household.calendar)
+      .map { entry in
+        entry.items.flatMap { [$0] + $0.items }.map { $0.isChecked ? "\($0.text) *" : $0.text }
+      }
+  }
+
+  // The status that the server answers this phone's person with, when asked for a photo.
+  fileprivate func answer(for photo: PreparedPhoto) async throws -> Int {
+    let request = server.request(
+      "GET",
+      SyncAPI.Path.photo(photo.address),
+      member: try store.member()
+    )
+    return try await link.send(request).1.statusCode
+  }
+}

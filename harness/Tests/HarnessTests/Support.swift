@@ -48,13 +48,7 @@ final class TestPhone: HarnessPhone {
     }
     self.client = client
     server = .harness(honeydo, client: client)
-    engine = SyncEngine(
-      store: household.store,
-      server: server,
-      transport: link,
-      reporter: reporter,
-      now: now
-    )
+    engine = household.engine(for: server, over: link, reportingTo: reporter, now: now)
   }
 
   var store: PhoneStore { household.store }

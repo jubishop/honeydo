@@ -3,8 +3,8 @@ import Foundation
 
 // What was checked off in the past turns of a repeating task with a checklist, each with the items as they
 // read then, or of a repeating project, with its tasks and the items beneath them. The whole goes with each
-// edit that adds to it. So each text, and each list of them, is here once, and a turn of 20 items takes under
-// 30 bytes.
+// edit that adds to it. So each text, each list of them, and each task's ID is here once, and a turn of 20 items
+// takes under 30 bytes.
 public struct ItemHistory: Hashable, Sendable {
   // Which turn, by which the same one from two phones is told to be one.
   public enum Key: Hashable, Sendable {
@@ -20,21 +20,31 @@ public struct ItemHistory: Hashable, Sendable {
     public let isChecked: Bool
     // Those of a project's task. An item of a checklist has none.
     public let items: [Item]
+    // Which of a project's tasks it is, or nil for an item of a checklist and for one from a build that kept no
+    // IDs.
+    public let task: UUID?
 
-    public init(text: String, isChecked: Bool, items: [Item] = []) {
+    public init(text: String, isChecked: Bool, items: [Item] = [], task: UUID? = nil) {
       self.text = text
       self.isChecked = isChecked
       self.items = items
+      self.task = task
     }
 
     // Whether it or an item beneath it was checked off.
     public var hasChecks: Bool { isChecked || items.contains(where: \.isChecked) }
+
+    // Whether nothing says that it is another than this one.
+    fileprivate func canBe(_ other: Item) -> Bool {
+      text == other.text && (task == other.task || task == nil || other.task == nil)
+    }
   }
 
-  // An item of a list, and those beneath it, by where their texts are.
+  // An item of a list, and those beneath it, by where their texts are, and its task by where that is.
   fileprivate struct Place: Hashable {
     let text: Int
     var items: [Int] = []
+    var task: Int?
   }
 
   fileprivate struct Entry: Hashable {
@@ -47,6 +57,7 @@ public struct ItemHistory: Hashable, Sendable {
   }
 
   private var texts: [String] = []
+  private var tasks: [UUID] = []
   // The items that a turn had, in order.
   private var lists: [[Place]] = []
   private var entries: [Entry] = []
@@ -70,12 +81,44 @@ public struct ItemHistory: Hashable, Sendable {
     let list = items.map { item in
       Place(
         text: Self.place(of: item.text, in: &texts),
-        items: item.items.map { Self.place(of: $0.text, in: &texts) }
+        items: item.items.map { Self.place(of: $0.text, in: &texts) },
+        task: item.task.map { Self.place(of: $0, in: &tasks) }
       )
     }
     entries.append(
       Entry(key: key, list: Self.place(of: list, in: &lists), checked: Self.digits(items))
     )
+  }
+
+  // Says which of a project's tasks those with these texts are, where nothing says yet.
+  public mutating func identify(_ ids: [String: UUID]) {
+    let named = Dictionary(
+      uniqueKeysWithValues: texts.enumerated()
+        .compactMap { place, text in ids[text].map { (place, $0) } }
+    )
+    for list in lists.indices {
+      for item in lists[list].indices where lists[list][item].task == nil {
+        guard let id = named[lists[list][item].text] else { continue }
+        lists[list][item].task = Self.place(of: id, in: &tasks)
+      }
+    }
+  }
+
+  public func contains(_ task: UUID) -> Bool { tasks.contains(task) }
+
+  // Leaves nothing of these tasks, nor of a turn that has nothing else to tell.
+  public mutating func remove(_ gone: Set<UUID>) {
+    guard !gone.isDisjoint(with: tasks) else { return }
+    var rest = ItemHistory()
+    for (key, items) in turns {
+      let left = items.filter { item in item.task.map { !gone.contains($0) } ?? true }
+      switch key {
+      case .done where left.isEmpty: continue
+      case .missed where !left.contains(where: \.hasChecks): continue
+      default: rest.add(key, left)
+      }
+    }
+    self = rest
   }
 
   // Checks off what these have checked, by their texts, in a missed turn that is here already. Two of its
@@ -97,12 +140,13 @@ public struct ItemHistory: Hashable, Sendable {
       items.indices.filter { items[$0].isChecked } + items.indices.filter { !items[$0].isChecked }
     for place in places {
       let item = items[place]
-      guard let match = rest.firstIndex(where: { $0.text == item.text }) else { continue }
+      guard let match = rest.firstIndex(where: { $0.canBe(item) }) else { continue }
       let other = rest.remove(at: match)
       items[place] = Item(
         text: item.text,
         isChecked: item.isChecked || other.isChecked,
-        items: checking(other.items, in: item.items)
+        items: checking(other.items, in: item.items),
+        task: item.task ?? other.task
       )
     }
     return items
@@ -117,11 +161,16 @@ public struct ItemHistory: Hashable, Sendable {
     var checks =
       entry.checked.compactMap(\.hexDigitValue)
       .flatMap { digit in (0..<4).map { digit >> $0 & 1 == 1 } }[...]
-    func item(_ text: Int, _ items: [Int]) -> Item {
+    func item(_ place: Place) -> Item {
       let isChecked = checks.removeFirst()
-      return Item(text: texts[text], isChecked: isChecked, items: items.map { item($0, []) })
+      return Item(
+        text: texts[place.text],
+        isChecked: isChecked,
+        items: place.items.map { item(Place(text: $0)) },
+        task: place.task.map { tasks[$0] }
+      )
     }
-    return lists[entry.list].map { item($0.text, $0.items) }
+    return lists[entry.list].map(item)
   }
 
   // An entry's digits for whether each of its items was checked off.
@@ -150,10 +199,15 @@ public struct ItemHistory: Hashable, Sendable {
 extension ItemHistory {
   // Nil for what isn't one, or is one from a newer build that this one can't read.
   public init?(_ value: FieldValue) {
-    guard case .object(let members) = value, members.count == 3,
+    guard case .object(let members) = value, members.keys.allSatisfy(Self.members.contains),
       case .array(let texts)? = members["texts"], case .array(let lists)? = members["lists"],
-      case .array(let turns)? = members["turns"]
+      case .array(let turns)? = members["turns"],
+      case .array(let tasks) = members["tasks"] ?? .array([])
     else { return nil }
+    for task in tasks {
+      guard case .string(let text) = task, let id = UUID(uuidString: text) else { return nil }
+      self.tasks.append(id)
+    }
     for text in texts {
       guard case .string(let text) = text else { return nil }
       self.texts.append(text)
@@ -163,7 +217,8 @@ extension ItemHistory {
       var places: [Place] = []
       for item in items {
         guard let place = Place(item),
-          ([place.text] + place.items).allSatisfy(self.texts.indices.contains)
+          ([place.text] + place.items).allSatisfy(self.texts.indices.contains),
+          place.task.map(self.tasks.indices.contains) ?? true
         else { return nil }
         places.append(place)
       }
@@ -177,24 +232,35 @@ extension ItemHistory {
     }
   }
 
+  private static let members: Set<String> = ["texts", "lists", "turns", "tasks"]
+
+  // Without a task's ID, as a build from before those reads it.
   public var value: FieldValue {
-    .object([
+    var members: [String: JSONValue] = [
       "texts": .array(texts.map(JSONValue.string)),
       "lists": .array(lists.map { .array($0.map(\.json)) }),
       "turns": .array(entries.map(\.json)),
-    ])
+    ]
+    if !tasks.isEmpty { members["tasks"] = .array(tasks.map { .string($0.uuidString) }) }
+    return .object(members)
   }
 }
 
 extension ItemHistory.Place {
-  // The place of its text or, with items beneath it, that and theirs, such as `[3, [4, 5]]`.
+  // The place of its text or, with items beneath it, that and theirs, such as `[3, [4, 5]]`. That of its task, if
+  // it has one, comes last, such as `[3, [4, 5], 0]`.
   fileprivate init?(_ json: JSONValue) {
     switch json {
     case .integer(let text): self.init(text: text)
     case .array(let parts):
-      guard parts.count == 2, case .integer(let text) = parts[0], case .array(let items) = parts[1]
+      guard 2...3 ~= parts.count, case .integer(let text) = parts[0],
+        case .array(let items) = parts[1]
       else { return nil }
       self.init(text: text)
+      if parts.count == 3 {
+        guard case .integer(let task) = parts[2] else { return nil }
+        self.task = task
+      }
       for item in items {
         guard case .integer(let place) = item else { return nil }
         self.items.append(place)
@@ -204,8 +270,9 @@ extension ItemHistory.Place {
   }
 
   fileprivate var json: JSONValue {
-    items.isEmpty
-      ? .integer(text) : .array([.integer(text), .array(items.map(JSONValue.integer))])
+    guard !items.isEmpty || task != nil else { return .integer(text) }
+    let beneath = JSONValue.array(items.map(JSONValue.integer))
+    return .array([.integer(text), beneath] + (task.map { [.integer($0)] } ?? []))
   }
 }
 

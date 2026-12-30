@@ -92,7 +92,8 @@ struct HeldTask: Hashable, Sendable {
         ItemHistory.Item(
           text: task.string(.title),
           isChecked: task.wasCompleted(in: times),
-          items: task.items(checkedIn: times, asWorded: asWorded)
+          items: task.items(checkedIn: times, asWorded: asWorded),
+          task: task.id
         )
       }
   }
@@ -103,11 +104,22 @@ struct HeldTask: Hashable, Sendable {
       : record.hasCheckedItems
   }
 
+  // What an edit wrote of what was checked off in each past turn, or nil when this build can't read it. For a
+  // project, it says which task each was, which an older build left to the title, and leaves out those that
+  // someone permanently deleted, which a phone that hadn't heard of that may have written since.
+  var writtenHistory: ItemHistory? {
+    guard var history = record.itemHistory, record.isProject else { return record.itemHistory }
+    let titles = Dictionary(grouping: allTasks) { $0.string(.title) }
+    history.identify(titles.compactMapValues { $0.count == 1 ? $0[0].id : nil })
+    history.remove(record.erasedTasks)
+    return history
+  }
+
   // What was checked off in each past turn, by a time, or nil when this build can't read what the task
   // holds. A missed turn makes way with no write, so until an edit writes what was checked off for it, that
   // comes from the checks themselves.
   func itemHistory(at now: Date) -> ItemHistory? {
-    guard var history = record.itemHistory else { return nil }
+    guard var history = writtenHistory else { return nil }
     guard hasChecks else { return history }
     let written = Set(history.keys)
     var start = 0

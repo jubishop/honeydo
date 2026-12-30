@@ -13,28 +13,44 @@ public struct DeletionQuestion: Equatable, Sendable {
 extension Household {
   func deletion(of task: TaskItem, in chains: Chains) -> DeletionQuestion {
     let others = task.isCompleted ? max(0, task.doneEntries - 1) : 0
-    let tasks =
-      switch task.tasks.count {
-      case 0: ""
-      case 1: "Its task goes with it."
-      case let count: "Its \(count) tasks go with it."
-      }
-    let times =
-      switch others {
-      case 0: ""
-      case 1: "The other time it was done goes with it."
-      case let count: "The other \(count) times it was done go with it."
-      }
     // The other person never sees a private task, deleted or not.
     let who = task.isPrivate ? "You" : "Either of you"
     let what = task.tasks.isEmpty && others == 0 ? "it" : "them all"
-    let parts = whatComes(without: task, in: chains) + [tasks, times]
+    let parts =
+      whatComes(without: task, in: chains) + Self.whatGoes(tasks: task.tasks.count, times: others)
     let back = "\(who) can put \(what) back for \(DeletedTask.days) days."
     return DeletionQuestion(
       title: "Delete \u{201C}\(task.title)\u{201D}?",
-      message: (parts.filter { !$0.isEmpty } + [back]).joined(separator: " "),
+      message: (parts + [back]).joined(separator: " "),
       button: task.isProject ? "Delete Project" : "Delete Task"
     )
+  }
+
+  // What to ask before permanently deleting a task that someone deleted.
+  func erasure(of task: DeletedTask) -> DeletionQuestion {
+    let parts = Self.whatGoes(tasks: task.tasksAlong, times: task.timesAlong)
+    let back = "\(task.isPrivate ? "You can't" : "Neither of you can") put it back."
+    return DeletionQuestion(
+      title: "Permanently delete \u{201C}\(task.title)\u{201D}?",
+      message: (parts + [back]).joined(separator: " "),
+      button: "Delete"
+    )
+  }
+
+  // How many of a project's tasks go with it, and how many other times that a task was done.
+  private static func whatGoes(tasks: Int, times: Int) -> [String] {
+    var parts: [String] = []
+    if tasks > 0 {
+      parts.append(tasks == 1 ? "Its task goes with it." : "Its \(tasks) tasks go with it.")
+    }
+    if times > 0 {
+      parts.append(
+        times == 1
+          ? "The other time it was done goes with it."
+          : "The other \(times) times it was done go with it."
+      )
+    }
+    return parts
   }
 
   // Whether another comes once a task is gone, and which templates end with it.

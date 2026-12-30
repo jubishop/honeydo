@@ -91,6 +91,80 @@ struct ItemHistoryTests {
     }
   }
 
+  // Which task each was reads back, and stays apart from its text. A build from before those reads one without them.
+  @Test func saysWhichTaskEachWas() throws {
+    let (mop, dust) = (UUID(), UUID())
+    let turns: [[ItemHistory.Item]] = [
+      [
+        .init(
+          text: "Mop",
+          isChecked: true,
+          items: [.init(text: "Bucket", isChecked: false)],
+          task: mop
+        ),
+        .init(text: "Dust", isChecked: false, task: dust),
+      ],
+      [.init(text: "Mop the hall", isChecked: false, task: mop)],
+      [.init(text: "Mop", isChecked: false)],
+    ]
+    var history = ItemHistory()
+    for (minute, items) in turns.enumerated() { history.add(.done(time(minute)), items) }
+    for history in [history, try #require(ItemHistory(history.value))] {
+      #expect(history.turns.map(\.items) == turns)
+      #expect(history.contains(mop) && !history.contains(UUID()))
+    }
+    var plain = ItemHistory()
+    plain.add(.done(time(0)), Self.tasks([0]))
+    guard case .object(let members) = plain.value else {
+      Issue.record("Not an object")
+      return
+    }
+    #expect(members.keys.sorted() == ["lists", "texts", "turns"])
+  }
+
+  // What nothing said the task of goes by its text. A turn with nothing else to tell goes too, and so do the words
+  // of what is gone.
+  @Test func leavesNothingOfATask() throws {
+    let (mop, dust) = (UUID(), UUID())
+    let days = try ["2026-12-25", "2026-12-26"].map { try #require(Day($0)) }
+    func item(_ text: String, _ isChecked: Bool, _ task: UUID? = nil) -> ItemHistory.Item {
+      let items = text == "Mop" ? [ItemHistory.Item(text: "Bucket", isChecked: true)] : []
+      return .init(text: text, isChecked: isChecked, items: items, task: task)
+    }
+    var history = ItemHistory()
+    history.add(.done(time(1)), [item("Mop", true), item("Dust", true)])
+    history.add(.done(time(2)), [item("Mop", true)])
+    history.add(.missed(days[0]), [item("Mop", true), item("Dust", false)])
+    history.add(.missed(days[1]), [item("Mop", false), item("Dust", true)])
+    history.add(.done(time(3)), [item("Wipe", false, mop), item("Mop", false, dust)])
+    history.identify(["Mop": mop, "Dust": dust, "Sweep": UUID()])
+    let whole = history
+    history.remove([UUID()])
+    #expect(history == whole)
+
+    history.remove([mop])
+    #expect(history.keys == [.done(time(1)), .missed(days[1]), .done(time(3))])
+    #expect(
+      history.turns.map(\.items) == [
+        [item("Dust", true, dust)], [item("Dust", true, dust)], [item("Mop", false, dust)],
+      ]
+    )
+    #expect(!"\(history.value)".contains("Wipe") && !history.contains(mop))
+  }
+
+  // Two of a missed turn's tasks can have the same text, and what is checked off later goes to its own.
+  @Test func checksOffTheTaskThatIsMeant() throws {
+    let day = try #require(Day("2026-12-25"))
+    let (hall, stairs) = (UUID(), UUID())
+    func items(_ checked: UUID?) -> [ItemHistory.Item] {
+      [hall, stairs].map { .init(text: "Sweep", isChecked: $0 == checked, task: $0) }
+    }
+    var history = ItemHistory()
+    history.add(.missed(day), items(nil))
+    history.check([.init(text: "Sweep", isChecked: true, task: stairs)], onMissed: day)
+    #expect(history.turns.map(\.items) == [items(stairs)])
+  }
+
   @Test func takesOutATurnThatWasDone() throws {
     let day = try #require(Day("2026-12-25"))
     var history = ItemHistory()

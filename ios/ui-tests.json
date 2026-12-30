@@ -39,8 +39,10 @@
       "ios/Honeydo/TaskRows.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/DeletionQuestion.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Entries.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/Erasing.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/HeldTask.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/SkipQuestion.swift",
+      "shared/Sources/HoneydoSync/Erasure.swift",
       "shared/Sources/HoneydoSync/Turn.swift"
     ],
     "DueTests": [

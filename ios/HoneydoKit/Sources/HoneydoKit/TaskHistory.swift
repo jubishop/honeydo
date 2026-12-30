@@ -77,13 +77,22 @@ extension Household {
       turned = whole
     }
     let record = turned.record
-    guard let written = record.itemHistory, let history = turned.itemHistory(at: time) else {
+    guard let written = turned.writtenHistory, let history = turned.itemHistory(at: time) else {
       return
     }
     let added = history.countChecked - written.countChecked
-    guard added > 0 else { return }
+    if added > 0 { write(history, of: record, adding: added, in: &edit) }
+  }
+
+  // Writes a history only just later than the one that the record holds, by how many checks it adds to that.
+  func write(
+    _ history: ItemHistory,
+    of record: SyncRecord,
+    adding count: Int,
+    in edit: inout RecordEdit
+  ) {
     let last = record.fields[.itemHistory]?.clock ?? edit.zero
-    let clock = SyncClock(time: last.time, counter: last.counter + added, phone: edit.phone)
+    let clock = SyncClock(time: last.time, counter: last.counter + count, phone: edit.phone)
     edit.write(.task, record.id, [.itemHistory: history.value], clock: clock)
   }
 }

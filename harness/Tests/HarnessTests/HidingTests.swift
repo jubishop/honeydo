@@ -80,6 +80,9 @@ struct HidingTests {
         }
         let order = isLastFirst ? [other, ben, ann] : [ann, ben, other]
         for _ in 0..<2 {
+          // A phone may take a task out of a project that is hidden from it as its sync ends, which the next one
+          // sends.
+          _ = try await server.settle(order[0], order[1], order[2])
           #expect(try await server.settle(order[0], order[1], order[2]) == [])
           for phone in order { try phone.household.settleProjects() }
         }

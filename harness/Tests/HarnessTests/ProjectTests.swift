@@ -95,6 +95,8 @@ private func settle(
   sourceLocation: SourceLocation = #_sourceLocation
 ) async throws {
   for _ in 0..<2 {
+    // What a phone settles as its sync ends goes with the next one.
+    _ = try await server.settle(phones[0], phones[1], phones[2])
     #expect(
       try await server.settle(phones[0], phones[1], phones[2]) == [],
       sourceLocation: sourceLocation

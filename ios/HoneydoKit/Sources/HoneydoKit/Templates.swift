@@ -42,9 +42,7 @@ extension Household {
     // to do and of this template. One that was done or skipped may have made it by the same check-off on another
     // phone, so whoever ended it since did so for good.
     let isToDo = record.isToDo
-    while let next = try edit.fetch(.task, record.nextEntryID),
-      next.isTakenBack || isToDo && !(next.isToDo && next.id(.template) == template.id)
-    {
+    while try isSpent(record, isToDo: isToDo, on: template, in: edit) {
       let timesPutBack = FieldValue.integer(record.timesPutBack + 1)
       edit.write(.task, record.id, [.timesPutBack: timesPutBack])
       record.fields[.timesPutBack] = SyncField(timesPutBack, clock: edit.clock)
@@ -65,6 +63,20 @@ extension Household {
     edit.write(.task, record.id, [.scheduled: .integer(record.timesPutBack)])
   }
 
+  // Whether the entry that a task's count calls for is there already and can't be its next one, or was made and has
+  // been erased since, whose ID nothing can use again.
+  private func isSpent(
+    _ record: SyncRecord,
+    isToDo: Bool,
+    on template: HeldTask,
+    in edit: RecordEdit
+  ) throws -> Bool {
+    guard let next = try edit.fetch(.task, record.nextEntryID) else {
+      return isToDo && record.integer(.scheduled).map { $0 >= record.timesPutBack } ?? false
+    }
+    return next.isTakenBack || isToDo && !(next.isToDo && next.id(.template) == template.id)
+  }
+
   // Copies a task or template, with the tasks of a project, to another record. `values` are what it holds in
   // place of the dates and the rest. Without a clock, it replaces all that the record held.
   private func copy(
@@ -81,9 +93,14 @@ extension Household {
       clock: clock,
       in: &edit
     )
+    let last = clock == nil ? try fetchEither(copy.id, in: edit.db) : nil
     var copies: Set<UUID> = []
     for task in held.tasks {
-      let id = copy.copyID(of: task.id)
+      var id = copy.copyID(of: task.id)
+      if let made = last?.record.fields[.title]?.clock, try edit.fetch(copy.type, id) == nil {
+        // It may have had one that was erased since, whose ID nothing can use again.
+        id = RecordID.derived(key: "copy:\(copy.id):\(task.id):\(made)")
+      }
       copies.insert(id)
       let place: [FieldName: FieldValue] = [
         .project: .id(copy.id), .position: task.value(.position),
@@ -96,8 +113,7 @@ extension Household {
         in: &edit
       )
     }
-    guard clock == nil, let last = try fetchEither(copy.id, in: edit.db) else { return }
-    for task in last.tasks where !copies.contains(task.id) {
+    for task in last?.tasks ?? [] where !copies.contains(task.id) {
       edit.write(task, [.deleted: .bool(true)])
     }
   }

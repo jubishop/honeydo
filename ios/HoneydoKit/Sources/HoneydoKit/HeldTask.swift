@@ -14,11 +14,13 @@ struct HeldTask: Hashable, Sendable {
   let tasks: [SyncRecord]
   // Those of them that were deleted, for as long as they can be put back.
   let deletedTasks: [SyncRecord]
+  // For a project that is gone, those that went with it, which show nowhere until it is back.
+  private let goneTasks: [SyncRecord]
 
   init(_ record: SyncRecord, in project: SyncRecord? = nil) {
     self.record = record
     self.project = project
-    (tasks, deletedTasks) = ([], [])
+    (tasks, deletedTasks, goneTasks) = ([], [], [])
   }
 
   // `named` are the tasks that name the project.
@@ -31,12 +33,16 @@ struct HeldTask: Hashable, Sendable {
     self.project = nil
     self.tasks = tasks.filter { !$0.isDeleted }
     deletedTasks = tasks.filter { DeletedTask.canRestore($0, in: project, at: now) }
+    let along = project.tasksDeletedAlong
+    goneTasks = named.filter {
+      along.contains($0.id) && $0.home(in: project.undeleted, for: person) == .project
+    }
   }
 
   var id: UUID { record.id }
 
   // Every task that a project has or may have again.
-  var allTasks: [SyncRecord] { tasks + deletedTasks }
+  var allTasks: [SyncRecord] { tasks + deletedTasks + goneTasks }
 
   // Whose list it is on, which for a task in a project is the project's.
   var list: Person? { (project ?? record).id(.list).flatMap(Person.init(id:)) }
@@ -118,6 +124,13 @@ struct HeldTask: Hashable, Sendable {
 }
 
 extension SyncRecord {
+  // The record as it is once someone puts it back.
+  var undeleted: SyncRecord {
+    var record = self
+    record.fields[.deleted] = nil
+    return record
+  }
+
   // Whether what completed it, and nothing has put back since, came at one of these times.
   fileprivate func wasCompleted(in times: Range<Int>) -> Bool {
     guard integer(.completedAt) != nil, let time = fields[.completedAt]?.clock.time else {

@@ -185,9 +185,6 @@ extension SyncRecord {
   // The copy of a project's task in a project or template that was made from it.
   public func copyID(of task: UUID) -> UUID { RecordID.derived(key: "copy:\(id):\(task)") }
 
-  // Whether its pick has made the entry that its check-off calls for.
-  public var hasScheduled: Bool { integer(.scheduled) == timesPutBack }
-
   // Whether nobody has changed what a template made since it did, other than its place and who may see it.
   public var isAsMade: Bool {
     let others: Set<FieldName> = [

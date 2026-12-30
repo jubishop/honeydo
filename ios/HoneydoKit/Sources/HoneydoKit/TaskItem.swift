@@ -227,14 +227,13 @@ public struct DeletedTask: Identifiable, Hashable, Sendable {
   // The task that a record holds, or nil for one that isn't deleted, that nobody can put back any more, or
   // that the phone doesn't have all of.
   init?(_ held: HeldTask, holding photos: Set<String>, at now: Date, in calendar: Calendar) {
-    var record = held.record
+    let record = held.record
     guard Self.canRestore(record, in: held.project, at: now),
       let deletion = record.fields[.deleted]?.clock
     else {
       return nil
     }
-    record.fields[.deleted] = nil
-    let restored = HeldTask(record, in: held.project)
+    let restored = HeldTask(record.undeleted, in: held.project)
     guard let task = TaskItem(restored, holding: photos, at: now, in: calendar) else { return nil }
     self.task = task
     self.deletion = deletion

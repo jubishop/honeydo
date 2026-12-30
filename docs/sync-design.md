@@ -428,7 +428,7 @@ both makes the entry, as of the time it was completed, when `scheduled` isn't it
 
 **What is linked by picks** is private or visible as a whole. A record says who may see it
 by itself, so hiding one writes the marks of each other one, completed and deleted ones
-included.
+included, and of the tasks that a project has or that went with it.
 
 - **An entry that stays visible** while its template is hidden, since no pick links the
   two, gets `template: null`, before anything else is written. It is a task of its own
@@ -571,8 +571,8 @@ project's `list` and `private`, and in `assignedBy`, who assigned it.
 - **The project's own record decides** whose list its tasks are on and whether they
   are private. A phone that holds a task and its project, and finds that they differ,
   as when the other person moved the project meanwhile, shows the task as the project
-  is, and writes the copies again. That write turns off "Right now", so it notifies
-  nobody.
+  is, and writes the copies again, also of the tasks that went with a deleted project.
+  That write turns off "Right now", so it notifies nobody.
 - **Copies written again never show anyone more,** since no person asked for them. A
   task that its person hid isn't in a project that both see, so nothing makes it
   visible. And each such write is only just later than the copies it replaces, so it

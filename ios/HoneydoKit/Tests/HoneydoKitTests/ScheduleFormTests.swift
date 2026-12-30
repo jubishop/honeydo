@@ -420,6 +420,20 @@ struct ChainPrivacyTests {
     try household.setCompleted(household.task(kitchen).id, true)
   }
 
+  // The same with a project in place of the bathroom.
+  private func addProjectCircle(to household: Household) throws {
+    var draft = TaskDraft(list: .owner)
+    (draft.title, draft.isProject) = ("Garden", true)
+    try household.add(draft)
+    draft = TaskDraft(list: .owner)
+    (draft.title, draft.project) = ("Weed", try household.task("Garden").id)
+    try household.add(draft)
+    try household.add(kitchen)
+    try household.schedule("Garden", after: kitchen)
+    try household.pick(household.record(kitchen).templateID, for: household.template("Garden"))
+    try household.setCompleted(household.task(kitchen).id, true)
+  }
+
   @Test func hidingOneHidesAllThatPicksLinkItTo() throws {
     try withHousehold { household, _ in
       try addCircle(to: household)
@@ -565,6 +579,69 @@ struct ChainPrivacyTests {
       )
       // Each is only just later than what it replaced, so whatever anyone did since counts.
       #expect(visible.allSatisfy { $0.fields.values.allSatisfy { $0.clock < clock } })
+    }
+  }
+
+  // Neither a project that someone skipped nor its tasks show, but both can come back, and each says by itself
+  // who may see it. Alex hides the rest on this phone, or on another that hadn't heard of the project.
+  @Test(arguments: [false, true])
+  func hidesTheTasksOfAProjectThatIsGone(isElsewhere: Bool) throws {
+    try withHousehold { household, time in
+      try addProjectCircle(to: household)
+      let entry = try #require(try household.list(.owner).upcoming.first)
+      try household.skip(entry)
+      time.advance(by: hour)
+      if isElsewhere {
+        let clock = SyncClock(time: milliseconds(time.now), counter: 0, phone: UUID())
+        let mark = Person.owner.marking(true).mapValues { SyncField($0, clock: clock) }
+        let hidden = try records(household)
+          .filter { $0.isTemplate || $0.string(.title) == kitchen }
+        try household.store.receive(
+          hidden.map { SyncRecord(type: $0.type, id: $0.id, fields: mark) }
+        )
+        try household.settleChains()
+        try household.settleProjects()
+      } else {
+        try household.edit(kitchen) { $0.isPrivate = true }
+      }
+      @MainActor func gone() throws -> [SyncRecord] {
+        try records(household).filter { $0.id == entry.id || $0.projectID == entry.id }
+      }
+      #expect(try gone().count == 2 && gone().allSatisfy(\.isPrivate))
+      #expect(try household.store.read(household.unsettledProjects).isEmpty)
+
+      time.advance(by: hour)
+      try household.edit(kitchen) { $0.isPrivate = false }
+      #expect(try gone().allSatisfy { !$0.isPrivate })
+      try household.restore(entry.id)
+      let back = try #require(try household.list(.owner).upcoming.first { $0.id == entry.id })
+      #expect(back.tasks.map(\.title) == ["Weed"])
+    }
+  }
+
+  // Alex's other phone, which had heard of neither, added a task to a project that this one took back and then
+  // hid. The project comes back, and hides that task in the same edit.
+  @Test func aProjectThatComesBackHidesWhatWasAdded() throws {
+    try withHousehold { household, time in
+      try addProjectCircle(to: household)
+      let entry = try #require(try household.list(.owner).upcoming.first)
+      try household.setCompleted(household.list(.owner).completed[0].id, false)
+      time.advance(by: hour)
+      try household.edit(kitchen) { $0.isPrivate = true }
+      let clock = SyncClock(time: milliseconds(time.now) - 60_000, counter: 0, phone: UUID())
+      let added: [FieldName: FieldValue] = [
+        .title: .string("Prune"), .list: .id(Person.owner.id), .project: .id(entry.id),
+        .position: .string("9"),
+      ]
+      try household.store.receive([
+        SyncRecord(type: .task, id: UUID(), fields: added.mapValues { SyncField($0, clock: clock) })
+      ])
+      try household.settleProjects()
+      #expect(try household.store.read(household.unsettledProjects).isEmpty)
+      let back = try #require(try household.list(.owner).upcoming.first { $0.id == entry.id })
+      #expect(back.isPrivate && back.tasks.map(\.title) == ["Weed", "Prune"])
+      let tasks = try records(household).filter { $0.projectID == entry.id }
+      #expect(tasks.count == 2 && tasks.allSatisfy(\.isPrivate))
     }
   }
 

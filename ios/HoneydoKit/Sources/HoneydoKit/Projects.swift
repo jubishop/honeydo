@@ -155,20 +155,18 @@ extension Household {
     return try ids.compactMap(UUID.init(uuidString:))
       .filter { id in
         guard let project = try fetchEither(id, in: db) else { return false }
-        guard !project.record.isDeleted else {
-          return try project.record.isTakenBack && !wasAsMade(project.record, in: db)
-        }
-        return project.allTasks.contains { $0.differs(from: project.record) }
+        return try project.allTasks.contains { $0.differs(from: project.record) }
+          || changedProject(project.record, in: db) != nil
       }
   }
 
-  // Whether nobody has changed a project that is gone, or a task of it, since a template made it.
-  private func wasAsMade(_ project: SyncRecord, in db: Database) throws -> Bool {
-    guard let person = try Self.person(db) else { return true }
-    var record = project
-    record.fields[.deleted] = nil
-    let named = try RecordColumns.fetchAll(record.type, where: .project, is: record.id, in: db)
-    return HeldTask(project: record, of: named, for: person, at: now).isAsMade
+  // A project that was taken back though someone had changed a task of it since a template made it, as it is
+  // once it is back, or nil for any other.
+  private func changedProject(_ project: SyncRecord, in db: Database) throws -> HeldTask? {
+    guard project.isTakenBack, let person = try Self.person(db) else { return nil }
+    let named = try RecordColumns.fetchAll(project.type, where: .project, is: project.id, in: db)
+    let held = HeldTask(project: project.undeleted, of: named, for: person, at: now)
+    return held.isAsMade ? nil : held
   }
 
   // Gives those tasks the copies that their projects have, and brings back the projects that were taken in
@@ -178,13 +176,13 @@ extension Household {
   func settleProjects() throws {
     try store.edit(byPerson: false) { edit in
       for id in try unsettledProjects(in: edit.db) {
-        guard let project = try fetchEither(id, in: edit.db), let list = project.list else {
+        guard var project = try fetchEither(id, in: edit.db), let list = project.list else {
           continue
         }
-        guard !project.record.isDeleted else {
+        if let changed = try changedProject(project.record, in: edit.db) {
           let clock = edit.justAfter(project.record, writing: [.deleted])
           edit.write(project.record, [.deleted: .bool(false)], clock: clock)
-          continue
+          project = changed
         }
         let isPrivate = project.record.isPrivate
         let mover = project.record.assigner ?? list.id

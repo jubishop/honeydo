@@ -167,15 +167,6 @@ struct TemplateTests {
     #expect(task.nextEntryID != next)
   }
 
-  @Test func scheduledOnceForEachTimeItIsPutBack() {
-    var task = Self.record([.title: .string("Kitchen")])
-    #expect(!task.hasScheduled)
-    task.merge([.scheduled: SyncField(.integer(0), clock: Self.clock(1))])
-    #expect(task.hasScheduled)
-    task.merge([.timesPutBack: SyncField(.integer(1), clock: Self.clock(2))])
-    #expect(!task.hasScheduled)
-  }
-
   @Test func countsASkippedOneThatWasCheckedOffAsDone() {
     let gone: [FieldName: FieldValue] = [
       .deleted: .bool(true), .deletedBy: .id(Person.owner.id), .skipped: .bool(true),

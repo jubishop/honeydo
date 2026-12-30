@@ -681,6 +681,26 @@ struct ChainPrivacyTests {
     }
   }
 
+  // Sam's task keeps a skipped project from being hidden with the kitchen, which it then no longer schedules. So
+  // putting it back leaves the kitchen that skipping it made.
+  @Test func puttingBackLeavesWhatWasHiddenWithoutIt() throws {
+    try withHousehold { household, time in
+      try addProjectCircle(to: household)
+      let entry = try #require(try household.list(.owner).upcoming.first)
+      try household.receiveAssigned("Water", [.project: .id(entry.id)])
+      try household.skip(entry)
+      time.advance(by: hour)
+      try household.edit(kitchen) { $0.isPrivate = true }
+      time.advance(by: hour)
+      try household.restore(entry.id)
+      let upcoming = try household.list(.owner).upcoming
+      #expect(upcoming.filter(\.isPrivate).map(\.title) == [kitchen])
+      let back = try #require(upcoming.first { !$0.isPrivate })
+      #expect(back.id == entry.id && Set(back.tasks.map(\.title)) == ["Weed", "Water"])
+      #expect(upcoming.count == 2 && !back.hasNext)
+    }
+  }
+
   // Alex's other phone, which had heard of neither, added a task to a project that this one took back and then
   // hid. The project comes back, and hides that task in the same edit.
   @Test func aProjectThatComesBackHidesWhatWasAdded() throws {

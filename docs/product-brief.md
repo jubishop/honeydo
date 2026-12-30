@@ -501,7 +501,8 @@ For entries:
 - **Deleting the one in Completed** takes every one that was done along, which the
   question says, and putting it back brings them all back.
 - **Putting one back** from Completed takes away the entry that checking it off made,
-  unless someone did, skipped, or changed that since.
+  unless someone did, skipped, or changed that since, or hid it while this one had to
+  stay visible.
 - **A skipped one** is in Recently Deleted, which says "Skipped", and putting it back
   does the same. Its wait counts from the day it was skipped, or from its own date if
   that is still ahead. One that schedules nothing has no Skip.

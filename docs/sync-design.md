@@ -453,8 +453,9 @@ put back into it.
   the other person's list, or they assigned it or a task that a project has or that went
   with it, loses its pick instead. So does a deleted one like that when someone hides the
   rest, which it doesn't keep from being hidden. That write is only just later than the
-  pick, so that an entry that was taken back doesn't count as changed. Each settling
-  write, too, is only just later than what it replaces, as for a
+  pick, so that an entry that was taken back doesn't count as changed. Putting one like
+  that back leaves the hidden entry that it had made, since doing it again no longer makes
+  one. Each settling write, too, is only just later than what it replaces, as for a
   [project's copies](#projects--2026-12-28), and never shows anyone more.
 
 **Rejected:**

@@ -27,8 +27,9 @@ extension Household {
 
   // Brings back each such entry that was taken away, once the server has answered all that this phone sent. If it
   // kept the task, that calls for its next entry by itself. If someone did the task again after they put it back,
-  // the entry that this made stays instead, unless another phone that hadn't heard of it has brought back the one
-  // before. A phone that lacks the entry's template lacks the task only because the other person hid them all.
+  // the entry that this made stays instead. One that the routine went on from, though putting the task back was to
+  // take it away, is the only one to stay, as when another phone that hadn't heard of a later one has brought it
+  // back. A phone that lacks the entry's template lacks the task only because the other person hid them all.
   func settleNext() throws {
     guard try store.read(KeptNext.canSettle) else { return }
     try store.edit(byPerson: false) { edit in
@@ -39,13 +40,25 @@ extension Household {
         guard let last = made.last, try edit.fetch(.template, last.templateID) != nil else {
           continue
         }
-        if made.contains(where: { $0.bool(.takenBack) && !$0.isDeleted }) {
+        if made.dropLast().contains(where: { $0.wentOn && $0.bool(.takenBack) }) {
           try takeBack(last.id, in: &edit)
-        } else if last.isTakenBack {
-          countAsChanged(last, in: &edit)
+        } else if last.isTakenBack, !made.contains(where: \.wentOn) {
+          // It loses to whatever someone did since, and still counts as made. The other phone may bring back or make
+          // another before it hears of this, so this one looks again once it has sent it.
+          let clock = edit.justAfter(last, writing: [.deleted])
+          edit.write(last, [.deleted: .bool(false)], clock: clock)
+          try kept.save(in: edit.db)
         }
       }
     }
+  }
+}
+
+extension SyncRecord {
+  // Whether the routine goes on from an entry: it is still to do, or someone did or skipped it, even if putting
+  // back the one before it took it away since.
+  fileprivate var wentOn: Bool {
+    !isDeleted || integer(.completedAt) != nil || bool(.skipped)
   }
 }
 

@@ -487,6 +487,85 @@ struct ErasingTests {
     }
   }
 
+  // As above, but Ann's phone has yet to send that the bins are back, so his hears of it only after it has settled.
+  @Test func anErasedEntryDoneAgainSchedulesOnceThoughHeardLate() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addTurns("Trash", "Bins")
+      let trash = try ben.task("Trash").id
+      ben.time.set(10)
+      try ben.complete("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      ben.time.set(20)
+      try ben.household.setCompleted(trash, false)
+      #expect(await ben.sync() == .synced)
+      ann.time.set(30)
+      try ann.household.delete(trash)
+      try ann.erase("Trash")
+      ben.time.set(40)
+      try ben.complete("Trash")
+      for phone in [ann, ben] { #expect(await phone.sync() == .synced) }
+      try await converge([ann, ben, other], on: server)
+      for phone in [ann, ben, other] {
+        #expect(try phone.upcoming(.second) == ["Bins"] && phone.open(.second).isEmpty)
+      }
+    }
+  }
+
+  // The routine goes on from the bins that checking off the trash made first, as Ann skips them, or Ben had changed
+  // them. So no other bins come, though he puts the trash back and does it again, and may put that back too.
+  @Test(arguments: [false, true])
+  func anEntryThatWentOnIsTheOnlyOne(isSkipped: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addTurns("Trash", "Bins")
+      let trash = try ben.task("Trash").id
+      ben.time.set(10)
+      try ben.complete("Trash")
+      if !isSkipped { try ben.edit("Bins") { $0.note = "The blue one" } }
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(20)
+      try ann.household.delete(trash)
+      try ann.erase("Trash")
+      for (time, isDone) in [(30, false), (40, true), (50, false)].prefix(isSkipped ? 2 : 3) {
+        ben.time.set(time)
+        try ben.household.setCompleted(trash, isDone)
+      }
+      ann.time.set(60)
+      if isSkipped { try ann.skip("Bins") }
+      try await converge([ann, ben, other], on: server)
+      for phone in [ann, ben, other] {
+        #expect(try phone.upcoming(.second) == [isSkipped ? "Trash" : "Bins"])
+        #expect(try phone.open(.second).isEmpty)
+      }
+    }
+  }
+
+  // Both phones miss the bins at once, and each brings back those that it last knew of, before it hears of the other's.
+  @Test func bothPhonesBringBackOneEntry() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addTurns("Trash", "Bins")
+      let trash = try ben.task("Trash").id
+      ben.time.set(10)
+      try ben.complete("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      ben.time.set(20)
+      try ben.household.setCompleted(trash, false)
+      #expect(await ben.sync() == .synced)
+      ann.time.set(30)
+      try ann.household.delete(trash)
+      try ann.erase("Trash")
+      ben.time.set(40)
+      try ben.complete("Trash")
+      ben.time.set(50)
+      try ben.household.setCompleted(trash, false)
+      for phone in [ann, ben] { #expect(await phone.sync() == .synced) }
+      for phone in [ann, ben] { #expect(try phone.upcoming(.second) == ["Bins"]) }
+      try await converge([ann, ben, other], on: server)
+      for phone in [ann, ben, other] {
+        #expect(try phone.upcoming(.second) == ["Bins"] && phone.open(.second).isEmpty)
+      }
+    }
+  }
+
   // Ann does the trash and puts it back, not having heard that Ben hid it and the bins. Her phone loses the trash as
   // it does one that is gone, but he still has it to do, so the bins that she took back stay away.
   @Test(arguments: [false, true])

@@ -822,18 +822,23 @@ entry before it is gone for good puts that one back, which
 [takes the next one away](#templates-and-entries--2026-12-29). The server refuses the put
 back and takes the rest, and nothing is left to make another.
 
-- **The phone that hears of both** brings the next entry back, by having it count as
-  changed, as for [one without its pick](#templates-and-entries--2026-12-29). It is
-  whichever syncs last: the one that permanently deleted the entry before, or the one that
-  put that back. Each keeps the ID of that entry in its `keptNext` table until a sync ends
-  with nothing left to send, by when the server has answered.
+- **The phone that hears of both** brings the next entry back, by a `deleted: false` only
+  just later than what took it away. It is whichever syncs last: the one that permanently
+  deleted the entry before, or the one that put that back. Each keeps the ID of that entry in
+  its `keptNext` table until a sync ends with nothing left to send, by when the server has
+  answered.
 - **It does nothing** if the server kept the entry before, which then calls for its next one
   by itself, or if someone did that again after they put it back, since what this made
   stays. Nor does it while it lacks the next entry's template, since the other person then
   [hid them all](#templates-and-entries--2026-12-29), and can have the entry before still.
-- **When someone does the entry before again** without having heard that it is gone, and that
-  the other phone brought its next one back, there are two. Their phone keeps the ID then
-  too, and takes the later one away, unless someone changed that.
+- **When someone does the entry before again** without having heard that it is gone, that
+  makes another next one, beside the one that the other phone brings back. If they put it
+  back once more, each phone can bring back a different one. So the phone that did it again
+  keeps the ID too, and one that brought an entry back looks again once it has sent that.
+  Whichever hears of both takes the later one away, unless someone changed that. For this,
+  what was brought back still counts as made.
+- **If the routine went on from the first one,** as when the other person did, skipped, or
+  changed it, no other comes back beside it.
 - **A put back that comes after the 37 days** fares the same, since its phone keeps the ID
   as long.
 - **A next entry that is still [owed](#templates-and-entries--2026-12-29)** is made by the
@@ -842,7 +847,10 @@ back and takes the rest, and nothing is left to make another.
 
 **Accepted:** neither phone can tell when someone put the entry back and then ended the
 routine, as by deleting it, before the other's permanent deletion. The next one then comes
-back too, and they can delete that.
+back too, and they can delete that. Nor does a phone look again when it had nothing to bring
+back. If someone then does, skips, or changes the next entry while the other person, who
+hasn't heard, does the entry before again, the routine goes on from both, as it does when
+nobody permanently deleted anything.
 
 **Rejected:**
 

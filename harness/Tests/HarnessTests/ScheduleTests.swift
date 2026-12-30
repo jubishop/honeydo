@@ -279,11 +279,53 @@ struct ScheduleTests {
       }
       ben.time.set(40)
       try ben.household.restore(kitchen)
+      // The server reminds of no time from before this.
+      let back = try ben.records().first { $0.id == kitchen }?.fields[.deleted]
+      #expect(back?.value == .bool(false))
+      #expect(back?.clock.time == milliseconds(PhoneTime.start) + 40_000)
       try await converge([ben, ann, other], on: server)
       for phone in [ann, ben, other] {
         let entries = try phone.list(of: .second).upcoming
         #expect(entries.map(\.id) == [kitchen])
         #expect(entries.first?.tasks.map(\.title) == ["Dishes", "Mop"])
+      }
+    }
+  }
+
+  // Both people put the bathroom back, Ben twice, and Ann then skips it, so Ben's phone makes the kitchen after it by a
+  // higher count than either had. That isn't putting it back, so it stays skipped, though Ben's other phone, which has
+  // heard of none of this, puts back the kitchen that it came of.
+  @Test func makingWhatASkipLacksLeavesItSkipped() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addCircle(on: .second)
+      try ben.delete("Bathroom")
+      ben.time.set(10)
+      let kitchen = try ben.task("Kitchen").id
+      try ben.complete("Kitchen")
+      let bathroom = try ben.task("Bathroom").id
+      #expect(try await server.settle(ben, ann, other) == [])
+      ben.time.set(11)
+      try ben.complete("Bathroom")
+      #expect(try await server.settle(ben, ann) == [])
+      for (index, isCompleted) in [false, true, false].enumerated() {
+        ben.time.set(12 + index)
+        try ben.household.setCompleted(bathroom, isCompleted)
+      }
+      ann.time.set(20)
+      try ann.household.setCompleted(bathroom, false)
+      ann.time.set(21)
+      try ann.skip("Bathroom")
+      ben.time.set(30)
+      #expect(try await server.settle(ann, ben) == [])
+      try ben.household.makeOwedEntries()
+      other.time.set(40)
+      try other.household.setCompleted(kitchen, false)
+      try await converge([other, ben, ann], on: server)
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second) == ["Kitchen"])
+        #expect(try phone.upcoming(.second) == ["Kitchen"])
+        let gone = try phone.list(of: .second).deleted.first { $0.id == bathroom }
+        #expect(gone?.isSkipped == true && gone?.deletedBy == .owner)
       }
     }
   }

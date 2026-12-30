@@ -23,7 +23,8 @@ extension Household {
     let record = held.record
     var values: [FieldName: FieldValue] = [:]
     if record.integer(.completedAt) != nil { values[.completedAt] = .null }
-    if record.deleted { values[.deleted] = .bool(false) }
+    // Also when another phone had brought it back unheard, since the server reminds of no time from before this write.
+    if record.deleted || record.isSkipped { values[.deleted] = .bool(false) }
     if record.isSkipped || record.pick != nil || record.integer(.scheduled) != nil {
       values[.timesPutBack] = .integer(record.timesPutBack + 1)
       if try takeBack(record.nextEntryID, in: &edit) {

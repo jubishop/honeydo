@@ -454,7 +454,8 @@ template, and otherwise raises the count to the first with no entry like that. O
 made, which `scheduled` tells, and that the phone lacks was
 [erased](#permanently-deleting-a-task--2026-12-30), so the count passes it too. Making what
 a check-off was left without passes over only those that were taken back, since any other
-can be what the same check-off made on another phone.
+can be what the same check-off made on another phone. For a skip, that count is only just
+later than the one it replaces, so it doesn't count as putting the entry back.
 
 **What is linked by picks** is private or visible as a whole. A record says who may see it
 by itself, so hiding one writes the marks of each other one, completed and deleted ones
@@ -658,10 +659,12 @@ project is [gone for good](#permanently-deleting-a-task--2026-12-30).
 as if they had been added in turn.
 
 **Deleting a project** writes `deletedTasks`, the IDs of the tasks in it, beside
-`deleted`, and nothing on the tasks. It counts only while it has the same clock. So one
-write takes the project and all its tasks, and one brings them back. A task that the
-other person moved out meanwhile stays where they put it, and one that they added or
-moved in meanwhile comes onto the list. Put back, the project has that one too.
+`deleted`, and nothing on the tasks. It counts only while it has the same clock, or on
+[one that was skipped](#templates-and-entries--2026-12-29), a clock no earlier than the
+skip's. So one write takes the project and all its tasks, and one brings them back. A
+task that the other person moved out meanwhile stays where they put it, and one that
+they added or moved in meanwhile comes onto the list. Put back, the project has that one
+too.
 
 **Turns of a repeating project** are those of a
 [repeating task](#repeating-tasks--2026-12-26), whose checks are the `completedAt` of

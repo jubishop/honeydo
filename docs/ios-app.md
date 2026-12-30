@@ -478,18 +478,15 @@ swift test --package-path ios/HoneydoKit \
 
 In the Simulator, name the target and suite with `-only-testing`, such as
 `HoneydoKitTests/AppConfigurationTests`, `HoneydoAppTests`, or
-`HoneydoUITests/LaunchTests`, with `udid` set as in
-[run the Dev app](#run-the-dev-app). `-parallel-testing-enabled NO` runs UI
-tests on that Simulator, where you can watch them, rather than on a clone:
+`HoneydoUITests/LaunchTests`:
 
 ```sh
-env -u SDKROOT xcodebuild test -project ios/Honeydo.xcodeproj \
-  -scheme Honeydo -configuration Debug \
-  -destination "platform=iOS Simulator,id=$udid" \
-  -derivedDataPath ios/build/DerivedData \
-  -parallel-testing-enabled NO \
-  -only-testing:HoneydoUITests/LaunchTests
+bin/test-ios -only-testing:HoneydoUITests/LaunchTests
 ```
+
+It makes and deletes its own Simulator, on the second Mac when a lane there is
+free. See [focused runs](ios-app/README.md#focused-runs) for its other options,
+such as testing an older revision or repeating a test.
 
 UI tests launch Honeydo Dev with environment settings that only Dev reads:
 `HONEYDO_FRESH_DATA=1` empties its database first, as at first launch,

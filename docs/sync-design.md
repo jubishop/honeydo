@@ -417,7 +417,9 @@ visible.
 - **One that was skipped** and also completed counts as completed, so skipping it on one
   phone and checking it off on another is a check-off. Both make the same new entry.
 - **One that was taken back** counts as there again once it was changed since, as by the
-  other person, whose phone hadn't heard. Otherwise Recently Deleted leaves it out.
+  other person, whose phone hadn't heard. Otherwise Recently Deleted leaves it out. A
+  project's own record doesn't tell of a change to a task in it, so the next phone that
+  holds both brings the project back.
 
 **A check-off without the rest** comes from an older build, or from a notification's Done
 on a phone without the template. The next updated phone of the task's person that holds

@@ -39,7 +39,7 @@ extension TaskFormModel {
         draft.repeats = nil
         return
       }
-      giveDate()
+      followPick()
       if let rule = leftRules[newValue] {
         draft.repeats = rule
         // Dates chosen meanwhile are changes to the turn that the schedule gave.
@@ -54,11 +54,17 @@ extension TaskFormModel {
     }
   }
 
-  // A task that comes back by itself needs a date.
-  private func giveDate() {
-    guard draft.turn.date == nil, draft.picked == nil else { return }
-    hasDueDate = true
-    dueForRepeat = draft.due
+  // Gives a task that comes back by itself the date that it needs, and takes that away again once it schedules
+  // another.
+  private func followPick() {
+    if draft.picked == nil {
+      guard draft.turn.date == nil else { return }
+      hasDueDate = true
+      dueForRepeat = draft.due
+    } else if let due = dueForRepeat, draft.due == due {
+      draft.due = nil
+      dueForRepeat = nil
+    }
   }
 
   func dateRemoved() {
@@ -215,11 +221,6 @@ extension TaskFormModel {
   // Has it schedule another task, by the ID of that one's template, or itself for nil.
   public func pick(_ template: UUID?) {
     draft.picked = template
-    if template == nil {
-      if !isTemplate { giveDate() }
-    } else if let due = dueForRepeat, draft.due == due {
-      draft.due = nil
-      dueForRepeat = nil
-    }
+    followPick()
   }
 }

@@ -71,6 +71,11 @@ struct ScheduleFormTests {
       form.pick(nil)
       #expect(form.hasDueDate && form.repeatSummary == "Due 3 days after it's checked off.")
       form.pick(try choice(bathroom, in: form).id)
+      // A schedule needs it as well, and the pick that comes back with the rest doesn't.
+      form.repeats = .onSchedule
+      #expect(form.hasDueDate && form.picked == nil)
+      form.repeats = .afterDone
+      #expect(form.pickLabel == bathroom && !form.hasDueDate)
       form.save()
 
       // The other way around, in the bathroom's template.
@@ -275,6 +280,39 @@ struct ScheduleFormTests {
     }
   }
 
+  // Neither an item that is saved nor a new one, in a template or in a task of a project's.
+  @Test func nothingInATemplateIsCheckedOff() throws {
+    try withHousehold { household, _ in
+      try household.add(bathroom)
+      try household.edit(bathroom) { $0.checklist = [.init(text: "Sink")] }
+      var project = TaskDraft(list: .owner)
+      (project.title, project.isProject) = ("Garden", true)
+      try household.add(project)
+      try household.add(kitchen)
+      try household.add("Mop")
+      let model = opened(household)
+      try schedule(bathroom, after: household.task(kitchen), in: model)
+      try schedule("Garden", after: household.task("Mop"), in: model)
+      #expect(try form(of: household.task(bathroom), in: model).canCheck)
+
+      let form = try form(of: household.template(bathroom), in: model)
+      form.setText(inRow: try #require(form.addItem()), to: "Tub")
+      #expect(!form.canCheck)
+      for item in form.checklist {
+        form.setChecked(item, true)
+        #expect(!form.isChecked(item) && form.failure == nil)
+      }
+      form.save()
+      let items = try household.template(bathroom).checklist
+      #expect(items.map(\.text) == ["Sink", "Tub"] && !items.contains(where: { $0.isChecked }))
+
+      model.timeChanged()
+      model.open(try household.template("Garden"))
+      model.add()
+      #expect(model.form?.canCheck == false)
+    }
+  }
+
   @Test func opensWhatIsLinkedInItsPlace() throws {
     try withHousehold { household, _ in
       try household.receiveSams(bathroom)
@@ -466,6 +504,14 @@ struct ChainPrivacyTests {
       )
       form.pick(nil)
       #expect(form.canSave && form.scheduleWarning == nil)
+
+      // It isn't hidden along with a task that is on the list already, either.
+      try household.add(kitchen)
+      let other = try self.form(of: household.task(kitchen), in: household)
+      other.repeats = .afterDone
+      other.pick(try household.record(bathroom).templateID)
+      other.draft.isPrivate = true
+      #expect(!other.canSave && other.scheduleWarning != nil && other.linkedPrivacy == nil)
     }
   }
 

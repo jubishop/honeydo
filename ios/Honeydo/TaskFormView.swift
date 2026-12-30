@@ -8,7 +8,7 @@ struct TaskFormView: View {
   @State private var skipQuestion: SkipQuestion?
   // The picker that shows beneath its row, if any.
   @State private var openPicker: FormPicker?
-  // The history, while it covers the form.
+  // The history, or the list to pick from, while it covers the form.
   @State private var path = NavigationPath()
   @FocusState private var editsTitle: Bool
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -19,7 +19,7 @@ struct TaskFormView: View {
   }
 
   private func form(_ scroll: ScrollViewProxy) -> some View {
-    // Editing ends before the history opens, so nothing brings the keyboard back as it closes.
+    // Editing ends before either opens, so nothing brings the keyboard back as it closes.
     NavigationStack(
       path: Binding(
         get: { path },

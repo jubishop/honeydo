@@ -77,8 +77,13 @@ extension Household {
     where held.map({ $0.record.value(field) != .null }) ?? false {
       values[field] = .null
     }
-    // It is no entry there, and may come to show to someone who can't see its template.
-    if held?.record.id(.template) != nil { values[.template] = .null }
+    // It is no entry there, and may come to show to someone who can't see its template. The task that a template
+    // was made from names none.
+    if let record = held?.record,
+      try record.id(.template) != nil || fetchTemplate(record.templateID, in: edit.db) != nil
+    {
+      values[.template] = .null
+    }
     let isPrivate = project.record.isPrivate
     if held?.record.id(.list) != list.id {
       values[.list] = .id(list.id)
@@ -138,7 +143,7 @@ extension Household {
   }
 
   // The projects with tasks whose copies differ, as when one person adds a task while the other moves the
-  // project.
+  // project, and those that were taken back while someone changed a task of theirs.
   func unsettledProjects(in db: Database) throws -> [UUID] {
     let ids = try String.fetchAll(
       db,
@@ -149,20 +154,36 @@ extension Household {
     )
     return try ids.compactMap(UUID.init(uuidString:))
       .filter { id in
-        guard let project = try fetchEither(id, in: db), !project.record.isDeleted else {
-          return false
+        guard let project = try fetchEither(id, in: db) else { return false }
+        guard !project.record.isDeleted else {
+          return try project.record.isTakenBack && !wasAsMade(project.record, in: db)
         }
         return project.allTasks.contains { $0.differs(from: project.record) }
       }
   }
 
-  // Gives those tasks the copies that their projects have. No person asked for that, so each write is only
-  // just later than the copy that it replaces. It loses to any that someone made since and this phone hasn't
+  // Whether nobody has changed a project that is gone, or a task of it, since a template made it.
+  private func wasAsMade(_ project: SyncRecord, in db: Database) throws -> Bool {
+    guard let person = try Self.person(db) else { return true }
+    var record = project
+    record.fields[.deleted] = nil
+    let named = try RecordColumns.fetchAll(record.type, where: .project, is: record.id, in: db)
+    return HeldTask(project: record, of: named, for: person, at: now).isAsMade
+  }
+
+  // Gives those tasks the copies that their projects have, and brings back the projects that were taken in
+  // spite of a change, which their own records don't tell of. No person asked for that, so each write is only
+  // just later than the one that it replaces. It loses to any that someone made since and this phone hasn't
   // heard of, such as when they hid the project.
   func settleProjects() throws {
     try store.edit(byPerson: false) { edit in
       for id in try unsettledProjects(in: edit.db) {
         guard let project = try fetchEither(id, in: edit.db), let list = project.list else {
+          continue
+        }
+        guard !project.record.isDeleted else {
+          let clock = edit.justAfter(project.record, writing: [.deleted])
+          edit.write(project.record, [.deleted: .bool(false)], clock: clock)
           continue
         }
         let isPrivate = project.record.isPrivate

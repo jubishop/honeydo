@@ -775,6 +775,84 @@ struct EntryDeletionTests {
       #expect(record.value(.template) == .null && record.value(.repeats) == .null)
     }
   }
+
+  // The one that its template was made from, too, which is a task of its own once it is out again.
+  @Test func outOfAProjectATaskIsItsOwn() throws {
+    try withHousehold { household, _ in
+      try household.add(bathroom)
+      try household.add(kitchen)
+      try household.schedule(bathroom, after: kitchen)
+      var draft = TaskDraft(list: .owner)
+      (draft.title, draft.isProject) = ("Spring cleaning", true)
+      try household.add(draft)
+      let project = try household.task("Spring cleaning").id
+      let id = try household.task(bathroom).id
+      for place in [project, nil] {
+        let lists = try household.list(.owner)
+        let opened = try household.draft(of: #require(lists.task(id)))
+        var moved = opened
+        moved.project = place
+        try household.save(moved, over: opened, to: id)
+      }
+      let record = try #require(try household.records(.task)[id])
+      #expect(try record.templateID != household.template(bathroom).id)
+      #expect(try household.list(.owner).task(id)?.comesAgain == nil)
+
+      // One that is no entry has nothing to leave.
+      try household.edit(kitchen) { $0.project = project }
+      #expect(try household.record(kitchen).fields[.template] == nil)
+    }
+  }
+
+  // Someone who hadn't heard that the kitchen was put back changes what is in the project that came of it. The
+  // project's own record doesn't tell, so this phone brings it back.
+  @Test(arguments: ["done", "renamed", "added", "nothing"])
+  func aProjectStaysForAChangeToItsTasks(change: String) throws {
+    try withHousehold { household, time in
+      try household.add(kitchen)
+      var draft = TaskDraft(list: .owner)
+      (draft.title, draft.isProject) = ("Garden", true)
+      try household.add(draft)
+      let garden = try household.task("Garden").id
+      try household.add("Weed", in: garden)
+      try household.schedule("Garden", after: kitchen)
+      try household.delete(garden)
+      try household.check(kitchen)
+      let entry = try #require(try household.list(.owner).upcoming.first)
+      let weed = try #require(entry.tasks.first).id
+      try household.putBack(kitchen)
+      #expect(try household.store.read(household.unsettledProjects).isEmpty)
+
+      let clock = SyncClock(time: milliseconds(time.now) - 60_000, counter: 0, phone: UUID())
+      let (id, fields): (UUID, [FieldName: FieldValue]) =
+        switch change {
+        case "done": (weed, [.completedAt: .integer(clock.time)])
+        case "renamed": (weed, [.title: .string("Weed the beds")])
+        case "added":
+          (
+            UUID(),
+            [
+              .title: .string("Prune"), .list: .id(Person.owner.id), .project: .id(entry.id),
+              .position: .string("9"),
+            ]
+          )
+        // A drag is no change.
+        default: (weed, [.position: .string("9")])
+        }
+      try household.store.receive([
+        SyncRecord(type: .task, id: id, fields: fields.mapValues { SyncField($0, clock: clock) })
+      ])
+      let isBack = change != "nothing"
+      #expect(try household.store.read(household.unsettledProjects) == (isBack ? [entry.id] : []))
+      try household.settleProjects()
+      #expect(try household.store.read(household.unsettledProjects).isEmpty)
+      #expect(try household.open(.owner) == [kitchen])
+      #expect(try household.upcoming(.owner) == (isBack ? ["Garden"] : []))
+      let tasks = try household.list(.owner).upcoming.first?.tasks ?? []
+      #expect(tasks.count == (change == "added" ? 2 : isBack ? 1 : 0))
+      #expect(tasks.contains(where: { $0.isCompleted }) == (change == "done"))
+    }
+  }
 }
 
 // What a check-off does that comes from a phone which can't do the rest.

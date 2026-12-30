@@ -243,9 +243,9 @@ extension TaskFormModel {
         ? "\(otherName) assigned \(title) to you" : "\(title) is on \(otherName)'s list"
       return "This can't be private, since \(why)."
     }
-    guard let record = chains.held(ownID)?.record, record.isPrivate != isHidden, !isInProject else {
-      return nil
-    }
+    guard let record = chains.held(ownID)?.record, record.isPrivate != isHidden, !isInProject,
+      !hidesOneOfTwo
+    else { return nil }
     var titles: [String] = []
     for held in linked where !held.record.isDeleted {
       let title = held.record.string(.title)

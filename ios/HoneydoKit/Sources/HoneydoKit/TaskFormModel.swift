@@ -107,7 +107,7 @@ public final class TaskFormModel: Identifiable {
   public var isTemplate: Bool { draft.isTemplate }
 
   // Whether it goes into a template's project, and so is on no list.
-  private var isInTemplate: Bool {
+  var isInTemplate: Bool {
     guard let task else { return projects.contains { $0.id == draft.project && $0.isTemplate } }
     return task.isTemplate && task.project != nil
   }

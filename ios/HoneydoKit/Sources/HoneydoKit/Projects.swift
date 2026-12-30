@@ -23,12 +23,13 @@ extension SyncRecord {
       // The other person's own goes into the project that they hid, once their phone hears of it.
       return assigner != nil || id(.list) == person.id ? .list : .nowhere
     }
-    if project.isDeleted { return project.tasksDeletedAlong.contains(id) ? .nowhere : .list }
-    if isPrivate == project.isPrivate { return .project }
-    // A visible one of the same person's is hidden with it. One that they hid themselves, as while the other
-    // person put it into a project that both see, stays hidden, and so out of it.
+    // A visible one of the same person's is hidden with it. Any other stays out of a hidden project, even one that
+    // it was deleted along with, since the other person's phone hears of neither.
     let isOwn = assigner == nil && id(.list) == project.id(.list)
-    return project.isPrivate && isOwn ? .project : .list
+    if project.isPrivate, !isPrivate, !isOwn { return .list }
+    if project.isDeleted { return project.tasksDeletedAlong.contains(id) ? .nowhere : .list }
+    // One that its person hid, as while the other put it into a project that both see, stays hidden, and so out.
+    return isPrivate && !project.isPrivate ? .list : .project
   }
 }
 

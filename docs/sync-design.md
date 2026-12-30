@@ -790,8 +790,9 @@ use its ID again, but restoring a backup from before.
   that. It takes the task out only if they show the project while it still has the ID.
 - **Its project's entry** counts as changed by that removal, so putting back what made the
   entry doesn't take it.
-- **What it had scheduled** stays, as does its template while any entry, done and deleted
-  ones included, or any pick leads to that.
+- **What it had scheduled** [stays](#what-an-erased-entry-had-scheduled--2026-12-30), as
+  does its template while any entry, done and deleted ones included, or any pick leads to
+  that.
 
 **A task that is left over** from a project that is gone for good, as when one person added
 it while the other deleted the project, gets `project: null`. Without that, the phone of the
@@ -813,6 +814,51 @@ field of its own for the tasks that were removed, which each phone would have to
 everything for once; and having the server tell each person's phones what was permanently
 deleted, which would reach a hidden project's history too, but would change the shared sync
 code for a rare case that leaves only a title and its items.
+
+### What an erased entry had scheduled — 2026-12-30
+
+**Decision (agent):** The next entry comes once, though someone who hadn't heard that the
+entry before it is gone for good puts that one back, which
+[takes the next one away](#templates-and-entries--2026-12-29). The server refuses the put
+back and takes the rest, and nothing is left to make another.
+
+- **The phone that hears of both** brings the next entry back, by a `deleted: false` only
+  just later than what took it away. It is whichever syncs last: the one that permanently
+  deleted the entry before, or the one that put that back. Each keeps the ID of that entry in
+  its `keptNext` table until a sync ends with nothing left to send, by when the server has
+  answered.
+- **It does nothing** if the server kept the entry before, which then calls for its next one
+  by itself, or if someone did that again after they put it back, since what this made
+  stays. Nor does it while it lacks the next entry's template, since the other person then
+  [hid them all](#templates-and-entries--2026-12-29), and can have the entry before still.
+- **When someone does the entry before again** without having heard that it is gone, that
+  makes another next one, beside the one that the other phone brings back. If they put it
+  back once more, each phone can bring back a different one. So the phone that did it again
+  keeps the ID too, and one that brought an entry back looks again once it has sent that.
+  Whichever hears of both takes the later one away, unless someone changed that. For this,
+  what was brought back still counts as made.
+- **If the routine went on from the first one,** as when the other person did, skipped, or
+  changed it or a task of it, no other comes back beside it.
+- **A put back that comes after the 37 days** fares the same, since its phone keeps the ID
+  as long.
+- **A next entry that is still [owed](#templates-and-entries--2026-12-29)** is made by the
+  phone that permanently deletes the entry before it, whosever list that is on. Its ID is
+  the one that any other phone would give it.
+
+**Accepted:** neither phone can tell when someone put the entry back and then ended the
+routine, as by deleting it, before the other's permanent deletion. The next one then comes
+back too, and they can delete that. Nor does a phone look again when it had nothing to bring
+back. If someone then does, skips, or changes the next entry while the other person, who
+hasn't heard, does the entry before again, the routine goes on from both, as it does when
+nobody permanently deleted anything. The same goes if they then permanently delete the next
+entry that this made, though the routine goes on, since nothing is left to tell so.
+
+**Rejected:**
+
+- **Having the next entry count as changed at once,** as the entry before it is permanently
+  deleted. If the server keeps that one, or someone had done it again, there would be two
+  next entries, and the routine would go around twice from then on.
+- **Having the server refuse to take the next entry away,** since it checks a record alone.
 
 ## What each phone receives — 2026-12-25
 
@@ -875,6 +921,7 @@ told it is done. One that is deleted waits in
 | Edited on a phone that syncs only once it is gone for good | Gone |
 | Put back while the other person permanently deletes it | Back, for both, if that reached the server first, and otherwise gone from every phone |
 | Edited or completed while the other person deletes and then permanently deletes it | Gone |
+| An entry put back while the other person permanently deletes it | As for any task. If it is gone, one next entry [stays](#what-an-erased-entry-had-scheduled--2026-12-30), even if someone did it again after putting it back |
 | Finished again, as a repeating project, while the other person permanently deletes a task of it | Done. No turn of its history lists the task |
 | Put back by one person while the other, who had put it back too, deletes it again | Whichever was later |
 | Completed by both people | Completed at the later time, by whoever that was. The assigner is told, unless their own reached the server first |
@@ -1154,13 +1201,20 @@ In the transaction that gives the feeds new IDs, Honeydo's also:
 
 - **Records the time.** The server sends nothing due, assigned, or completed
   before it, since it may already have.
+- **Starts the time of each [unused template](#deleted-tasks--2026-12-26) over,** since
+  something may have used it after the backup.
 - **Drops every push token.** With a backup from before a phone
   [changed hands](#people-and-phones--2026-12-25), the server would otherwise
   send one person's private reminders to the other's phone.
 
+**For a week after it,** the server erases nothing by itself. Someone may have put a task
+back that the backup still has as deleted, over 37 days ago by now, and only the phones can
+tell the server. Once it erased the task, it would refuse their copies for good. A week is
+what a [put back](#deleted-tasks--2026-12-26) gets to reach the server anyway.
+
 **Then open the app on each phone,** which
-[registers its token](#push-tokens--2026-12-25) again. The accepted cost is that
-a phone gets no notification until then.
+[registers its token](#push-tokens--2026-12-25) again and sends what the backup lacks. The
+accepted cost is that a phone gets no notification until then.
 
 ## Requests — 2026-12-25
 

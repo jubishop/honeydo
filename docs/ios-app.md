@@ -328,6 +328,8 @@ and its entries hold and what each action writes. The shared package's `Pick` an
   no work while there are no templates.
 - **`Templates.swift`** makes a template from a task and an entry from a template, and
   `Entries.swift` completes, skips, deletes, and puts back entries.
+- **`KeptNext.swift`** keeps the next entry of one that is gone for good, though someone put
+  that back meanwhile, as each sync ends.
 - **`ChainPrivacy.swift`** hides and shows all that picks link. `AppModel` settles what
   two phones' edits left partly hidden, and makes the entry that a check-off or skip was
   left without, whenever the database gets either.

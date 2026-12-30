@@ -157,16 +157,14 @@ extension Household {
   // Takes the pick from one that can't be hidden with the rest. The write is only just later than the pick, since
   // an entry that was taken back comes back once someone changes it. As this one makes no other from now on, the
   // entry that it made stays when someone puts this one back, even on a phone that hasn't heard of this. For
-  // that, it counts as changed, by a write that says nothing new and loses to whatever people do to it.
+  // that, it counts as changed.
   private func unpick(_ held: HeldTask, in chains: Chains, in edit: inout RecordEdit) {
     let clock = edit.justAfter(held.record, writing: [.repeats])
     edit.write(held.record, [.repeats: .null], clock: clock)
     // Someone can yet put it back, or a task of it, if they deleted that.
-    guard let next = chains.entries[held.record.nextEntryID]?.record, !next.isTakenBack,
-      next.isAsMade
+    guard let next = chains.entries[held.record.nextEntryID]?.record, !next.isTakenBack
     else { return }
-    let afterMaking = SyncClock(time: 1, counter: 0, phone: edit.phone)
-    edit.write(next, [.timesPutBack: .integer(0)], clock: afterMaking)
+    countAsChanged(next, in: &edit)
   }
 
   // What two phones' edits left partly visible, or nil when nothing did.

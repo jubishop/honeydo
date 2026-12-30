@@ -375,6 +375,78 @@ struct ScheduleTests {
     }
   }
 
+  // Ben's trash schedules his kitchen project, in which Ann put the dishes, and into whose template she puts the
+  // mopping. She hears of either in the next entry as she did of the first dishes.
+  @Test func aTaskInAProjectsNextEntryTellsItsAssigner() async throws {
+    try await withNotifiedPhones { run in
+      let (ann, ben) = (run.ann, run.ben)
+      try await NotificationTests.assignInAProject(by: ann, to: ben, on: run.server) {
+        $0.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      ben.time.set(20)
+      try ben.add("Trash", to: .second)
+      try ben.schedule("Kitchen", after: "Trash")
+      #expect(try await run.server.settle(ben, ann) == [])
+      let template = try ann.template("Kitchen").id
+      ann.time.set(25)
+      try ann.add("Mop", to: .second) { draft in
+        draft.project = template
+        draft.notifyWhenDone = true
+      }
+      #expect(try await run.server.settle(ann, ben) == [])
+      for phone in [ann, ben] {
+        #expect(try phone.template("Kitchen").tasks.map(\.assignedBy) == [.owner, .owner])
+      }
+      ben.time.set(30)
+      try ben.complete("Dishes")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [NotificationTests.done])
+
+      ben.time.set(40)
+      try ben.complete("Kitchen")
+      try ben.complete("Trash")
+      #expect(try await run.server.settle(ben, ann) == [])
+      #expect(try await run.heard() == [])
+      run.clock.advance(by: .seconds(4 * dayLength))
+      ben.time.set(4 * dayLength + 40)
+      let entry = try #require(
+        try ben.list(of: .second).open.first { $0.title == "Kitchen" }
+      )
+      #expect(entry.tasks.map(\.title) == ["Dishes", "Mop"])
+      for task in entry.tasks {
+        #expect(task.assignedBy == .owner)
+        try ben.household.setCompleted(task.id, true)
+        #expect(try await run.server.settle(ben, ann) == [])
+        #expect(try await run.heard() == [NotificationTests.done], "\(task.title)")
+      }
+    }
+  }
+
+  // Ben's own dishes in a project that Ann assigned him.
+  @Test func anOwnTaskInAProjectsNextEntryStaysOnesOwn() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Kitchen", to: .second) { $0.isProject = true }
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(10)
+      let kitchen = try ben.task("Kitchen").id
+      try ben.add("Dishes", to: .second) { $0.project = kitchen }
+      try ben.add("Trash", to: .second)
+      try ben.schedule("Kitchen", after: "Trash")
+      let template = try ben.template("Kitchen")
+      ben.time.set(20)
+      try ben.complete("Trash")
+      #expect(try await server.settle(ben, ann, other) == [])
+      let entries = try [ann, ben, other].flatMap { try $0.list(of: .second).upcoming }
+      #expect(entries.count == 3)
+      for project in [template] + entries {
+        #expect(project.title == "Kitchen" && project.assignedBy == .owner)
+        #expect(project.tasks.map(\.title) == ["Dishes"])
+        #expect(project.tasks.map(\.assignedBy) == [nil])
+      }
+    }
+  }
+
   // Syncs these phones until each has what they settle by themselves, as the app does whenever one hears of
   // something.
   private func settle(
@@ -428,12 +500,18 @@ extension TestPhone {
     for title in ["Bathroom", "Kitchen"] {
       try add(title, to: list, isPrivate: isPrivate) { $0.notifyWhenDone = true }
     }
-    func templateID(_ title: String) throws -> UUID {
-      let id = try task(title).id
-      return try #require(try records().first { $0.id == id }).templateID
-    }
-    try pick(templateID("Bathroom"), for: task("Kitchen"))
+    try schedule("Bathroom", after: "Kitchen")
     try pick(templateID("Kitchen"), for: template("Bathroom"))
+  }
+
+  // Has checking off one task on a list schedule another.
+  fileprivate func schedule(_ picked: String, after title: String) throws {
+    try pick(templateID(picked), for: task(title))
+  }
+
+  private func templateID(_ title: String) throws -> UUID {
+    let id = try task(title).id
+    return try #require(try records().first { $0.id == id }).templateID
   }
 
   // Has checking a task off schedule another, by the ID of its template, as the form does.

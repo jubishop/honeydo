@@ -10,7 +10,7 @@ extension Chains {
   // Whether a person can hide one: only on their own list, and not when the other person assigned it, or a
   // task in it, to them.
   func canHide(_ held: HeldTask, _ person: Person) -> Bool {
-    held.list == person && ([held.record] + held.tasks).allSatisfy { $0.assigner == nil }
+    held.list == person && held.assigned == nil
   }
 
   // What hiding or showing an entry or template takes along. A pick between a private one and a visible one
@@ -113,6 +113,11 @@ extension Chains {
       return !willBePrivate(entry) && willBePrivate(template)
     }
   }
+}
+
+extension HeldTask {
+  // What of it someone assigned to the person whose list it is on: itself, or the first such task in it.
+  var assigned: SyncRecord? { ([record] + tasks).first { $0.assigner != nil } }
 }
 
 extension SyncRecord {

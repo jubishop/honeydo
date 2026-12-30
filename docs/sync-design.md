@@ -377,7 +377,9 @@ other than `notifyNow`, and `deleted` and `deletedBy` for a project's tasks.
 - **A type of its own** keeps it off a list on builds from before it, which skip a type
   they don't know, and keeps the server from scheduling anything for it.
 - **A project's template** has a `template` for each task in it, whose `project` names
-  it, as a project's tasks name that.
+  it, as a project's tasks name that. Each has the project's `list` and marks but its
+  task's own `assignedBy`, and so does each task of an entry. Builds up to 1.0.1 (15)
+  wrote the project's there, and what they made stays as it is.
 
 **IDs** follow from what each is made from, so two phones apart make one of each:
 

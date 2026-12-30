@@ -68,11 +68,10 @@ extension Household {
     clock: SyncClock?,
     in edit: inout RecordEdit
   ) throws {
-    let belonging = held.record.belonging
     try self.copy(
       held.record,
       to: copy,
-      with: belonging.merging(values) { $1 },
+      with: held.record.belonging.merging(values) { $1 },
       clock: clock,
       in: &edit
     )
@@ -86,7 +85,7 @@ extension Household {
       try self.copy(
         task,
         to: SyncRecord(type: copy.type, id: id),
-        with: belonging.merging(place) { $1 },
+        with: held.belonging(of: task).merging(place) { $1 },
         clock: clock,
         in: &edit
       )
@@ -172,4 +171,13 @@ extension SyncRecord {
 extension HeldTask {
   // Whether nobody has changed what a template made since it did, the tasks of a project included.
   var isAsMade: Bool { record.isAsMade && deletedTasks.isEmpty && tasks.allSatisfy(\.isAsMade) }
+
+  // Whose list a copy of a task in this project is on, who may see it, and who assigned the task itself. One that
+  // has yet to follow the project to another list is from whoever moved that, as it will be once a phone settles
+  // it.
+  fileprivate func belonging(of task: SyncRecord) -> [FieldName: FieldValue] {
+    var values = record.belonging
+    if task.id(.list) == record.id(.list) { values[.assignedBy] = task.belonging[.assignedBy] }
+    return values
+  }
 }

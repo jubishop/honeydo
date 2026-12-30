@@ -414,6 +414,42 @@ struct ScheduleTests {
     }
   }
 
+  // Whoever assigned the project, each task in it has its own assigner, or none.
+  @Test(arguments: [false, true])
+  func aProjectsTasksKeepWhoAssignedThem(isSams: Bool) throws {
+    try withHousehold { household, time in
+      if isSams {
+        try household.receiveAssigned("Garden", [.isProject: .bool(true)])
+      } else {
+        var draft = TaskDraft(list: .owner)
+        (draft.title, draft.isProject) = ("Garden", true)
+        try household.add(draft)
+      }
+      let garden = try household.task("Garden").id
+      try household.add("Weed", in: garden)
+      try household.receiveAssigned("Water", [.project: .id(garden)])
+      try household.add(kitchen)
+      try household.schedule("Garden", after: kitchen)
+      func assigners(_ project: TaskItem) -> [String: Person?] {
+        #expect(project.assignedBy == (isSams ? .second : nil))
+        return Dictionary(uniqueKeysWithValues: project.tasks.map { ($0.title, $0.assignedBy) })
+      }
+      #expect(try assigners(household.template("Garden")) == ["Weed": nil, "Water": .second])
+
+      // The template ends, and is made anew from what the project has by then.
+      try household.delete(household.task(kitchen).id)
+      #expect(try household.waiting().isEmpty)
+      time.advance(by: 3600)
+      try household.receiveAssigned("Prune", [.project: .id(garden)])
+      try household.add("Sweep")
+      try household.schedule("Garden", after: "Sweep")
+      let all: [String: Person?] = ["Weed": nil, "Water": .second, "Prune": .second]
+      #expect(try assigners(household.template("Garden")) == all)
+      try household.check("Sweep")
+      #expect(try assigners(#require(household.list(.owner).upcoming.first)) == all)
+    }
+  }
+
   @Test func aProjectsEntriesHaveCopiesOfItsTasks() throws {
     try withHousehold { household, time in
       try household.add(kitchen)

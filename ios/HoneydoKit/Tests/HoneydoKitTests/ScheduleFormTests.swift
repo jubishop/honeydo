@@ -482,6 +482,31 @@ struct ChainPrivacyTests {
     }
   }
 
+  // Nor while a project among them has a task that the other person assigned, from its template or a later entry.
+  @Test func nothingIsHiddenWhileAProjectHasAnAssignedTask() throws {
+    try withHousehold { household, _ in
+      var draft = TaskDraft(list: .owner)
+      (draft.title, draft.isProject) = ("Garden", true)
+      try household.add(draft)
+      try household.receiveAssigned("Weed", [.project: .id(household.task("Garden").id)])
+      try household.add(kitchen)
+      try household.schedule("Garden", after: kitchen)
+      try household.pick(household.record(kitchen).templateID, for: household.template("Garden"))
+      try household.delete(household.task("Garden").id)
+      let why = "This can't be private, since Sam assigned Weed to you."
+      var form = try form(of: household.task(kitchen), in: household)
+      #expect(!form.canBePrivate && form.isKeptVisible && form.linkedPrivacy == why)
+      #expect(try !self.form(of: household.template("Garden"), in: household).canBePrivate)
+
+      try household.setCompleted(household.task(kitchen).id, true)
+      let entry = try #require(try household.list(.owner).upcoming.first)
+      #expect(entry.title == "Garden")
+      #expect(try !self.form(of: entry, in: household).canBePrivate)
+      form = try self.form(of: household.template(kitchen), in: household)
+      #expect(!form.canBePrivate && form.linkedPrivacy == why)
+    }
+  }
+
   // Assigned to the other person, the task shows, and so does what it schedules.
   @Test func assigningOneShowsTheRest() throws {
     try withHousehold { household, _ in

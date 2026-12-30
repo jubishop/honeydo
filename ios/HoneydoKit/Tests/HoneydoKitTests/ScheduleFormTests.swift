@@ -453,14 +453,21 @@ struct ChainPrivacyTests {
   }
 
   // The same with a project in place of the bathroom.
-  private func addProjectCircle(to household: Household) throws {
+  private func addProjectCircle(to household: Household, kitchenTask: String? = nil) throws {
     var draft = TaskDraft(list: .owner)
     (draft.title, draft.isProject) = ("Garden", true)
     try household.add(draft)
     draft = TaskDraft(list: .owner)
     (draft.title, draft.project) = ("Weed", try household.task("Garden").id)
     try household.add(draft)
-    try household.add(kitchen)
+    draft = TaskDraft(list: .owner)
+    (draft.title, draft.isProject) = (kitchen, kitchenTask != nil)
+    try household.add(draft)
+    if let kitchenTask {
+      draft = TaskDraft(list: .owner)
+      (draft.title, draft.project) = (kitchenTask, try household.task(kitchen).id)
+      try household.add(draft)
+    }
     try household.schedule("Garden", after: kitchen)
     try household.pick(household.record(kitchen).templateID, for: household.template("Garden"))
     try household.setCompleted(household.task(kitchen).id, true)
@@ -681,30 +688,43 @@ struct ChainPrivacyTests {
     }
   }
 
+  // What becomes of an entry whose chain is hidden while what made it has to stay visible.
+  enum HiddenEntry: CaseIterable { case staysHidden, isShownAgain, wasDeleted, hadItsTaskDeleted }
+
   // Sam's task keeps a skipped project from being hidden with the kitchen, which it then no longer schedules. So
-  // putting it back leaves the kitchen that skipping it made, hidden or shown again since.
-  @Test(arguments: [false, true])
-  func puttingBackLeavesWhatWasHiddenWithoutIt(isShownAgain: Bool) throws {
+  // putting it back leaves the kitchen that skipping it made: hidden, shown again since, or put back since when it,
+  // or a task of it, was deleted as the rest was hidden.
+  @Test(arguments: HiddenEntry.allCases)
+  func puttingBackLeavesWhatWasHiddenWithoutIt(made: HiddenEntry) throws {
     try withHousehold { household, time in
-      try addProjectCircle(to: household)
+      try addProjectCircle(to: household, kitchenTask: made == .hadItsTaskDeleted ? "Mop" : nil)
       let entry = try #require(try household.list(.owner).upcoming.first)
       try household.receiveAssigned("Water", [.project: .id(entry.id)])
       try household.skip(entry)
+      let next = try #require(try household.list(.owner).upcoming.first)
+      let deleted: UUID? =
+        switch made {
+        case .staysHidden, .isShownAgain: nil
+        case .wasDeleted: next.id
+        case .hadItsTaskDeleted: try #require(next.tasks.first).id
+        }
       time.advance(by: hour)
-      try household.edit(kitchen) { $0.isPrivate = true }
+      if let deleted { try household.delete(deleted) }
+      let form = try form(of: household.task(kitchen), in: household)
+      form.draft.isPrivate = true
+      form.save()
       time.advance(by: hour)
-      if isShownAgain {
-        try household.edit(kitchen) { $0.isPrivate = false }
-        time.advance(by: hour)
-      }
+      if let deleted { try household.restore(deleted) }
+      if made == .isShownAgain { try household.edit(kitchen) { $0.isPrivate = false } }
+      time.advance(by: hour)
       try household.restore(entry.id)
       let upcoming = try household.list(.owner).upcoming
       let back = try #require(upcoming.first { $0.id == entry.id })
       #expect(!back.isPrivate && !back.hasNext)
       #expect(Set(back.tasks.map(\.title)) == ["Weed", "Water"])
       let rest = upcoming.filter { $0.id != entry.id }
-      #expect(rest.map(\.title) == [kitchen])
-      #expect(rest.allSatisfy { $0.isPrivate != isShownAgain && $0.hasNext })
+      #expect(rest.map(\.id) == [next.id])
+      #expect(rest.allSatisfy { $0.isPrivate == (made != .isShownAgain) && $0.hasNext })
     }
   }
 

@@ -458,9 +458,10 @@ put back into it.
   [project's copies](#projects--2026-12-28), and never shows anyone more.
 - **What one without its pick had made** stays when someone puts that one back, since
   doing it again no longer makes another. So whichever phone takes the pick also has the
-  entry count as changed, by a `timesPutBack` of 0 with a clock of time 1. When a phone
-  that hasn't heard of this puts the first one back, the entry is gone only until the two
-  edits meet.
+  entry count as changed, by a `timesPutBack` of 0 with a clock of time 1. It does so for
+  one that someone deleted too, since they can still put that back. When a phone that
+  hasn't heard of this puts the first one back, the entry is gone only until the two edits
+  meet.
 
 **Rejected:**
 

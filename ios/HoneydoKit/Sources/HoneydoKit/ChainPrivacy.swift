@@ -161,10 +161,12 @@ extension Household {
   private func unpick(_ held: HeldTask, in chains: Chains, in edit: inout RecordEdit) {
     let clock = edit.justAfter(held.record, writing: [.repeats])
     edit.write(held.record, [.repeats: .null], clock: clock)
-    guard let next = chains.entries[held.record.nextEntryID], !next.record.isDeleted, next.isAsMade
+    // Someone can yet put it back, or a task of it, if they deleted that.
+    guard let next = chains.entries[held.record.nextEntryID]?.record, !next.isTakenBack,
+      next.isAsMade
     else { return }
     let afterMaking = SyncClock(time: 1, counter: 0, phone: edit.phone)
-    edit.write(next.record, [.timesPutBack: .integer(0)], clock: afterMaking)
+    edit.write(next, [.timesPutBack: .integer(0)], clock: afterMaking)
   }
 
   // What two phones' edits left partly visible, or nil when nothing did.

@@ -34,6 +34,7 @@ extension Household {
           next.id,
           Self.deletion(of: next).merging([.takenBack: .bool(true)]) { $1 }
         )
+        try KeptNext(task: record.id, timesPutBack: record.timesPutBack).save(in: edit.db)
       }
     }
     edit.write(.task, record.id, values)
@@ -128,29 +129,41 @@ extension Household {
       )
       .compactMap(UUID.init(uuidString:))
       .filter { id in
-        guard let record = try fetchTask(id, in: db)?.record, let pick = record.pick,
-          let pickedAt = record.fields[.repeats]?.clock, let leftAt = record.whenLeft,
-          pickedAt <= leftAt, let template = try fetchTemplate(pick.template, in: db),
-          template.record.isPrivate == record.isPrivate, template.record.fields[.title] != nil
-        else { return false }
-        return try record.integer(.scheduled) != record.timesPutBack
-          || fetchTask(record.nextEntryID, in: db)?.record.isTakenBack == true
+        guard let record = try fetchTask(id, in: db)?.record else { return false }
+        return try owesNext(record, in: db)
       }
   }
 
-  // Makes those entries, as of when each task was completed or skipped.
+  // Whether a completed or skipped task has yet to make the entry after it, whosever list it is on.
+  func owesNext(_ record: SyncRecord, in db: Database) throws -> Bool {
+    guard let pick = record.pick, let pickedAt = record.fields[.repeats]?.clock,
+      let leftAt = record.whenLeft, pickedAt <= leftAt,
+      let template = try fetchTemplate(pick.template, in: db),
+      template.record.isPrivate == record.isPrivate, template.record.fields[.title] != nil
+    else { return false }
+    return try record.integer(.scheduled) != record.timesPutBack
+      || fetchTask(record.nextEntryID, in: db)?.record.isTakenBack == true
+  }
+
+  // Makes those entries.
   func makeOwedEntries() throws {
     try store.edit(byPerson: false) { edit in
       for id in try owedEntries(in: edit.db) {
-        guard let record = try fetchTask(id, in: edit.db)?.record, let leftAt = record.whenLeft
-        else { continue }
-        let time = record.isSkipped ? leftAt.time : record.integer(.completedAt) ?? leftAt.time
-        let day =
-          record.isSkipped
-          ? record.pick?.day(skipping: record.writtenTurn, at: Date(milliseconds: time)) : nil
-        try makeNext(after: record, waitingFrom: day, at: time, in: &edit)
+        guard let record = try fetchTask(id, in: edit.db)?.record else { continue }
+        try makeOwedNext(after: record, in: &edit)
       }
     }
+  }
+
+  // Makes the entry that a task owes, as of when that was completed or skipped, and returns what `makeNext` does.
+  @discardableResult
+  func makeOwedNext(after record: SyncRecord, in edit: inout RecordEdit) throws -> Int? {
+    guard let leftAt = record.whenLeft else { return nil }
+    let time = record.isSkipped ? leftAt.time : record.integer(.completedAt) ?? leftAt.time
+    let day =
+      record.isSkipped
+      ? record.pick?.day(skipping: record.writtenTurn, at: Date(milliseconds: time)) : nil
+    return try makeNext(after: record, waitingFrom: day, at: time, in: &edit)
   }
 }
 

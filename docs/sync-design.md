@@ -790,8 +790,9 @@ use its ID again, but restoring a backup from before.
   that. It takes the task out only if they show the project while it still has the ID.
 - **Its project's entry** counts as changed by that removal, so putting back what made the
   entry doesn't take it.
-- **What it had scheduled** stays, as does its template while any entry, done and deleted
-  ones included, or any pick leads to that.
+- **What it had scheduled** [stays](#what-an-erased-entry-had-scheduled--2026-12-30), as
+  does its template while any entry, done and deleted ones included, or any pick leads to
+  that.
 
 **A task that is left over** from a project that is gone for good, as when one person added
 it while the other deleted the project, gets `project: null`. Without that, the phone of the
@@ -813,6 +814,38 @@ field of its own for the tasks that were removed, which each phone would have to
 everything for once; and having the server tell each person's phones what was permanently
 deleted, which would reach a hidden project's history too, but would change the shared sync
 code for a rare case that leaves only a title and its items.
+
+### What an erased entry had scheduled — 2026-12-30
+
+**Decision (agent):** The next entry comes once, though someone who hadn't heard that the
+entry before it is gone for good puts that one back, which
+[takes the next one away](#templates-and-entries--2026-12-29). The server refuses the put
+back and takes the rest, and nothing is left to make another.
+
+- **The phone that hears of both** brings the next entry back, by having it count as
+  changed, as for [one without its pick](#templates-and-entries--2026-12-29). It is
+  whichever syncs last: the one that permanently deleted the entry before, or the one that
+  put that back. Each keeps the ID of that entry in its `keptNext` table until a sync ends
+  with nothing left to send, by when the server has answered.
+- **It does nothing** if the server kept the entry before, which then calls for its next one
+  by itself, or if someone did that again after they put it back, since what this made
+  stays.
+- **A put back that comes after the 37 days** fares the same, since its phone keeps the ID
+  as long.
+- **A next entry that is still [owed](#templates-and-entries--2026-12-29)** is made by the
+  phone that permanently deletes the entry before it, whosever list that is on. Its ID is
+  the one that any other phone would give it.
+
+**Accepted:** neither phone can tell when someone put the entry back and then ended the
+routine, as by deleting it, before the other's permanent deletion. The next one then comes
+back too, and they can delete that.
+
+**Rejected:**
+
+- **Having the next entry count as changed at once,** as the entry before it is permanently
+  deleted. If the server keeps that one, or someone had done it again, there would be two
+  next entries, and the routine would go around twice from then on.
+- **Having the server refuse to take the next entry away,** since it checks a record alone.
 
 ## What each phone receives — 2026-12-25
 
@@ -875,6 +908,7 @@ told it is done. One that is deleted waits in
 | Edited on a phone that syncs only once it is gone for good | Gone |
 | Put back while the other person permanently deletes it | Back, for both, if that reached the server first, and otherwise gone from every phone |
 | Edited or completed while the other person deletes and then permanently deletes it | Gone |
+| An entry put back while the other person permanently deletes it | As for any task. If it is gone, the one it had made [stays](#what-an-erased-entry-had-scheduled--2026-12-30), or if someone did it again after putting it back, only the one that this made |
 | Finished again, as a repeating project, while the other person permanently deletes a task of it | Done. No turn of its history lists the task |
 | Put back by one person while the other, who had put it back too, deletes it again | Whichever was later |
 | Completed by both people | Completed at the later time, by whoever that was. The assigner is told, unless their own reached the server first |

@@ -27,6 +27,7 @@ extension Household {
         for task in named where !task.wentWith(project) { Self.leaveProject(task, in: &edit) }
       }
       try forget(gone + along, in: &edit)
+      for record in gone + along { try keepNext(after: record, in: &edit) }
       // Each by itself, so that one that was put back keeps no other.
       for record in gone { try edit.erase(unit(of: record, in: edit)) }
     }
@@ -215,6 +216,8 @@ private struct LeftoverSettler: SyncObserver {
   func cycleEnded(_ report: CycleReport) {
     guard report.failure == nil else { return }
     do {
+      // First, since it waits while there is anything to send, such as what the others write.
+      try household.settleNext()
       try household.settleLeftovers()
       try household.settleHistories()
     } catch {

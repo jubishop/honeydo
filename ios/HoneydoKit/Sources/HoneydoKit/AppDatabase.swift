@@ -148,6 +148,18 @@ public struct AppDatabase: Sendable {
           """
       )
     }
+    migrator.registerMigration("keptNexts") { db in
+      // Each task that this phone permanently deleted or put back, until it hears whether the server has the task
+      // still, and how often the task had been put back when it made the entry that stays if not.
+      try db.execute(
+        sql: """
+          CREATE TABLE keptNext (
+            task TEXT PRIMARY KEY NOT NULL,
+            timesPutBack INTEGER NOT NULL
+          )
+          """
+      )
+    }
     return migrator
   }
 }

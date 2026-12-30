@@ -180,7 +180,12 @@ extension SyncRecord {
   public var timesPutBack: Int { integer(.timesPutBack) ?? 0 }
 
   // The entry that checking this one off makes, or skipping it, on whichever phone someone does.
-  public var nextEntryID: UUID { RecordID.derived(key: "entry:\(id):\(timesPutBack)") }
+  public var nextEntryID: UUID { Self.nextEntryID(after: id, timesPutBack: timesPutBack) }
+
+  // The same for a task by its ID, once it was put back so often.
+  public static func nextEntryID(after task: UUID, timesPutBack: Int) -> UUID {
+    RecordID.derived(key: "entry:\(task):\(timesPutBack)")
+  }
 
   // The copy of a project's task in a project or template that was made from it.
   public func copyID(of task: UUID) -> UUID { RecordID.derived(key: "copy:\(id):\(task)") }

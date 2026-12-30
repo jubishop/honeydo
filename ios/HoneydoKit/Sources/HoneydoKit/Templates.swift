@@ -27,17 +27,19 @@ extension Household {
   // it begins on `day`, or without one, on the day of that time. Another phone may have made it already, or yet
   // make it, from the same template, so nothing here replaces what a person did to it. A pick that doesn't count,
   // as when this phone lacks the template, makes nothing. Two phones that each put the task back can leave its
-  // count at one whose entry is there already, so the count goes on past each that this one can't be.
+  // count at one whose entry is there already, so the count goes on past each that this one can't be. Returns the
+  // count that it made the entry by, or nil for none.
+  @discardableResult
   func makeNext(
     after record: SyncRecord,
     waitingFrom day: Day? = nil,
     at time: Int,
     in edit: inout RecordEdit
-  ) throws {
+  ) throws -> Int? {
     guard let pick = record.pick, let template = try fetchTemplate(pick.template, in: edit.db),
       let list = template.list, template.record.fields[.title] != nil,
       template.record.isPrivate == record.isPrivate
-    else { return }
+    else { return nil }
     var record = record
     // A task that is to do was put back since it made any entry, so that is the next one only while it is still
     // to do and of this template. One that was done or skipped may have made it by the same check-off on another
@@ -62,6 +64,7 @@ extension Household {
       in: &edit
     )
     edit.write(.task, record.id, [.scheduled: .integer(record.timesPutBack)])
+    return record.timesPutBack
   }
 
   // Whether the entry that a task's count calls for is there already and can't be its next one, or was made and has

@@ -7,9 +7,13 @@ import HoneydoSync
 extension TaskFormModel {
   public var checklist: [TaskDraft.Item] { draft.checklist }
 
+  // Whether its items can be checked off, which nothing in a template can.
+  public var canCheck: Bool { !isTemplate && !isInTemplate }
+
   public func isChecked(_ item: TaskDraft.Item) -> Bool { checks[item.id] ?? item.isChecked }
 
   public func setChecked(_ item: TaskDraft.Item, _ checked: Bool) {
+    guard canCheck else { return }
     guard let task, checks[item.id] != nil else {
       guard let index = draft.checklist.firstIndex(where: { $0.id == item.id }) else { return }
       draft.checklist[index].isChecked = checked

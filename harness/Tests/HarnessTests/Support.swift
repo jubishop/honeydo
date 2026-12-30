@@ -273,7 +273,8 @@ extension TestPhone {
 
   // Skips the turn that a task is on, as someone who says yes at once does.
   func skip(_ title: String) throws {
-    try household.skip(#require(household.skipQuestion(for: task(title))))
+    let chains = try household.store.read(household.chains)
+    try household.skip(#require(try household.skipQuestion(for: task(title), in: chains)))
   }
 
   func delete(_ title: String) throws { try household.delete(task(title).id) }

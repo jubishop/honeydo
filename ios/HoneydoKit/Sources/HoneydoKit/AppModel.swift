@@ -75,6 +75,8 @@ public final class AppModel {
   @ObservationIgnored private var observation: AnyDatabaseCancellable?
   @ObservationIgnored private var completedRepeats: AnyDatabaseCancellable?
   @ObservationIgnored private var unsettledProjects: AnyDatabaseCancellable?
+  @ObservationIgnored private var unsettledChains: AnyDatabaseCancellable?
+  @ObservationIgnored private var owedEntries: AnyDatabaseCancellable?
 
   // Tests set what sync and the tries at the names wait by. `samplePicture` takes the place of the
   // photo library. `onPerson` gets whoever uses the phone, at launch and whenever that changes.
@@ -155,28 +157,41 @@ public final class AppModel {
       onError: { [weak self] error in self?.report(error) },
       onChange: { [weak self] projects in self?.settle(projects) }
     )
+    unsettledChains = household.store.observe(
+      { db in try household.unsettledChains(in: db) },
+      onError: { [weak self] error in self?.report(error) },
+      onChange: { [weak self] unsettled in
+        if unsettled != nil { self?.attempt(household.settleChains) }
+      }
+    )
+    owedEntries = household.store.observe(
+      { db in try household.owedEntries(in: db) },
+      onError: { [weak self] error in self?.report(error) },
+      onChange: { [weak self] owed in
+        if !owed.isEmpty { self?.attempt(household.makeOwedEntries) }
+      }
+    )
+  }
+
+  // Makes a change that nobody asked for.
+  private func attempt(_ change: () throws -> Void) {
+    do {
+      try change()
+    } catch {
+      report(error)
+    }
   }
 
   // Moves the person's repeating tasks to their next turns that something else completed as an ordinary
   // task, as an older build does.
   private func checkOff(_ completedRepeats: [UUID]) {
-    guard !completedRepeats.isEmpty else { return }
-    do {
-      try household.checkOffCompletedRepeats()
-    } catch {
-      report(error)
-    }
+    if !completedRepeats.isEmpty { attempt(household.checkOffCompletedRepeats) }
   }
 
   // Gives the tasks of these projects the list and mark that their project has, where the two people's edits
-  // left them apart.
+  // left them apart, and brings back these entries.
   private func settle(_ projects: [UUID]) {
-    guard !projects.isEmpty else { return }
-    do {
-      try household.settleProjects()
-    } catch {
-      report(error)
-    }
+    if !projects.isEmpty { attempt(household.settleProjects) }
   }
 
   private func report(_ error: any Error) {

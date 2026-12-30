@@ -503,7 +503,7 @@ struct RepeatingProjectTests {
       let floss = try household.task("Floss").id
       try household.delete(floss)
       let routine = try household.task("Routine")
-      let question = try #require(household.skipQuestion(for: routine))
+      let question = try #require(try household.skipQuestion(for: routine))
       #expect(question.message == "The next one is due tomorrow.")
       try household.skip(routine)
       #expect(try household.task("Routine").due == .day(Day(noon + 24 * hour, in: losAngeles)))
@@ -954,7 +954,7 @@ struct ProjectModelTests {
             + "Either of you can put them all back for 30 days."
         ),
       ] {
-        let question = household.deletion(of: try household.task(title))
+        let question = try household.deletion(of: household.task(title))
         #expect(question.message == message)
         #expect(question.button == "Delete Project")
       }

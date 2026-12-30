@@ -100,7 +100,7 @@ struct Reminder {
 
 extension SyncRecord {
   // Whether the server knows enough of a task to tell anyone of it, and nobody deleted it.
-  fileprivate var isLive: Bool { !deleted && fields[.title] != nil && id(.list) != nil }
+  fileprivate var isLive: Bool { !isDeleted && fields[.title] != nil && id(.list) != nil }
 
   fileprivate var isCompleted: Bool { integer(.completedAt) != nil }
 
@@ -120,7 +120,7 @@ extension SyncRecord {
     func remind(_ kind: NotificationKind, of turn: Day?, at time: Int, resting fields: [FieldName])
     {
       guard time >= restore, reminders[time] == nil else { return }
-      let latest = ([.list, .completedAt] + fields).compactMap { self.fields[$0]?.clock.time }
+      let latest = ([.list, .completedAt] + fields).compactMap { self.fields[$0]?.clock.madeAt }
       guard latest.allSatisfy({ $0 < time }) else { return }
       reminders[time] = Reminder(kind: kind, turn: turn)
     }

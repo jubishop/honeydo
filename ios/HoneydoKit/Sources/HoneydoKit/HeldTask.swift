@@ -4,21 +4,23 @@ import Foundation
 import GRDB
 import HoneydoSync
 
-// A task's record with the others that say where it shows and what there is to check off of it: the project
-// that it is in, or a project's own tasks.
-struct HeldTask {
-  let record: SyncRecord
+// A task's or template's record with the others that say where it shows and what there is to check off of it:
+// the project that it is in, or a project's own tasks.
+struct HeldTask: Hashable, Sendable {
+  var record: SyncRecord
   // The project that it shows in, or nil for one on a list by itself.
   let project: SyncRecord?
   // For a project, the tasks in it, in their order.
   let tasks: [SyncRecord]
   // Those of them that were deleted, for as long as they can be put back.
   let deletedTasks: [SyncRecord]
+  // For a project that is gone, those that went with it, which show nowhere until it is back.
+  private let goneTasks: [SyncRecord]
 
   init(_ record: SyncRecord, in project: SyncRecord? = nil) {
     self.record = record
     self.project = project
-    (tasks, deletedTasks) = ([], [])
+    (tasks, deletedTasks, goneTasks) = ([], [], [])
   }
 
   // `named` are the tasks that name the project.
@@ -29,14 +31,18 @@ struct HeldTask {
       }
     record = project
     self.project = nil
-    self.tasks = tasks.filter { !$0.deleted }
-    deletedTasks = tasks.filter { DeletedTask.canRestore($0, at: now) }
+    self.tasks = tasks.filter { !$0.isDeleted }
+    deletedTasks = tasks.filter { DeletedTask.canRestore($0, in: project, at: now) }
+    let along = project.tasksDeletedAlong
+    goneTasks = named.filter {
+      along.contains($0.id) && $0.home(in: project.undeleted, for: person) == .project
+    }
   }
 
   var id: UUID { record.id }
 
   // Every task that a project has or may have again.
-  var allTasks: [SyncRecord] { tasks + deletedTasks }
+  var allTasks: [SyncRecord] { tasks + deletedTasks + goneTasks }
 
   // Whose list it is on, which for a task in a project is the project's.
   var list: Person? { (project ?? record).id(.list).flatMap(Person.init(id:)) }
@@ -118,6 +124,13 @@ struct HeldTask {
 }
 
 extension SyncRecord {
+  // The record as it is once someone puts it back.
+  var undeleted: SyncRecord {
+    var record = self
+    record.fields[.deleted] = nil
+    return record
+  }
+
   // Whether what completed it, and nothing has put back since, came at one of these times.
   fileprivate func wasCompleted(in times: Range<Int>) -> Bool {
     guard integer(.completedAt) != nil, let time = fields[.completedAt]?.clock.time else {
@@ -153,9 +166,17 @@ extension SyncRecord {
 
 extension Household {
   // Every task that is on a list by itself, with those of each project, and each deleted one of those too.
-  func heldTasks(in db: Database) throws -> [HeldTask] {
+  func heldTasks(in db: Database) throws -> [HeldTask] { try held(.task, in: db) }
+
+  // Every template, with the tasks of each project's, and those that have ended too. Without its project, a
+  // template's task is on no list.
+  func heldTemplates(in db: Database) throws -> [HeldTask] {
+    try held(.template, in: db).filter { $0.project != nil || $0.record.projectID == nil }
+  }
+
+  private func held(_ type: RecordType, in db: Database) throws -> [HeldTask] {
     guard let person = try Self.person(db) else { return [] }
-    let records = try RecordColumns.fetchAll(.task, in: db)
+    let records = try RecordColumns.fetchAll(type, in: db)
     let projects = Dictionary(
       uniqueKeysWithValues: records.filter(\.isProject).map { ($0.id, $0) }
     )
@@ -168,7 +189,7 @@ extension Household {
       let project = record.projectID.flatMap { projects[$0] }
       switch record.home(in: project, for: person) {
       case .list: return HeldTask(record)
-      case .project: return record.deleted ? HeldTask(record, in: project) : nil
+      case .project: return record.isDeleted ? HeldTask(record, in: project) : nil
       case .nowhere: return nil
       }
     }
@@ -176,15 +197,30 @@ extension Household {
 
   // The task as this phone holds it, or nil when it doesn't, or when the task shows nowhere.
   func fetchTask(_ id: UUID, in db: Database) throws -> HeldTask? {
+    try fetch(.task, id, in: db)
+  }
+
+  // The same of a template, or of a task in a project's.
+  func fetchTemplate(_ id: UUID, in db: Database) throws -> HeldTask? {
+    guard let held = try fetch(.template, id, in: db) else { return nil }
+    return held.project != nil || held.record.projectID == nil ? held : nil
+  }
+
+  // Whichever of them it is.
+  func fetchEither(_ id: UUID, in db: Database) throws -> HeldTask? {
+    try fetchTask(id, in: db) ?? fetchTemplate(id, in: db)
+  }
+
+  private func fetch(_ type: RecordType, _ id: UUID, in db: Database) throws -> HeldTask? {
     guard let person = try Self.person(db),
-      let record = try RecordColumns.fetch(.task, id: id, in: db)
+      let record = try RecordColumns.fetch(type, id: id, in: db)
     else { return nil }
     if record.isProject {
-      let named = try RecordColumns.fetchAll(.task, where: .project, is: id, in: db)
+      let named = try RecordColumns.fetchAll(type, where: .project, is: id, in: db)
       return HeldTask(project: record, of: named, for: person, at: now)
     }
     guard let projectID = record.projectID else { return HeldTask(record) }
-    let project = try RecordColumns.fetch(.task, id: projectID, in: db)
+    let project = try RecordColumns.fetch(type, id: projectID, in: db)
     switch record.home(in: project, for: person) {
     case .list: return HeldTask(record)
     case .project: return HeldTask(record, in: project)
@@ -192,12 +228,19 @@ extension Household {
     }
   }
 
-  // The task as the phone holds it now, with its records, unless someone deleted it.
+  // The task or template as the phone holds it now, with its records, unless someone deleted it.
   func held(_ id: UUID, in edit: RecordEdit) throws -> (held: HeldTask, task: TaskItem) {
     let photos = try HeldPhotos.addresses(edit.db)
-    guard let held = try fetchTask(id, in: edit.db),
-      let task = TaskItem(held, holding: photos, at: now)
+    guard let held = try fetchEither(id, in: edit.db),
+      let task = TaskItem(held, holding: photos, at: now, in: calendar)
     else { throw Failure.missing }
     return (held, task)
+  }
+
+  // The same of a task alone, for what nobody does to a template.
+  func heldTask(_ id: UUID, in edit: RecordEdit) throws -> (held: HeldTask, task: TaskItem) {
+    let found = try held(id, in: edit)
+    guard !found.task.isTemplate else { throw Failure.missing }
+    return found
   }
 }

@@ -1,3 +1,4 @@
+import AppSync
 import Foundation
 import HoneydoSync
 
@@ -8,13 +9,29 @@ public struct SkipQuestion: Equatable, Sendable {
   public internal(set) var message: String
   let task: UUID
   // The day of the turn it asks about, the only one that a yes skips, whatever the task is on by then.
-  let turn: Day?
+  var turn: Day?
+  // What skipping schedules, when that is another task.
+  var pick: Pick?
 }
 
 extension Household {
   // Nil for a task with no next one to go on to.
-  func skipQuestion(for task: TaskItem) -> SkipQuestion? {
-    guard task.hasNext, let rule = task.repeats else { return nil }
+  func skipQuestion(for task: TaskItem, in chains: Chains) -> SkipQuestion? {
+    guard task.hasNext else { return nil }
+    let title = "Skip \u{201C}\(task.title)\u{201D}?"
+    guard let rule = task.repeats else {
+      guard let entry = chains.entries[task.id],
+        let (pick, template) = chains.scheduled(by: entry.record)
+      else { return nil }
+      let day = pick.day(after: pick.day(skipping: task.turn, at: now))
+      let comes = template.record.templateDates.start == nil ? "is due" : "starts"
+      return SkipQuestion(
+        title: title,
+        message: "\(template.record.string(.title)) \(comes) \(name(of: day)).",
+        task: task.id,
+        pick: pick
+      )
+    }
     // A form that has been open for days can have one that made way for this since.
     let turn = rule.current(task.turn, at: now)
     let next = rule.next(skipping: turn, at: now)
@@ -29,7 +46,7 @@ extension Household {
       case (_, true): "was due"
       }
     return SkipQuestion(
-      title: "Skip \u{201C}\(task.title)\u{201D}?",
+      title: title,
       message: "The next one \(comes) \(name(of: day)).",
       task: task.id,
       turn: rule.day(of: turn)

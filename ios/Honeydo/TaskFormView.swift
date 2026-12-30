@@ -8,7 +8,7 @@ struct TaskFormView: View {
   @State private var skipQuestion: SkipQuestion?
   // The picker that shows beneath its row, if any.
   @State private var openPicker: FormPicker?
-  // The history, while it covers the form.
+  // The history, or the list to pick from, while it covers the form.
   @State private var path = NavigationPath()
   @FocusState private var editsTitle: Bool
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -19,7 +19,7 @@ struct TaskFormView: View {
   }
 
   private func form(_ scroll: ScrollViewProxy) -> some View {
-    // Editing ends before the history opens, so nothing brings the keyboard back as it closes.
+    // Editing ends before either opens, so nothing brings the keyboard back as it closes.
     NavigationStack(
       path: Binding(
         get: { path },
@@ -64,14 +64,25 @@ struct TaskFormView: View {
           if let assigner = model.assigner { detail("From", assigner) }
           HistoryRow(model: model)
         } footer: {
-          if model.becomesVisible {
-            Text("\(model.otherName) can see this project, so they will see this task too.")
-              .foregroundStyle(.muted)
-          }
+          FormFooter(
+            notes: [
+              model.becomesVisible
+                ? "\(model.otherName) can see this project, so they will see this task too." : nil,
+              showsPrivate ? nil : model.linkedPrivacy,
+            ],
+            // In a project, nothing else says so.
+            warning: model.isInProject ? model.scheduleWarning : nil
+          )
         }
+        LinkedTasksSection(model: model)
         if !model.draft.isProject { ChecklistSection(model: model) { scroll.scrollTo($0) } }
         TaskPhotoSection(model: model)
-        if !model.isInProject { dates }
+        if model.isTemplate {
+          TemplateDatesSection(model: model, openPicker: $openPicker)
+        } else if !model.isInProject {
+          dates
+        }
+        if !model.isInProject { RepeatSection(model: model, openPicker: $openPicker) }
         reminders
         if model.assigns {
           Section {
@@ -80,15 +91,18 @@ struct TaskFormView: View {
             header("Notify Me")
           }
         }
-        if model.canBePrivate {
+        if showsPrivate {
           Section {
-            Toggle("Private", isOn: $model.draft.isPrivate)
+            Toggle("Private", isOn: $model.draft.isPrivate).disabled(!model.canBePrivate)
           } footer: {
-            Text("\(model.otherName) can't see a private \(kind.lowercased()).")
-              .foregroundStyle(.muted)
+            FormFooter(
+              notes: [
+                "\(model.otherName) can't see a private \(kind.lowercased()).", model.linkedPrivacy,
+              ]
+            )
           }
         }
-        if !model.isNew {
+        if model.canDelete {
           Section {
             if model.canSkip {
               Button("Skip") { skipQuestion = model.skipQuestion }
@@ -105,6 +119,7 @@ struct TaskFormView: View {
       }
       .tint(Color.accentColor)
       .historyDestination()
+      .scheduleDestination(model)
       .navigationTitle(model.title)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -124,6 +139,7 @@ struct TaskFormView: View {
       }
       .photoSources(model)
       .failureAlert($model.failure)
+      .leavingAlert($model.leaving, leave: model.leave)
       .task { if model.isNew { editsTitle = true } }
     }
     .interactiveDismissDisabled(model.hasChanges)
@@ -143,25 +159,49 @@ struct TaskFormView: View {
 
   private var kind: String { model.draft.isProject ? "Project" : "Task" }
 
-  // When it starts and is due, and how it repeats.
-  @ViewBuilder private var dates: some View {
+  // One that picks link to another that can't be hidden shows the switch off, and says why.
+  private var showsPrivate: Bool { model.canBePrivate || model.isKeptVisible }
+
+  // When it starts and is due.
+  private var dates: some View {
     Section {
       Toggle("Start Date", isOn: $model.hasStartDate)
       if model.hasStartDate {
-        datePicker(.startDate, $model.startDate, in: model.startDates)
+        DateRow(
+          picker: .startDate,
+          date: $model.startDate,
+          dates: model.startDates,
+          openPicker: $openPicker
+        )
         Toggle("Start Time", isOn: $model.hasStartTime)
         if model.hasStartTime {
-          timePicker(.startTime, $model.startDate, in: model.startDates)
+          TimeRow(
+            picker: .startTime,
+            time: $model.startDate,
+            times: model.startDates,
+            openPicker: $openPicker
+          )
         }
       }
       Toggle("Due Date", isOn: $model.hasDueDate)
       if model.hasDueDate {
-        datePicker(.dueDate, $model.dueDate, in: model.dueDates)
+        DateRow(
+          picker: .dueDate,
+          date: $model.dueDate,
+          dates: model.dueDates,
+          openPicker: $openPicker
+        )
         Toggle("Due Time", isOn: $model.hasDueTime)
-        if model.hasDueTime { timePicker(.dueTime, $model.dueDate, in: model.dueDates) }
+        if model.hasDueTime {
+          TimeRow(
+            picker: .dueTime,
+            time: $model.dueDate,
+            times: model.dueDates,
+            openPicker: $openPicker
+          )
+        }
       }
     }
-    RepeatSection(model: model, openPicker: $openPicker)
   }
 
   // When to notify whoever's list the task goes on. In a project, that is only at once.
@@ -169,7 +209,7 @@ struct TaskFormView: View {
     if !model.isInProject || model.assigns {
       Section {
         if !model.isInProject { timedReminders }
-        if model.assigns {
+        if model.assigns, !model.isTemplate {
           Toggle("Right now", isOn: $model.draft.notifyNow)
         }
       } header: {
@@ -194,7 +234,21 @@ struct TaskFormView: View {
     }
     .disabled(!model.hasDueTime)
     Toggle("At another time", isOn: $model.hasNotifyTime)
-    if model.hasNotifyTime {
+    if model.hasNotifyTime, model.isTemplate {
+      DaysRow(
+        picker: .notifyDay,
+        days: $model.notifyDays,
+        choices: model.notifyDayChoices,
+        model: model,
+        openPicker: $openPicker
+      )
+      TimeRow(
+        picker: .notifyTime,
+        time: $model.notifyTime,
+        times: .distantPast ... .distantFuture,
+        openPicker: $openPicker
+      )
+    } else if model.hasNotifyTime {
       PickerRow(
         picker: .notifyTime,
         label: "Time",
@@ -214,45 +268,6 @@ struct TaskFormView: View {
 
   private func header(_ text: String) -> some View { Text(text).foregroundStyle(.muted) }
 
-  // The rows for the day of a start or due date, and for its time, each with its picker while that is
-  // open.
-  @ViewBuilder
-  private func datePicker(
-    _ picker: FormPicker,
-    _ date: Binding<Date>,
-    in dates: ClosedRange<Date>
-  ) -> some View {
-    PickerRow(
-      picker: picker,
-      label: "Date",
-      value: Text(date.wrappedValue, format: .dateTime.month().day().year()),
-      openPicker: $openPicker
-    )
-    if openPicker == picker {
-      DatePicker("Date", selection: date, in: dates, displayedComponents: .date)
-        .datePickerStyle(.graphical)
-    }
-  }
-
-  @ViewBuilder
-  private func timePicker(
-    _ picker: FormPicker,
-    _ date: Binding<Date>,
-    in dates: ClosedRange<Date>
-  ) -> some View {
-    PickerRow(
-      picker: picker,
-      label: "Time",
-      value: Text(date.wrappedValue, format: .dateTime.hour().minute()),
-      openPicker: $openPicker
-    )
-    if openPicker == picker {
-      DatePicker("Time", selection: date, in: dates, displayedComponents: .hourAndMinute)
-        .datePickerStyle(.wheel)
-        .labelsHidden()
-    }
-  }
-
   private var confirmation: String {
     if model.assigns { return "Assign" }
     return model.isNew ? "Add" : "Save"
@@ -260,62 +275,6 @@ struct TaskFormView: View {
 
   private func detail(_ label: String, _ value: String) -> some View {
     LabeledContent(label) { Text(value).foregroundStyle(.muted) }
-  }
-}
-
-// The pickers that open beneath their rows, one at a time.
-enum FormPicker {
-  case startDate
-  case startTime
-  case dueDate
-  case dueTime
-  case repeatInterval
-  case yearDate
-  case notifyTime
-}
-
-// A menu of choices or, once the text is large, a row of the form for each beneath the label, since a
-// menu's button keeps to one line and would cut a long choice short.
-struct ChoicePicker<Choice: Hashable, Choices: View>: View {
-  let label: String
-  @Binding var selection: Choice
-  @ViewBuilder let choices: Choices
-  @Environment(\.dynamicTypeSize) private var typeSize
-
-  var body: some View {
-    if typeSize.isAccessibilitySize {
-      Picker(selection: $selection) {
-        choices
-      } label: {
-        // In the choices' own color, it would look like one of them.
-        Text(label).foregroundStyle(.muted)
-      }
-      .pickerStyle(.inline)
-    } else {
-      Picker(label, selection: $selection) { choices }
-    }
-  }
-}
-
-// A row that opens and closes its picker in the form. A compact picker's popover would bring back the
-// keyboard as it closes, which can deadlock the app.
-struct PickerRow: View {
-  let picker: FormPicker
-  let label: String
-  let value: Text
-  @Binding var openPicker: FormPicker?
-
-  var body: some View {
-    Button {
-      endEditing()
-      openPicker = openPicker == picker ? nil : picker
-    } label: {
-      LabeledContent {
-        value.foregroundStyle(Color.accentColor)
-      } label: {
-        Text(label).foregroundStyle(Color.primary)
-      }
-    }
   }
 }
 

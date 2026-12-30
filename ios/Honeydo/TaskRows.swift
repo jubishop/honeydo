@@ -39,12 +39,15 @@ extension View {
 // starts, when it does, whether it repeats, who did it and who assigned it, whether it is private, and
 // its photo, which opens it, and how many items of its checklist are checked off, which unfolds them. They
 // are part of the row, so they move with the task and nothing can be dropped among them. A project has how
-// many of its tasks are done instead, and opens them.
+// many of its tasks are done instead, and opens them. A template has a dashed circle that does nothing, and
+// says what it waits for.
 struct TaskRow: View {
   let task: TaskItem
   let model: ListModel
   // Whether it stands for the last time that a repeating task was done, and not for the task to do.
   var showsLastTime = false
+  // What a template's next entry waits for, for one of the ways it can come.
+  var wait: Wait?
   @State private var deletionQuestion: DeletionQuestion?
   @State private var skipQuestion: SkipQuestion?
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -77,7 +80,7 @@ struct TaskRow: View {
     }
     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
       // What is done stays in the history, and the task itself is in another group.
-      if !showsLastTime {
+      if !showsLastTime, !isTemplate {
         deletion
         if task.hasNext { skip }
       }
@@ -152,28 +155,38 @@ struct TaskRow: View {
 
   private var isDone: Bool { task.isCompleted || showsLastTime }
 
-  private var circle: some View {
-    Button {
-      model.setCompleted(task, !isDone)
-    } label: {
-      Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-        .foregroundStyle(isDone ? Color.accentColor : .muted)
-        .imageScale(.large)
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(.rect)
+  // Whether it is a template itself, rather than a task in a project's.
+  private var isTemplate: Bool { task.isTemplate && task.project == nil }
+
+  @ViewBuilder private var circle: some View {
+    if task.isTemplate {
+      circle(symbol: "circle.dashed").foregroundStyle(.muted).accessibilityHidden(true)
+    } else {
+      Button {
+        model.setCompleted(task, !isDone)
+      } label: {
+        circle(symbol: isDone ? "checkmark.circle.fill" : "circle")
+          .foregroundStyle(isDone ? Color.accentColor : .muted)
+          .contentShape(.rect)
+      }
+      .buttonStyle(.borderless)
+      .accessibilityLabel(isDone ? "Put Back \(task.title)" : "Complete \(task.title)")
     }
-    .buttonStyle(.borderless)
-    .accessibilityLabel(isDone ? "Put Back \(task.title)" : "Complete \(task.title)")
+  }
+
+  private func circle(symbol: String) -> some View {
+    Image(systemName: symbol).imageScale(.large).frame(minWidth: 44, minHeight: 44)
   }
 
   private var summary: TaskSummary {
-    TaskSummary(task: task, model: model, showsLastTime: showsLastTime)
+    TaskSummary(task: task, model: model, showsLastTime: showsLastTime, wait: wait)
   }
 
   // The same as VoiceOver reads it, with whether it is private and has a photo.
   private var spokenSummary: String {
     let rest = [
-      showsPrivate ? "Private" : nil, task.photo == nil ? nil : "Has a photo",
+      isTemplate ? "Template" : nil, showsPrivate ? "Private" : nil,
+      task.photo == nil ? nil : "Has a photo",
       task.isProject ? "Project" : nil, tasksLabel.map { "\($0) done" },
     ]
     return (summary.spoken + rest.compactMap(\.self)).joined(separator: ", ")
@@ -186,35 +199,40 @@ struct TaskSummary {
   let model: ListModel
   // Whether it is of the last time that a repeating task was done, and not of the task to do.
   var showsLastTime = false
+  // What it waits for, for a template in Upcoming.
+  var wait: Wait?
 
   private var isOverdue: Bool { model.isOverdue(task) }
 
-  // "Done" and the day, for the last time that a repeating task was, and who did it when that wasn't the
-  // list's person.
+  // "Done" and the day, for the last time that a repeating task was, or one that other tasks schedule, and who
+  // did it when that wasn't the list's person.
   private var lastDone: String? {
-    guard showsLastTime, let day = model.lastDone(task) else { return nil }
+    guard showsLastTime || task.isDoneEntry, let day = model.lastDone(task) else { return nil }
     return ["Done \(day)", completer].compactMap(\.self).joined(separator: " ")
   }
 
   // "Done" and who did it, for a completed task that wasn't done by the list's person.
-  private var doneBy: String? { task.isCompleted ? completer.map { "Done \($0)" } : nil }
+  private var doneBy: String? {
+    task.isCompleted && lastDone == nil ? completer.map { "Done \($0)" } : nil
+  }
 
   private var completer: String? { model.completer(of: task).map { "by \($0)" } }
 
-  // "Starts" and when, until it does.
+  // "Starts" and when, until it does, or what a template waits for.
   private var starts: String? {
+    guard !task.isTemplate else { return wait?.label ?? task.schedulers.first?.wait.fullLabel }
     guard model.isWaiting(task) else { return nil }
     return model.start(task).map { "Starts \($0)" }
   }
 
-  var isEmpty: Bool { text == nil && task.repeats == nil }
+  var isEmpty: Bool { text == nil && !task.showsRepeat }
 
-  // With a symbol for one that repeats, which inside the text would have the audit find that clipped.
+  // With a symbol for one that comes again, which inside the text would have the audit find that clipped.
   @ViewBuilder var line: some View {
     if !isEmpty {
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         if let text { text }
-        if task.repeats != nil { Image(systemName: "repeat") }
+        if task.showsRepeat { Image(systemName: "repeat") }
       }
     }
   }
@@ -230,20 +248,26 @@ struct TaskSummary {
 
   // When it is due, and how many turns there are to do when missed ones add up, or nil for neither.
   private var due: Text? {
-    guard let text = model.dueAndCount(task) else { return nil }
+    guard !task.isTemplate, let text = model.dueAndCount(task) else { return nil }
     return isOverdue ? Text("Overdue: \(text)").foregroundStyle(.danger) : Text(text)
   }
 
   // The same as VoiceOver reads it.
   var spoken: [String] {
     [
-      lastDone ?? starts ?? model.due(task).map { "\(isOverdue ? "Overdue:" : "Due") \($0)" },
+      lastDone ?? starts ?? spokenDue,
       showsLastTime ? nil : task.countLabel,
       task.repeats == nil ? nil : "Repeats",
+      task.comesAgain == nil ? nil : "Comes again",
       doneBy,
       model.assigner(of: task).map { "From \($0)" },
     ]
     .compactMap(\.self)
+  }
+
+  private var spokenDue: String? {
+    guard !task.isTemplate else { return nil }
+    return model.due(task).map { "\(isOverdue ? "Overdue:" : "Due") \($0)" }
   }
 }
 
@@ -284,11 +308,14 @@ struct DeletedTaskRow: View {
     }
   }
 
-  // The project it goes back into, who deleted it, when that wasn't the list's person, and how long is left.
+  // The project it goes back into, whether it was skipped, who did that or deleted it, when that wasn't the
+  // list's person, and how long is left.
   private var summary: [String] {
-    [
-      task.project.map { "In \($0)" }, model.deleter(of: task).map { "Deleted by \($0)" },
-      model.daysLeft(task),
+    let deleter = model.deleter(of: task).map { "by \($0)" }
+    let what = task.isSkipped ? "Skipped" : deleter.map { _ in "Deleted" }
+    return [
+      task.project.map { "In \($0)" },
+      what.map { [$0, deleter].compactMap(\.self).joined(separator: " ") }, model.daysLeft(task),
     ]
     .compactMap(\.self)
   }

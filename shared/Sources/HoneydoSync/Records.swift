@@ -1,19 +1,19 @@
 import AppSync
 import Foundation
 
-// What Honeydo syncs: tasks, through a feed for each person that carries only those they may see,
-// so a private task never reaches the other person's phone.
+// What Honeydo syncs: tasks and the templates of those that others schedule, through a feed for each person
+// that carries only those they may see, so a private task never reaches the other person's phone.
 public let honeydo = SyncDefinition(
   name: "Honeydo",
   members: Person.allCases.map(\.id),
   feeds: SyncFeeds(
     readBy: Dictionary(uniqueKeysWithValues: Person.allCases.map { ($0.id, $0.feed) })
   ) { feed, task in
-    // Until the server knows whose list a task is on, it can't tell who may see it.
+    // A template says who may see it as a task does. Until the server knows whose list one is on, it can't tell.
     guard let person = task.person else { return false }
     return person.feed == feed || !task.isPrivate
   },
-  types: [.task]
+  types: [.task, .template]
 )
 
 extension SyncRecord {
@@ -77,7 +77,7 @@ extension Person {
 }
 
 extension RecordType {
-  // Something to do, on one person's list. Its ID is random.
+  // Something to do, on one person's list. Its ID is random, but for an entry that a template made.
   public static let task = RecordType(
     "task",
     [
@@ -96,7 +96,8 @@ extension RecordType {
       // Until then, it waits apart from its list.
       .start: .mutable(.optional(.dateOrTime)),
       .due: .mutable(.optional(.dateOrTime)),
-      // How the task repeats, in one field, so two edits can't merge into half of each.
+      // How the task repeats, or the other task that checking it off schedules, in one field, so two edits
+      // can't merge into half of each.
       .repeats: .mutable(.optional(.object)),
       // The day that a repeating task's schedule gave the turn it is on, when someone moved that to
       // another. It counts only while it is as new as the date.
@@ -109,14 +110,7 @@ extension RecordType {
       // What was checked off in each of its turns.
       .itemHistory: .mutable(.object),
       // Its checklist. The least position comes first.
-      .checklist: .mutable(
-        .items(
-          upTo: 2 * SyncLimits.checklist,
-          [
-            .text: .name(SyncLimits.item), .done: .bool, .position: .digits(SyncLimits.position),
-          ]
-        )
-      ),
+      .checklist: .mutable(.items(upTo: 2 * SyncLimits.checklist, itemFields)),
       // Whether it holds tasks of its own, in place of a checklist. Nothing changes that later.
       .isProject: .mutable(.bool),
       // The project that it is in, which has its own list and mark, and of which it has a copy. The least
@@ -151,14 +145,22 @@ extension RecordType {
       // Who deleted it. It counts only while it is from the same write as `deleted`, since an older build
       // writes that alone.
       .deletedBy: .mutable(.member(Person.allCases.map(\.id))),
+      // The template that made it, or null once it is a task of its own. The task that a template was made
+      // from has none.
+      .template: .mutable(.optional(.id)),
+      // How often it was put back, for one that schedules another task.
+      .timesPutBack: .mutable(.integer),
+      // What that was when it last scheduled one.
+      .scheduled: .mutable(.integer),
+      // Whether it is gone because someone skipped it, or put back the entry whose check-off made it. Each
+      // counts only while it is from the same write as `deleted`.
+      .skipped: .mutable(.bool),
+      .takenBack: .mutable(.bool),
     ]
   ) { record throws(RejectionReason) in
-    // No place would be left between a position and the same one with a 0 after it.
-    let positions =
-      [record.pushed.string(.position)]
-      + record.pushed.items(.checklist).values.map { $0.string(.position) }
-    if positions.contains(where: { $0.hasSuffix("0") }) { throw .outsideLimits }
-    if record.pushed.value(.repeats) != .null, record.pushed.repeats == nil { throw .invalidValue }
+    try checkPositions(in: record.pushed)
+    let repeats = record.pushed.value(.repeats)
+    if repeats != .null, RepeatRule(repeats) == nil, Pick(repeats) == nil { throw .invalidValue }
     if record.pushed.integer(.movedFrom) != nil { throw .invalidValue }
     if case .object(let members) = record.pushed.value(.usual), Turn.dates(in: members) == nil {
       throw .invalidValue
@@ -168,6 +170,19 @@ extension RecordType {
     }
     if record.pushed.itemHistory == nil { throw .invalidValue }
     if TurnChecks(record.pushed.value(.turnChecks)) == nil { throw .invalidValue }
+  }
+
+  // What each item of a checklist holds.
+  static let itemFields: [FieldName: FieldKind] = [
+    .text: .name(SyncLimits.item), .done: .bool, .position: .digits(SyncLimits.position),
+  ]
+
+  // Throws for a place that would leave none between it and the same one with a 0 after it.
+  static func checkPositions(in record: SyncRecord) throws(RejectionReason) {
+    let positions =
+      [record.string(.position)]
+      + record.items(.checklist).values.map { $0.string(.position) }
+    if positions.contains(where: { $0.hasSuffix("0") }) { throw .outsideLimits }
   }
 }
 
@@ -206,4 +221,9 @@ extension FieldName {
   public static let notifyWhenDone: FieldName = "notifyWhenDone"
   public static let snoozedUntil: FieldName = "snoozedUntil"
   public static let deletedBy: FieldName = "deletedBy"
+  public static let template: FieldName = "template"
+  public static let timesPutBack: FieldName = "timesPutBack"
+  public static let scheduled: FieldName = "scheduled"
+  public static let skipped: FieldName = "skipped"
+  public static let takenBack: FieldName = "takenBack"
 }

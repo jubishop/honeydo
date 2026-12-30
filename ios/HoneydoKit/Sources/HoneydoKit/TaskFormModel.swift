@@ -34,13 +34,21 @@ public final class TaskFormModel: Identifiable {
   public private(set) var isOpeningPhoto = false
   // The task's photo on this phone, which shows until the person changes it.
   private var savedPhoto: TaskPhoto?
-  // The projects that are still to do, on both lists.
+  // The projects that are still to do, on both lists, and those of templates.
   private var projects: [TaskItem]
+  // Which tasks schedule which others, as this phone has them now.
+  private(set) var chains: Chains
+  // The task as this phone has it now, or as it last had it.
+  private var current: TaskItem?
+  // What the person asked to open in place of the form, while it asks whether to lose their changes.
+  public var leaving: Leaving?
   // Whether each of the task's saved items is checked off on this phone.
   var checks: [UUID: Bool] = [:]
   // The task being edited as the form opened, or nil for a new one.
   public let task: TaskItem?
   let original: TaskDraft
+  // The ID of the task, or for a new one, what stands for it among the chains.
+  let ownID: UUID
   private let viewer: Viewer
   let household: Household
   // The day that the person chose for a repeating task, from which its schedule picks the first, or nil
@@ -50,7 +58,13 @@ public final class TaskFormModel: Identifiable {
   @ObservationIgnored var leftRules: [Repeats: RepeatRule] = [:]
   // The turn as it was on the schedule among those.
   @ObservationIgnored var leftTurn = Turn()
-  // Closes the form, or nil once a change has. A second tap can come before the form leaves the
+  // What it scheduled after it's done.
+  @ObservationIgnored var leftPick: UUID?
+  // The due date that turning on Repeat gave the task, which picking another task takes away again.
+  @ObservationIgnored var dueForRepeat: Due?
+  // Opens another task or template in place of the form.
+  @ObservationIgnored private let onOpen: @MainActor (UUID) -> Void
+  // Closes the form, or nil once it has closed. A second tap can come before the form leaves the
   // screen, and changes nothing.
   @ObservationIgnored private var onClose: (@MainActor () -> Void)?
 
@@ -61,16 +75,22 @@ public final class TaskFormModel: Identifiable {
     list: Person,
     project: UUID? = nil,
     projects: [TaskItem] = [],
+    chains: Chains = Chains(),
+    onOpen: @escaping @MainActor (UUID) -> Void = { _ in },
     onClose: @escaping @MainActor () -> Void
   ) {
     self.household = household
     self.viewer = viewer
     self.task = task
+    ownID = task?.id ?? UUID()
     self.projects = projects
+    self.chains = chains
+    current = task
     var draft = task.map { TaskDraft($0, for: viewer.person) } ?? TaskDraft(list: list)
     if task == nil { draft.project = project }
     original = draft
     self.draft = draft
+    self.onOpen = onOpen
     self.onClose = onClose
     if let task { follow(task) }
   }
@@ -83,28 +103,42 @@ public final class TaskFormModel: Identifiable {
   // Whether it goes into a project, where it has no dates and is private when the project is.
   public var isInProject: Bool { draft.project != nil && !draft.isProject }
 
-  public var title: String {
-    (isNew ? "New " : "Edit ") + (draft.isProject ? "Project" : "Task")
+  // Whether it is a template, whose dates count from the day that its wait ends.
+  public var isTemplate: Bool { draft.isTemplate }
+
+  // Whether it goes into a template's project, and so is on no list.
+  var isInTemplate: Bool {
+    guard let task else { return projects.contains { $0.id == draft.project && $0.isTemplate } }
+    return task.isTemplate && task.project != nil
   }
 
-  // Whether saving assigns the task to the other person.
+  public var title: String {
+    if isTemplate { return "Edit Template" }
+    return (isNew ? "New " : "Edit ") + (draft.isProject ? "Project" : "Task")
+  }
+
+  // Whether saving assigns the task, or the entries that a template makes, to the other person.
   public var assigns: Bool {
-    draft.list != viewer.person && (isNew || draft.list != original.list)
+    draft.list != viewer.person && (isNew || draft.list != original.list) && !isInTemplate
   }
 
   // Whether the task may go on either list, which one that is done has to be put back for.
-  public var canChooseList: Bool { task?.isCompleted != true }
+  public var canChooseList: Bool { task?.isCompleted != true && !isInTemplate }
 
-  // Both lists, each with the projects on it that the task can go into, which a project itself can't.
+  // Both lists, each with the projects on it that the task can go into, which a project itself can't, and
+  // neither can a template, since a task in one has no dates.
   public var lists: [ListChoice] {
     viewer.lists.map { choice in
-      let projects = draft.isProject ? [] : projects(on: choice.person)
+      let projects = draft.isProject || isTemplate ? [] : projects(on: choice.person)
       return ListChoice(id: choice.person, label: choice.label, projects: projects)
     }
   }
 
   private func projects(on list: Person) -> [TaskItem.Project] {
-    var projects = projects.filter { $0.list == list && canTake($0) }
+    var projects =
+      projects.filter {
+        $0.list == list && $0.isTemplate == isInTemplate && canTake($0)
+      }
       .map { TaskItem.Project(id: $0.id, title: $0.title) }
     // Its own is there even when that is done.
     if let own = task?.project, list == original.list,
@@ -161,10 +195,44 @@ public final class TaskFormModel: Identifiable {
   // Whether the task can be hidden from the other person: only one on the person's own list, or that
   // they are moving there, unless the other person assigned it, or a task in it, to them. One in a project
   // is private when that is.
-  public var canBePrivate: Bool {
+  public var canBePrivate: Bool { isOwn && unhideable == nil }
+
+  // The same, whatever is linked to it.
+  var isOwn: Bool {
     guard !isInProject, draft.list == viewer.person else { return false }
     guard original.list == viewer.person, let task else { return true }
     return ([task] + task.tasks).allSatisfy { $0.assignedBy == nil }
+  }
+
+  // Whether saving leaves the task hidden from the other person.
+  var isHidden: Bool { canBePrivate && draft.isPrivate }
+
+  var person: Person { viewer.person }
+
+  // When another entry of the same task comes, or nil when none does.
+  public var comesAgain: TaskItem.ComesAgain? { current?.comesAgain }
+
+  // For a template, all that schedules it, the soonest first.
+  public var schedulers: [TaskItem.Scheduler] { current?.schedulers ?? [] }
+
+  // A task or template that the person asked to open, though the form has changes.
+  public struct Leaving: Equatable, Sendable {
+    let id: UUID
+    public let title = "Close Without Saving?"
+    public let message = "Your changes will be lost."
+  }
+
+  // Opens what schedules a template, or the template that an entry comes from, in place of the form.
+  public func open(_ id: UUID) {
+    if hasChanges { leaving = Leaving(id: id) } else { leave(for: id) }
+  }
+
+  public func leave(_ leaving: Leaving) { leave(for: leaving.id) }
+
+  private func leave(for id: UUID) {
+    guard onClose != nil else { return }
+    onClose = nil
+    onOpen(id)
   }
 
   // What became of the task's past turns, the latest first.
@@ -177,6 +245,12 @@ public final class TaskFormModel: Identifiable {
     get { draft.start != nil }
     set {
       guard newValue != hasStartDate else { return }
+      guard !isTemplate else {
+        draft.start = newValue ? .day(.that) : nil
+        if !newValue, draft.due == nil { draft.due = .day(.that) }
+        countDates()
+        return
+      }
       guard newValue else {
         draft.start = nil
         dateRemoved()
@@ -209,6 +283,12 @@ public final class TaskFormModel: Identifiable {
     get { draft.due != nil }
     set {
       guard newValue != hasDueDate else { return }
+      guard !isTemplate else {
+        draft.due = newValue ? .day(.that) : nil
+        if !newValue, draft.start == nil { draft.start = .day(.that) }
+        countDates()
+        return
+      }
       guard newValue else {
         draft.due = nil
         dateRemoved()
@@ -287,6 +367,10 @@ public final class TaskFormModel: Identifiable {
         draft.notifyAt = nil
         return
       }
+      guard !isTemplate else {
+        notifyTime = suggestedTime(on: Day.that.start(in: household.calendar))
+        return
+      }
       let now = household.now
       notifyTime = household.calendar.dateInterval(of: .hour, for: now)?.end ?? now
     }
@@ -301,8 +385,10 @@ public final class TaskFormModel: Identifiable {
   }
 
   // The first time the picker offers. One that has passed would notify nobody, so only the task's
-  // own can be earlier than now.
-  public var earliestNotifyTime: Date { min(household.now, notifyTime) }
+  // own can be earlier than now. A template's is at a time of a day to come.
+  public var earliestNotifyTime: Date {
+    isTemplate ? .distantPast : min(household.now, notifyTime)
+  }
 
   // The photo the task has once it is saved.
   public var photo: TaskPhoto? {
@@ -333,10 +419,12 @@ public final class TaskFormModel: Identifiable {
 
   // Follows the photo and the checks of the task being edited as `find` has them now, since a photo can
   // arrive from the server, or either change on another phone, while the form is open. So can the projects
-  // that it can go into, and one that is gone leaves the task on its list, hidden if the project was.
-  func follow(_ find: (UUID) -> TaskItem?, projects: [TaskItem]) {
+  // that it can go into, and one that is gone leaves the task on its list, hidden if the project was, and so
+  // can what schedules what.
+  func follow(_ find: (UUID) -> TaskItem?, projects: [TaskItem], chains: Chains) {
     let last = self.projects.first { $0.id == draft.project }
     self.projects = projects
+    self.chains = chains
     if case .project(let id) = place,
       !lists.contains(where: { $0.projects.contains { $0.id == id } })
     {
@@ -348,6 +436,7 @@ public final class TaskFormModel: Identifiable {
   }
 
   private func follow(_ now: TaskItem) {
+    current = now
     savedPhoto = now.photo
     for item in now.checklist { checks[item.id] = item.isChecked }
   }
@@ -362,6 +451,7 @@ public final class TaskFormModel: Identifiable {
 
   public var canSave: Bool {
     draft.hasValidTitle && draft.hasValidNote && draft.hasValidItems && !isOpeningPhoto
+      && !needsPick && !hidesOneOfTwo
   }
 
   public func save() {
@@ -385,10 +475,14 @@ public final class TaskFormModel: Identifiable {
 
   // What to ask before skipping the task, or nil for one that can't be. Skipping saves nothing else.
   public var skipQuestion: SkipQuestion? {
-    var question = task.flatMap(household.skipQuestion)
+    var question = task.flatMap { household.skipQuestion(for: $0, in: chains) }
     if hasChanges { question?.message += " Your unsaved changes will be lost." }
     return question
   }
+
+  // Whether the form offers to delete what it edits. What schedules a template would go on making entries of
+  // it.
+  public var canDelete: Bool { !isNew && !isTemplate }
 
   // Deletes the task being edited. A repeating one goes with every turn.
   public func delete() {
@@ -397,7 +491,7 @@ public final class TaskFormModel: Identifiable {
   }
 
   // What to ask before deleting the task, or nil for a new one.
-  public var deletion: DeletionQuestion? { task.map(household.deletion) }
+  public var deletion: DeletionQuestion? { task.map { household.deletion(of: $0, in: chains) } }
 
   // Closes the form once a change to the lists goes through.
   private func finish(_ change: () throws -> Void) {

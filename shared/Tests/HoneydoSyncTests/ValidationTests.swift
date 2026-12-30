@@ -92,6 +92,7 @@ struct ValidationTests {
       ("repeats", rule(["unit": .string("month"), "days": .array([.integer(32)])])),
       ("repeats", rule(["unit": .string("year"), "days": .array([.string("02-29")])])),
       ("repeats", rule(["from": .string("done"), "days": .null, "missed": .null])),
+      ("repeats", rule(["from": .string("another"), "template": owner])),
       ("movedFrom", .string("2026-12-25")), ("movedFrom", .null),
       ("usual", .null), ("usual", .object(["start": .null, "due": .string("2026-12-25")])),
       ("usual", .object(["due": .integer(5), "notifyAt": .integer(4)])),
@@ -141,6 +142,8 @@ struct ValidationTests {
       ("notifyNow", .bool(true)), ("notifyWhenDone", .bool(true)),
       ("snoozedUntil", .integer(1_798_156_800_000)), ("snoozedUntil", .null),
       ("deleted", .bool(true)), ("deleted", .bool(false)), ("deletedBy", owner),
+      ("template", owner), ("template", .null), ("timesPutBack", .integer(2)),
+      ("scheduled", .integer(0)), ("skipped", .bool(true)), ("takenBack", .bool(true)),
     ] as [(String, JSONValue)]
   )
   func takes(_ field: String, _ value: JSONValue) {
@@ -178,6 +181,9 @@ struct ValidationTests {
       ("repeats", rule(["unit": .string("month"), "days": .array([.integer(33)])])),
       ("repeats", rule(["unit": .string("year"), "days": .array([.string("02-30")])])),
       ("repeats", rule(["missed": .string("skip")])), ("repeats", rule(["zone": .string("")])),
+      ("repeats", rule(["from": .string("another")])),
+      ("repeats", rule(["from": .string("another"), "template": .string("Bathroom")])),
+      ("repeats", rule(["from": .string("another"), "template": owner, "every": .integer(0)])),
       ("movedFrom", .string("Tuesday")), ("movedFrom", .integer(1_798_156_800_000)),
       ("usual", .string("2026-12-25")), ("usual", .object(["start": .string("Tuesday")])),
       ("usual", .object(["notifyAt": .string("2026-12-25")])),
@@ -217,7 +223,9 @@ struct ValidationTests {
       ("completedBy", .null),
       ("photo", .string("photo.jpg")), ("completedAt", .bool(true)),
       ("notifyAt", .string("2026-12-25")), ("snoozedUntil", .string("2026-12-25")),
-      ("deleted", .null), ("deletedBy", .null),
+      ("deleted", .null), ("deletedBy", .null), ("template", .string("Bathroom")),
+      ("timesPutBack", .null), ("scheduled", .bool(true)), ("skipped", .null),
+      ("takenBack", .integer(1)),
     ] as [(String, JSONValue)]
   )
   func refusesAnotherKindOfValue(_ field: String, _ value: JSONValue) {

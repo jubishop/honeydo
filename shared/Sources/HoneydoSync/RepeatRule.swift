@@ -75,11 +75,27 @@ public struct RepeatRule: Hashable, Sendable {
     return days
   }
 
+  private var calendar: Calendar { .inZone(zone) }
+}
+
+extension Calendar {
   // One that this phone or server doesn't know, as from a newer list of them, goes by UTC.
-  private var calendar: Calendar {
+  static func inZone(_ zone: String) -> Calendar {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: zone) ?? .gmt
     return calendar
+  }
+}
+
+extension Day {
+  // The day this many of a unit later.
+  func adding(_ count: Int, _ unit: RepeatRule.Unit) -> Day {
+    switch unit {
+    case .day: adding(days: count)
+    case .week: adding(days: count * 7)
+    case .month: adding(months: count)
+    case .year: adding(months: count * 12)
+    }
   }
 }
 
@@ -135,15 +151,7 @@ extension RepeatRule {
       let passed = last < today ? max(today, told ?? today) : today
       if missed != .every { while next <= passed { next = day(in: days, after: next) } }
       return moved(turn, to: next)
-    case .done(let unit):
-      let next =
-        switch unit {
-        case .day: today.adding(days: every)
-        case .week: today.adding(days: every * 7)
-        case .month: today.adding(months: every)
-        case .year: today.adding(months: every * 12)
-        }
-      return moved(turn, to: next)
+    case .done(let unit): return moved(turn, to: today.adding(every, unit))
     }
   }
 

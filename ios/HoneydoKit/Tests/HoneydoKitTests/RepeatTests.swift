@@ -307,7 +307,7 @@ struct RepeatTests {
       )
       for title in ["Dishes", "Taxes", "Trash"] {
         let task = try household.task(title)
-        #expect(!task.hasNext && household.skipQuestion(for: task) == nil)
+        #expect(try !task.hasNext && household.skipQuestion(for: task) == nil)
       }
     }
   }
@@ -316,7 +316,7 @@ struct RepeatTests {
   @Test func skippingLeavesATaskThatNoLongerRepeats() throws {
     try withHousehold { household, _ in
       try household.addRepeating("Trash", trash)
-      let question = try #require(household.skipQuestion(for: household.task("Trash")))
+      let question = try #require(try household.skipQuestion(for: household.task("Trash")))
       try household.edit("Trash") { $0.repeats = nil }
       let before = try household.record("Trash")
       try household.skip(question)

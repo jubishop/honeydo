@@ -104,15 +104,24 @@ struct ChecklistSection: View {
     let isChecked = model.isChecked(item)
     let name = item.text.isEmpty ? "Item" : item.text
     return HStack(spacing: 0) {
-      Button {
-        model.setChecked(item, !isChecked)
-      } label: {
-        CheckCircle(isChecked: isChecked)
+      if model.canCheck {
+        Button {
+          model.setChecked(item, !isChecked)
+        } label: {
+          CheckCircle(isChecked: isChecked)
+            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(isChecked ? "Uncheck \(name)" : "Check Off \(name)")
+      } else {
+        // The circle of a template's own row.
+        Image(systemName: "circle.dashed")
+          .foregroundStyle(.muted)
+          .imageScale(.large)
           .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-          .contentShape(.rect)
+          .accessibilityHidden(true)
       }
-      .buttonStyle(.borderless)
-      .accessibilityLabel(isChecked ? "Uncheck \(name)" : "Check Off \(name)")
       TextField(
         "Item",
         // `item` is as the row was last drawn, which would take back what was typed since.

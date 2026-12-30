@@ -108,8 +108,7 @@ extension Household {
     in edit: inout RecordEdit
   ) {
     guard checks != task.turnChecks else { return }
-    let last = task.fields[.turnChecks]?.clock ?? edit.zero
-    let clock = SyncClock(time: last.time, counter: last.counter + 1, phone: edit.phone)
+    let clock = edit.justAfter(task, writing: [.turnChecks])
     edit.write(.task, task.id, [.turnChecks: checks.value], clock: clock)
   }
 
@@ -203,12 +202,18 @@ extension Household {
     }
   }
 
-  // Goes on to the turn after the one that someone was asked about, without doing that one. Nothing tells
-  // of it, in the history or to whoever assigned the task. Once the task is on another turn, as when the
-  // other person did that one meanwhile, this changes nothing.
+  // Goes on to the turn after the one that someone was asked about, or to another task's next entry, without
+  // doing that one. Nothing tells of it, in the history or to whoever assigned the task. Once the task is on
+  // another turn, or done, as when the other person did it meanwhile, this changes nothing.
   func skip(_ question: SkipQuestion) throws {
     try store.edit { edit in
-      let (held, task) = try held(question.task, in: edit)
+      let (held, task) = try heldTask(question.task, in: edit)
+      if let pick = question.pick {
+        let scheduled = try chains(in: edit.db).scheduled(by: held.record)
+        guard !task.isCompleted, scheduled?.pick == pick else { return }
+        try skip(held, by: pick, in: &edit)
+        return
+      }
       guard task.hasNext, let rule = task.repeats, rule.day(of: task.turn) == question.turn else {
         return
       }
@@ -256,12 +261,17 @@ extension Household {
       try String.fetchAll(
         db,
         sql: """
-          SELECT id FROM task WHERE list = ? AND title IS NOT NULL AND deleted IS NOT 1
-            AND completedAt IS NOT NULL AND repeats IS NOT NULL AND project IS NULL ORDER BY id
+          SELECT id FROM task WHERE list = ? AND title IS NOT NULL AND completedAt IS NOT NULL
+            AND repeats IS NOT NULL AND json_extract(repeats, '$.from') IS NOT ?
+            AND project IS NULL ORDER BY id
           """,
-        arguments: [person.id.uuidString]
+        arguments: [person.id.uuidString, Pick.from]
       )
       .compactMap(UUID.init(uuidString:))
+      .filter { id in
+        guard let record = try RecordColumns.fetch(.task, id: id, in: db) else { return false }
+        return !record.isDeleted && record.repeats != nil
+      }
   }
 
   // Checks those off as of when each was completed, by whoever did, which an older build doesn't say.

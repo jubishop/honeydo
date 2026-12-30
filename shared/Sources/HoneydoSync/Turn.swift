@@ -127,7 +127,7 @@ extension SyncRecord {
   public func completer(in field: FieldName) -> Person? { person(in: .completedBy, with: field) }
 
   // Who deleted the task, or nil when an older build did, which names nobody, or when it isn't deleted.
-  public var deleter: Person? { deleted ? person(in: .deletedBy, with: .deleted) : nil }
+  public var deleter: Person? { isDeleted ? person(in: .deletedBy, with: .deleted) : nil }
 
   // The person that a field names, if the same write set this other one.
   func person(in field: FieldName, with other: FieldName) -> Person? {

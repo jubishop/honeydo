@@ -140,8 +140,50 @@ extension Household {
     return try #require(try store.read { db in try RecordColumns.fetch(.task, id: id, in: db) })
   }
 
+  // What the app asks before it skips or deletes a task.
+  func skipQuestion(for task: TaskItem) throws -> SkipQuestion? {
+    skipQuestion(for: task, in: try store.read(chains))
+  }
+
+  func deletion(of task: TaskItem) throws -> DeletionQuestion {
+    deletion(of: task, in: try store.read(chains))
+  }
+
   // Skips the turn that a task is on, as someone who says yes at once does.
-  func skip(_ task: TaskItem) throws { try skip(#require(skipQuestion(for: task))) }
+  func skip(_ task: TaskItem) throws { try skip(#require(try skipQuestion(for: task))) }
+
+  // Has checking a task off schedule another, by the ID of its template, as the form does, or nothing for nil.
+  func pick(_ template: UUID?, for task: TaskItem, days: Int = 3) throws {
+    let opened = try draft(of: task)
+    var draft = opened
+    draft.repeats = template.map { _ in
+      RepeatRule(every: days, .done(.day), zone: losAngeles.timeZone.identifier)
+    }
+    draft.picked = template
+    try save(draft, over: opened, to: task.id)
+  }
+
+  // The same for two tasks by their titles, as they are on a list.
+  func schedule(_ picked: String, after title: String, days: Int = 3) throws {
+    try pick(record(picked).templateID, for: task(title), days: days)
+  }
+
+  // The template with this title on either list.
+  func template(_ title: String) throws -> TaskItem {
+    let templates = try Person.allCases.flatMap { try list($0).templates }
+    return try #require(templates.first { $0.title == title }, "No template \(title)")
+  }
+
+  // What waits in Upcoming, with what each template's row says it waits for.
+  func waiting(_ person: Person = .owner) throws -> [String] {
+    try list(person).upcomingRows
+      .map { row in
+        switch row {
+        case .task(let task): task.title
+        case .template(let row): "\(row.template.title): \(row.wait.label)"
+        }
+      }
+  }
 
   // Adds a task, to the list of whoever uses the phone unless `list` says otherwise.
   func add(

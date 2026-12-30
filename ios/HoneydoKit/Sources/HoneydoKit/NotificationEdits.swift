@@ -27,7 +27,8 @@ extension Household {
       store = try PhoneStore(honeydo, writer: store.writer, device: nil, time: .fixed(time))
     }
     return try store.edit { edit in
-      if let record = try edit.fetch(.task, id) {
+      let record = try edit.fetch(.task, id)
+      if let record {
         // A task whose project went has gone with it.
         guard let held = try fetchTask(id, in: edit.db),
           held.awaits(edit.member, on: turn, at: Date(milliseconds: edit.now)),
@@ -35,7 +36,7 @@ extension Household {
         else { return false }
         // Without the whole task, as when it has yet to arrive, a phone can't tell what comes next.
         if action == .done, let rule = record.repeats,
-          TaskItem(held, holding: [], at: now) != nil
+          TaskItem(held, holding: [], at: now, in: calendar) != nil
         {
           try checkOff(
             held,
@@ -62,6 +63,7 @@ extension Household {
         case .tomorrow: [.snoozedUntil: .integer(tomorrowMorning(after: edit.now))]
         }
       edit.write(.task, id, values)
+      if action == .done, let record { try makeNext(after: record, at: edit.now, in: &edit) }
       return true
     }
   }
@@ -108,7 +110,7 @@ extension HeldTask {
   // Whether the task is open and on this person's list, as far as the phone knows, with a repeating
   // one's `turn` still to do.
   fileprivate func awaits(_ person: UUID, on turn: PushTurn?, at now: Date) -> Bool {
-    guard !record.deleted, completedAt(at: now) == nil, (list?.id ?? person) == person else {
+    guard !record.isDeleted, completedAt(at: now) == nil, (list?.id ?? person) == person else {
       return false
     }
     guard let turn, let rule = record.repeats, let day = rule.day(of: record.turn(at: now)) else {

@@ -10,9 +10,7 @@ struct RepeatSection: View {
   var body: some View {
     Section {
       Picker("Repeat", selection: $model.repeats) {
-        Text("Never").tag(TaskFormModel.Repeats.never)
-        Text("On a schedule").tag(TaskFormModel.Repeats.onSchedule)
-        Text("After it's done").tag(TaskFormModel.Repeats.afterDone)
+        ForEach(model.repeatChoices, id: \.self) { Text($0.label).tag($0) }
       }
       .pickerStyle(.segmented)
       .labelsHidden()
@@ -23,10 +21,11 @@ struct RepeatSection: View {
           ForEach(RepeatRule.Missed.allCases, id: \.self) { Text($0.label).tag($0) }
         }
       }
+      if model.repeats == .afterDone { ScheduleRow(model: model) }
     } header: {
       Text("Repeat").foregroundStyle(.muted)
     } footer: {
-      if let summary = model.repeatSummary { Text(summary).foregroundStyle(.muted) }
+      FormFooter(notes: [model.repeatSummary], warning: model.scheduleWarning)
     }
   }
 

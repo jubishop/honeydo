@@ -28,6 +28,8 @@ the whole app, with more pictures.
 - **Dates:** a due date, and a start date that keeps a task in Upcoming until then.
 - **Repeating tasks:** on a schedule or a while after the last time, with a choice
   of what a missed turn means, and a history of each time it was done.
+- **Chores that take turns:** checking off one task can schedule another, such as the
+  bathroom three days after the kitchen.
 - **Projects and checklists:** tasks inside a project, and small steps inside a
   task.
 - **Notes and photos:** links in a note open with a tap, and a photo shows on the

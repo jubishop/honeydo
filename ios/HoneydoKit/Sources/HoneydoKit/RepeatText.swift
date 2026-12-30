@@ -83,7 +83,7 @@ extension YearDay {
 
 extension [String] {
   // Such as "the 1st, the 15th, and the last day".
-  fileprivate func inWords(_ calendar: Calendar) -> String {
+  func inWords(_ calendar: Calendar) -> String {
     formatted(.list(type: .and).locale(calendar.locale ?? .autoupdatingCurrent))
   }
 }

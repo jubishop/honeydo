@@ -1,0 +1,154 @@
+import AppSync
+import AppSyncPhone
+import Foundation
+import GRDB
+import HoneydoSync
+
+// What becomes of an ordinary task, and of the entry that comes after one that schedules another.
+extension Household {
+  // Completes a task as of the edit.
+  func complete(_ held: HeldTask, in edit: inout RecordEdit) throws {
+    edit.write(.task, held.id, Self.completion(in: edit))
+    try makeNext(after: held.record, at: edit.now, in: &edit)
+  }
+
+  // What completing an ordinary task writes.
+  static func completion(in edit: RecordEdit) -> [FieldName: FieldValue] {
+    [.completedAt: .integer(edit.now), .completedBy: .id(edit.member)]
+  }
+
+  // Puts a completed task, or one that was skipped, back on its list, and takes away the entry that came of it,
+  // unless someone did, skipped, or changed that since.
+  func putBack(_ held: HeldTask, in edit: inout RecordEdit) throws {
+    let record = held.record
+    var values: [FieldName: FieldValue] = [:]
+    if record.integer(.completedAt) != nil { values[.completedAt] = .null }
+    if record.deleted { values[.deleted] = .bool(false) }
+    if record.pick != nil || record.integer(.scheduled) != nil {
+      values[.timesPutBack] = .integer(record.timesPutBack + 1)
+      if let next = try fetchTask(record.nextEntryID, in: edit.db), !next.record.isDeleted,
+        next.isAsMade
+      {
+        edit.write(
+          .task,
+          next.id,
+          Self.deletion(of: next).merging([.takenBack: .bool(true)]) { $1 }
+        )
+      }
+    }
+    edit.write(.task, record.id, values)
+  }
+
+  // What anything that takes a task off its list writes. A project's tasks go with it.
+  private static func deletion(of held: HeldTask) -> [FieldName: FieldValue] {
+    var values: [FieldName: FieldValue] = [.deleted: .bool(true)]
+    if held.record.isProject { values[.deletedTasks] = .idSet(Set(held.tasks.map(\.id))) }
+    return values
+  }
+
+  // Goes on to the entry that checking this one off would make, without doing it.
+  func skip(_ held: HeldTask, by pick: Pick, in edit: inout RecordEdit) throws {
+    let day = pick.day(skipping: held.record.writtenTurn, at: Date(milliseconds: edit.now))
+    let values: [FieldName: FieldValue] = [.deletedBy: .id(edit.member), .skipped: .bool(true)]
+    edit.write(.task, held.id, Self.deletion(of: held).merging(values) { $1 })
+    try makeNext(after: held.record, waitingFrom: day, at: edit.now, in: &edit)
+  }
+
+  // Deletes a task, which either person can then put back for a while. A project goes with all its tasks,
+  // which come back with it. A completed one goes with every other time that the same task was done.
+  func delete(_ id: UUID) throws {
+    try store.edit { edit in
+      let held = try held(id, in: edit).held
+      // What schedules a template would go on making entries of it.
+      guard !held.record.isTemplate || held.project != nil else { throw Failure.missing }
+      if held.project != nil { try keepMissedTurns(of: held, by: now, in: &edit) }
+      var gone = [held]
+      if held.project == nil, held.isCompleted {
+        gone += try chains(in: edit.db).entries(of: held.record.templateID)
+          .filter { $0.isCompleted && $0.id != id }
+      }
+      for held in gone {
+        let values = Self.deletion(of: held).merging([.deletedBy: .id(edit.member)]) { $1 }
+        edit.write(held.record, values)
+      }
+    }
+  }
+
+  // Puts a deleted task back where it was, with everything it held and every other time it was done that went
+  // with it. One that the other person has put back by now stays as it is.
+  func restore(_ id: UUID) throws {
+    try store.edit { edit in
+      guard let held = try fetchEither(id, in: edit.db) else { throw Failure.missing }
+      let record = held.record
+      guard record.isDeleted else { return }
+      guard DeletedTask(held, holding: [], at: now, in: calendar) != nil else {
+        throw Failure.missing
+      }
+      if record.isSkipped {
+        try putBack(held, in: &edit)
+        return
+      }
+      edit.write(record, [.deleted: .bool(false)])
+      guard held.project == nil, record.integer(.completedAt) != nil else { return }
+      let chains = try chains(in: edit.db)
+      for other in chains.entries.values
+      where other.record.templateID == record.templateID && other.record.isDeleted
+        && other.record.integer(.completedAt) != nil
+        && other.record.fields[.deleted]?.clock == record.fields[.deleted]?.clock
+      {
+        edit.write(.task, other.id, [.deleted: .bool(false)])
+      }
+    }
+  }
+
+  // The tasks on the person's list that are completed or skipped, and whose pick has yet to make the entry after
+  // them: checked off by an older build, or by a notification's Done on a phone that lacked the task or its
+  // template, or done or skipped on one that hadn't heard that someone put them back, which took that entry. One
+  // that was never put back lost none.
+  func owedEntries(in db: Database) throws -> [UUID] {
+    guard let person = try Self.person(db) else { return [] }
+    return
+      try String.fetchAll(
+        db,
+        sql: """
+          SELECT id FROM task WHERE list = ? AND (completedAt IS NOT NULL OR skipped = 1)
+            AND repeats IS NOT NULL AND project IS NULL
+            AND (scheduled IS NOT IFNULL(timesPutBack, 0) OR timesPutBack > 0) ORDER BY id
+          """,
+        arguments: [person.id.uuidString]
+      )
+      .compactMap(UUID.init(uuidString:))
+      .filter { id in
+        guard let record = try fetchTask(id, in: db)?.record, let pick = record.pick,
+          let pickedAt = record.fields[.repeats]?.clock, let leftAt = record.whenLeft,
+          pickedAt <= leftAt, let template = try fetchTemplate(pick.template, in: db),
+          template.record.isPrivate == record.isPrivate, template.record.fields[.title] != nil
+        else { return false }
+        return try record.integer(.scheduled) != record.timesPutBack
+          || fetchTask(record.nextEntryID, in: db)?.record.isTakenBack == true
+      }
+  }
+
+  // Makes those entries, as of when each task was completed or skipped.
+  func makeOwedEntries() throws {
+    try store.edit(byPerson: false) { edit in
+      for id in try owedEntries(in: edit.db) {
+        guard let record = try fetchTask(id, in: edit.db)?.record, let leftAt = record.whenLeft
+        else { continue }
+        let time = record.isSkipped ? leftAt.time : record.integer(.completedAt) ?? leftAt.time
+        let day =
+          record.isSkipped
+          ? record.pick?.day(skipping: record.writtenTurn, at: Date(milliseconds: time)) : nil
+        try makeNext(after: record, waitingFrom: day, at: time, in: &edit)
+      }
+    }
+  }
+}
+
+extension SyncRecord {
+  // The write that completed or skipped it, or nil for one that is to do or that someone deleted.
+  fileprivate var whenLeft: SyncClock? {
+    if isSkipped { return fields[.deleted]?.clock }
+    return isDeleted || integer(.completedAt) == nil ? nil : fields[.completedAt]?.clock
+  }
+}

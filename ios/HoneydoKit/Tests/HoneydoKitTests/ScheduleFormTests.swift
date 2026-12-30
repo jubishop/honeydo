@@ -646,6 +646,11 @@ struct ChainPrivacyTests {
     try withHousehold { household, time in
       try addProjectCircle(to: household)
       let entry = try #require(try household.list(.owner).upcoming.first)
+      // Deleted before the project was, it can be put back by itself.
+      var draft = TaskDraft(list: .owner)
+      (draft.title, draft.project) = ("Prune", entry.id)
+      try household.add(draft)
+      try household.delete(household.task("Prune").id)
       try household.skip(entry)
       time.advance(by: hour)
       if isElsewhere {
@@ -664,7 +669,7 @@ struct ChainPrivacyTests {
       @MainActor func gone() throws -> [SyncRecord] {
         try records(household).filter { $0.id == entry.id || $0.projectID == entry.id }
       }
-      #expect(try gone().count == 2 && gone().allSatisfy(\.isPrivate))
+      #expect(try gone().count == 3 && gone().allSatisfy(\.isPrivate))
       #expect(try household.store.read(household.unsettledProjects).isEmpty)
 
       time.advance(by: hour)

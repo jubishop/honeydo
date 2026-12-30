@@ -542,6 +542,37 @@ struct ScheduleTests {
     }
   }
 
+  // Ben adds a task to an entry of his kitchen project while Ann skips that, so it is on his list. It names a
+  // project that he then hides, so it is hidden too, and stays so when he shows the rest again.
+  @Test func aTaskAddedToAGoneProjectIsHiddenWithIt() async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addKitchenCircle()
+      try await settle(server, [ben, ann, other])
+      ben.time.set(10)
+      try ben.complete("Trash")
+      try await settle(server, [ben, ann, other])
+      ben.time.set(20)
+      let entry = try ben.task("Kitchen").id
+      try ben.add("Mop", to: .second) { $0.project = entry }
+      ann.time.set(20)
+      try ann.skip("Kitchen")
+      try await settle(server, [ann, ben, other])
+      for phone in [ann, ben, other] { #expect(try phone.open(.second) == ["Mop"]) }
+
+      for (index, isPrivate) in [true, false].enumerated() {
+        ben.time.set(30 + index)
+        try ben.edit("Trash") { $0.isPrivate = isPrivate }
+        try await settle(server, [ben, ann, other])
+        #expect(try ann.open(.second).isEmpty)
+        #expect(try ann.upcoming(.second) == (isPrivate ? [] : ["Trash"]))
+        for phone in [ben, other] {
+          let open = try phone.list(of: .second).open
+          #expect(open.map(\.title) == ["Mop"] && open.allSatisfy(\.isPrivate))
+        }
+      }
+    }
+  }
+
   // Nothing of the kitchen's chain shows to Ann but one entry, and that only if it can be put back. Nothing that
   // her phone has names what Ben's still show.
   private func expectHidden(

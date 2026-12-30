@@ -426,6 +426,33 @@ struct ProjectTests {
     }
   }
 
+  // Ann adds a task to Ben's project and deletes that, while he hides it. Her phone hears no more of the project, so
+  // the task shows on the list to both, as one does that she adds to a hidden one, and stays out when he puts the
+  // project back.
+  @Test(arguments: [false, true])
+  func aTaskDeletedWithAHiddenProjectShowsToBoth(isHiddenLast: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addProject("Trip", "Book", to: .second)
+      #expect(try await server.settle(ben, ann, other) == [])
+      ann.time.set(isHiddenLast ? 10 : 20)
+      try ann.add("Tent", in: "Trip")
+      try ann.delete("Trip")
+      ben.time.set(isHiddenLast ? 20 : 10)
+      try ben.edit("Trip") { $0.isPrivate = true }
+      try await settle(server, [ann, ben, other])
+      for phone in [ann, ben, other] {
+        #expect(try phone.shown(.second) == ["Tent"])
+        #expect(try phone.deleted(.second) == (phone.isAnns ? [] : ["Trip"]))
+      }
+      ben.time.set(30)
+      try ben.restore("Trip")
+      try await settle(server, [ben, ann, other])
+      for phone in [ann, ben, other] {
+        #expect(try phone.shown(.second) == (phone.isAnns ? ["Tent"] : ["Tent", "Trip [Book]"]))
+      }
+    }
+  }
+
   // Ann's phone gives a task its project's list again only after Ben, whose phone is offline, took the project
   // back and hid it. What he did stands, since nobody asked for what her phone wrote.
   @Test(arguments: [false, true])

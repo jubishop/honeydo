@@ -440,7 +440,8 @@ can be what the same check-off made on another phone.
 
 **What is linked by picks** is private or visible as a whole. A record says who may see it
 by itself, so hiding one writes the marks of each other one, completed and deleted ones
-included, and of the tasks that a project has or that went with it.
+included, and of the tasks that a project has, that went with it, or that can still be
+put back into it.
 
 - **An entry that stays visible** while its template is hidden, since no pick links the
   two, gets `template: null`, before anything else is written. It is a task of its own
@@ -602,7 +603,7 @@ phones agree, whichever of them holds the project:
 | The project | The task shows |
 | --- | --- |
 | Is there | In it |
-| Is private, and the task is visible, from the other person or on their list | On its own `list` |
+| Is private, deleted or not, and the task is visible, from the other person or on their list | On its own `list` |
 | Is visible, and the task is private | On its own `list`, still hidden |
 | Was deleted, along with the task | Nowhere, until someone puts the project back |
 | Was deleted by someone who didn't have the task yet | On its own `list` |
@@ -665,11 +666,12 @@ each task in it and the `done` of each of their items:
 | Moved to the other list | The task is in it there |
 | Hidden, and the task is its person's own | In it, and hidden. If the other phone got the task first, it shows it nowhere, and drops it once a phone of the project's person has synced |
 | Hidden, and the other person added the task | On the list of the project's person, visible to both, since an assigned task is never private |
+| Hidden, and the other person added the task and then deleted the project | On the same list, since their phone hears no more of the project and can't tell that the task went with it |
 | Shown to both, on another phone of the person who added the task while it was hidden | On their list, still hidden |
 | Moved to the other list and hidden there | On the list that the project was on |
 | Completed | In it, still to do. The project stays in Completed, and its count says that a task is left |
 | Checked off, when it repeats | In it, for the next turn |
-| Deleted | On the list |
+| Deleted | On the list, and hidden there if the project is and the task is its person's own |
 
 A task that one person takes out of a project while the other moves the project
 goes to the list that the later of them picked. One put into two projects goes into

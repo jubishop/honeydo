@@ -429,8 +429,14 @@ on a phone without the template. A check-off or a skip is also left without it w
 another phone had put the entry back before, which took away the one that both had made.
 The next updated phone of the task's person that holds the template makes the entry, as of
 the time of the check-off or skip, when `scheduled` isn't its `timesPutBack` and the pick
-is no later. When two phones each put an entry back, the count can end at one whose entry
-was taken back, so making the next one goes on to the first count without that.
+is no later.
+
+**When two phones each put an entry back,** both raise `timesPutBack` to the same number,
+whose entry one of them may have made by checking it off again in between. The next
+check-off or skip takes that one for its own while it is still to do and names the same
+template, and otherwise raises the count to the first with no entry like that. Making what
+a check-off was left without passes over only those that were taken back, since any other
+can be what the same check-off made on another phone.
 
 **What is linked by picks** is private or visible as a whole. A record says who may see it
 by itself, so hiding one writes the marks of each other one, completed and deleted ones
@@ -794,6 +800,7 @@ told it is done. One that is deleted waits in
 | An entry checked off while the other person edits the template | Done. The new entry has what the template had on the phone that checked it off |
 | An entry put back while the other person changes or finishes the one it made | Back, and the one it made stays |
 | An entry put back, and then checked off or skipped on a phone that hasn't heard | Done or skipped, with a new entry once a phone of its person has both |
+| An entry put back by both people, of whom one had checked it off again before the other put it back | To do, and what that check-off made stays. The next check-off makes another only if that one was done, skipped, or deleted, or went into a project |
 | Both people pick one task for two others | Both schedule the same template |
 | An entry checked off while its person hides it on another phone | Done, with a new entry, which is hidden once a phone of its person has both |
 | Made private on one phone and assigned on another of the same person's | Assigned, and so visible. Each person is told what they would be had nobody hidden it |

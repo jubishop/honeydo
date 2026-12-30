@@ -915,7 +915,11 @@ took the push.
     what it did again, when nothing it sends says that a turn ended in between.
   - What was done after the other person's phone, with its clock set ahead, ended the
     project's turn, until the real time passes that phone's. Completions are compared by
-    each phone's own time. [#121](https://github.com/jubishop/honeydo/issues/121) tracks it.
+    each phone's own time. The owner
+    [accepted this](https://github.com/jubishop/honeydo/issues/121) on 2026-12-29: it takes
+    an iPhone whose owner turned off automatic time and set the clock ahead, it costs one
+    notification and nothing of the task or its history, and a fix would add more special
+    cases to what counts as done.
 - **A task that left its project** by the time the server hears counts as it would
   there, both when the project gave it back a completion and when it was done again.
 - **Waking:** the sender sleeps until the next time in either table, the next

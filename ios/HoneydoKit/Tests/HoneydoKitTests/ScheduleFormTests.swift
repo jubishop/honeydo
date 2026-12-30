@@ -374,6 +374,38 @@ struct ScheduleFormTests {
     }
   }
 
+  // One added to the other person's project can tell when it is done, in each entry when it goes into the template.
+  @Test(arguments: Person.allCases)
+  func aTaskForAProjectsTemplateTellsWhenItIsDone(list: Person) throws {
+    try withHousehold { household, _ in
+      let isTheirs = list == .second
+      var project = TaskDraft(list: list)
+      (project.title, project.isProject) = ("Garden", true)
+      try household.add(project)
+      try household.add(kitchen)
+      let model = opened(household)
+      try schedule("Garden", after: household.task(kitchen), in: model)
+      for garden in [try household.task("Garden"), try household.template("Garden")] {
+        model.timeChanged()
+        model.open(garden)
+        model.add()
+        let form = try #require(model.form)
+        #expect(form.assigns == isTheirs, "Template: \(garden.isTemplate)")
+        #expect(form.canNotifyNow == (isTheirs && !garden.isTemplate))
+        form.draft.title = garden.isTemplate ? "Weed" : "Prune"
+        form.draft.notifyWhenDone = form.assigns
+        form.save()
+      }
+      try household.setCompleted(household.task(kitchen).id, true)
+      let entry = try #require(try household.list(list).upcoming.first)
+      #expect(entry.tasks.map(\.title) == ["Weed"])
+      let weed = try #require(entry.tasks.first)
+      #expect(weed.assignedBy == (isTheirs ? .owner : nil))
+      #expect(try household.record("Weed").id == weed.id)
+      #expect(try household.record("Weed").bool(.notifyWhenDone) == isTheirs)
+    }
+  }
+
   // The next day, a template waits a day longer.
   @Test func theListChangesAtMidnightWhileATemplateWaits() throws {
     try withHousehold { household, time in

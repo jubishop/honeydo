@@ -572,7 +572,9 @@ For moving:
   again before saving brings them back. The times that a repeating task was done
   stay in its history.
 - **A task put into the other person's project** is marked as from whoever put it
-  there, and offers "Right now" and "When it's done".
+  there, and offers "Right now" and "When it's done". One put into the project's
+  [template](#a-task-that-schedules-another--2026-12-28) offers only the latter, for the
+  entries made from then on.
 - **Moving a project** to the other list assigns it with all its tasks, which
   notify nobody of their own.
 - **A private project** isn't offered for a task that the other person assigned, and

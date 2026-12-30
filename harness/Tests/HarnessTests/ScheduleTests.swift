@@ -466,6 +466,114 @@ struct ScheduleTests {
     }
   }
 
+  // How an entry can be gone from its list. It is taken back when someone puts back what scheduled it.
+  enum Gone { case skipped, deleted, takenBack }
+
+  // An entry of Ben's kitchen project goes with the dishes that Ann put in it, or in its template. Then he hides
+  // the chain that it was made by, which neither keeps that from being hidden nor comes back.
+  @Test(
+    arguments: [
+      (.skipped, false), (.skipped, true), (.deleted, false), (.deleted, true), (.takenBack, true),
+    ] as [(Gone, Bool)]
+  )
+  func hidingAChainLeavesATaskGoneWithItsProject(gone: Gone, isInTemplate: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addKitchenCircle()
+      try await settle(server, [ben, ann, other])
+      ann.time.set(5)
+      if isInTemplate {
+        let template = try ann.template("Kitchen").id
+        try ann.add("Dishes", to: .second) { $0.project = template }
+        try await settle(server, [ann, ben, other])
+      }
+      ben.time.set(10)
+      try ben.complete("Trash")
+      try await settle(server, [ben, ann, other])
+      ann.time.set(15)
+      let entry = try ann.task("Kitchen").id
+      if isInTemplate {
+        // What still has them can't be hidden.
+        try ann.household.delete(#require(try ann.template("Kitchen").tasks.first).id)
+      } else {
+        try ann.add("Dishes", to: .second) { $0.project = entry }
+      }
+      try await settle(server, [ann, ben, other])
+
+      ben.time.set(20)
+      switch gone {
+      case .skipped: try ben.skip("Kitchen")
+      case .deleted: try ben.delete("Kitchen")
+      case .takenBack:
+        try ben.household.setCompleted(ben.list(of: .second).completed[0].id, false)
+      }
+      try await settle(server, [ben, ann, other])
+      ben.time.set(30)
+      try ben.edit("Trash") { $0.isPrivate = true }
+      try await settle(server, [ben, ann, other])
+      try expectHidden(from: ann, but: entry, canBePutBack: gone != .takenBack, [ben, other])
+      guard gone != .takenBack else { return }
+
+      ann.time.set(40)
+      try ann.household.restore(entry)
+      try await settle(server, [ann, ben, other])
+      for phone in [ann, ben, other] {
+        let back = try phone.list(of: .second).upcoming.first { $0.id == entry }
+        #expect(try #require(back).tasks.map(\.title) == ["Dishes"])
+      }
+    }
+  }
+
+  // Ann, who hasn't heard that Ben hides the chain, checks off his trash, puts the dishes in the kitchen project
+  // that comes of it, and skips that.
+  @Test(arguments: [false, true])
+  func settlingAChainLeavesATaskGoneWithItsProject(isAnnFirst: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addKitchenCircle()
+      try await settle(server, [ben, ann, other])
+      ann.time.set(10)
+      try ann.complete("Trash")
+      let entry = try ann.task("Kitchen").id
+      try ann.add("Dishes", to: .second) { $0.project = entry }
+      try ann.skip("Kitchen")
+      ben.time.set(20)
+      try ben.edit("Trash") { $0.isPrivate = true }
+      try await settle(server, isAnnFirst ? [ann, ben, other] : [ben, other, ann])
+      try expectHidden(from: ann, but: entry, canBePutBack: true, [ben, other])
+    }
+  }
+
+  // Nothing of the kitchen's chain shows to Ann but one entry, and that only if it can be put back. Nothing that
+  // her phone has names what Ben's still show.
+  private func expectHidden(
+    from ann: TestPhone,
+    but entry: UUID,
+    canBePutBack: Bool,
+    _ bens: [TestPhone],
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) throws {
+    for phone in [ann] + bens {
+      let list = try phone.list(of: .second)
+      #expect(
+        (list.open + list.upcoming).allSatisfy { $0.title == "Trash" && $0.isPrivate },
+        sourceLocation: sourceLocation
+      )
+      #expect(
+        list.deleted.contains { $0.id == entry } == canBePutBack,
+        sourceLocation: sourceLocation
+      )
+    }
+    for phone in bens {
+      #expect(
+        try phone.records().filter { $0.string(.title) == "Trash" }.allSatisfy(\.isPrivate),
+        sourceLocation: sourceLocation
+      )
+    }
+    let names = try ann.records().filter { $0.pick != nil || $0.id(.template) != nil }
+    #expect(names.isEmpty, sourceLocation: sourceLocation)
+    let templates = try ann.store.read { try RecordColumns.fetchAll(.template, in: $0) }
+    #expect(templates.allSatisfy { $0.projectID != nil }, sourceLocation: sourceLocation)
+  }
+
   // Ben's trash schedules his kitchen project, in which Ann put the dishes, and into whose template she puts the
   // mopping. She hears of either in the next entry as she did of the first dishes.
   @Test func aTaskInAProjectsNextEntryTellsItsAssigner() async throws {
@@ -552,6 +660,7 @@ struct ScheduleTests {
       )
       for phone in phones {
         try phone.household.settleProjects()
+        try phone.household.settleChains()
         try phone.household.makeOwedEntries()
       }
     }
@@ -607,6 +716,16 @@ extension TestPhone {
     }
     try schedule("Bathroom", after: "Kitchen")
     try pick(templateID("Kitchen"), for: template("Bathroom"))
+  }
+
+  // Ben's trash, which schedules a kitchen project of his, whose entries schedule the trash again. None of those
+  // is there yet.
+  fileprivate func addKitchenCircle() throws {
+    try add("Kitchen", to: .second) { $0.isProject = true }
+    try add("Trash", to: .second)
+    try schedule("Kitchen", after: "Trash")
+    try pick(templateID("Trash"), for: template("Kitchen"))
+    try delete("Kitchen")
   }
 
   // Has checking off one task on a list schedule another.

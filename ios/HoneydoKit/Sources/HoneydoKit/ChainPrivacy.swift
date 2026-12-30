@@ -8,7 +8,7 @@ import HoneydoSync
 // the other person of it.
 extension Chains {
   // Whether a person can hide one: only on their own list, and not when the other person assigned it, or a
-  // task in it, to them.
+  // task in it, to them. Out of a hidden project that is gone, that task would come back on their phone.
   func canHide(_ held: HeldTask, _ person: Person) -> Bool {
     held.list == person && held.assigned == nil
   }
@@ -116,8 +116,9 @@ extension Chains {
 }
 
 extension HeldTask {
-  // What of it someone assigned to the person whose list it is on: itself, or the first such task in it.
-  var assigned: SyncRecord? { ([record] + tasks).first { $0.assigner != nil } }
+  // What of it someone assigned to the person whose list it is on: itself, or the first such task that it has, or
+  // has again once it is back.
+  var assigned: SyncRecord? { ([record] + tasks + goneTasks).first { $0.assigner != nil } }
 }
 
 extension SyncRecord {
@@ -145,7 +146,11 @@ extension Household {
     for entry in chains.cut(by: isPrivate, Set(changed.map(\.id) + [after.id])) {
       edit.write(entry.record, [.template: .null])
     }
-    for held in others where held.record.pick != nil { edit.write(held.record, [.repeats: .null]) }
+    for held in others where held.record.pick != nil {
+      // Only just later than the pick, since one that was taken back comes back once someone changes it.
+      let clock = edit.justAfter(held.record, writing: [.repeats])
+      edit.write(held.record, [.repeats: .null], clock: clock)
+    }
     for held in changed {
       guard let list = held.list else { continue }
       edit.write(held.record, held.record.mark(isPrivate, by: list))

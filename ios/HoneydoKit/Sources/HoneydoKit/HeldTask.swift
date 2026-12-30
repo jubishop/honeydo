@@ -15,7 +15,7 @@ struct HeldTask: Hashable, Sendable {
   // Those of them that were deleted, for as long as they can be put back.
   let deletedTasks: [SyncRecord]
   // For a project that is gone, those that went with it, which show nowhere until it is back.
-  private let goneTasks: [SyncRecord]
+  let goneTasks: [SyncRecord]
 
   init(_ record: SyncRecord, in project: SyncRecord? = nil) {
     self.record = record

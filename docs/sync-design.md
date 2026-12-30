@@ -449,10 +449,11 @@ included, and of the tasks that a project has or that went with it.
 - **When two phones' edits leave them apart,** as when one checks off an entry while
   another hides it, the next phone that holds both settles it. A visible one that was
   marked before the other was hidden is hidden too. One that can't be, since it is on
-  the other person's list or they assigned it, loses its pick instead. So does a deleted
-  one like that when someone hides the rest, which it doesn't keep from being hidden. Each
-  settling write
-  is only just later than what it replaces, as for a
+  the other person's list, or they assigned it or a task that a project has or that went
+  with it, loses its pick instead. So does a deleted one like that when someone hides the
+  rest, which it doesn't keep from being hidden. That write is only just later than the
+  pick, so that an entry that was taken back doesn't count as changed. Each settling
+  write, too, is only just later than what it replaces, as for a
   [project's copies](#projects--2026-12-28), and never shows anyone more.
 
 **Rejected:**

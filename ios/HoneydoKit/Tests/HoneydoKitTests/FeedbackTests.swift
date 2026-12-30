@@ -76,7 +76,7 @@ struct FeedbackTests {
 
   @Test func shrinksScreenshotsAndAttachesAtMostThree() async throws {
     let model = FeedbackModel(sender: nil)
-    let screenshot = try screenshot(1_206, 2_622)
+    let screenshot = try await screenshot(1_206, 2_622)
     let load: @Sendable () async throws -> Data? = { screenshot }
 
     await model.attach([load, load, load, load])
@@ -119,8 +119,10 @@ private final class RecordingFeedbackSender: FeedbackSender {
   }
 }
 
-// A screenshot as the photo library gives one, a PNG.
-private func screenshot(_ width: Int, _ height: Int) throws -> Data {
+// A screenshot as the photo library gives one, a PNG. Made off the main actor, since every other
+// test there waits meanwhile, with its time limit running.
+@concurrent
+private func screenshot(_ width: Int, _ height: Int) async throws -> Data {
   let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
   let context = try #require(
     unsafe CGContext(

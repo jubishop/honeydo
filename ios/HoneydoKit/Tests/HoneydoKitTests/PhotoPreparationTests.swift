@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 struct PhotoPreparationTests {
   // The picture's thirds are red, green, and blue.
   @Test func keepsTheWholePicture() async throws {
-    let photo = try await PhotoPreparation.photo(from: file(picture(900, 300)))
+    let photo = try await PhotoPreparation.photo(from: file(await picture(900, 300)))
     let image = try #require(await PhotoPreparation.preview(of: photo.jpeg, longSide: 1_600))
     #expect(image.width == 900)
     #expect(image.height == 300)
@@ -22,7 +22,7 @@ struct PhotoPreparationTests {
 
   @Test(arguments: [(2_400, 1_800), (1_800, 2_400), (6_000, 20)])
   func shrinksALargePictureInProportion(width: Int, height: Int) async throws {
-    let photo = try await PhotoPreparation.photo(from: file(picture(width, height)))
+    let photo = try await PhotoPreparation.photo(from: file(await picture(width, height)))
     let size = try size(of: photo.jpeg)
     #expect(max(size.width, size.height) == SyncLimits.photoEdge)
     let scale = Double(SyncLimits.photoEdge) / Double(max(width, height))
@@ -32,7 +32,8 @@ struct PhotoPreparationTests {
 
   // Noise compresses badly.
   @Test func fitsTheServersLimits() async throws {
-    let photo = try await PhotoPreparation.photo(from: file(picture(2_400, 2_000, noise: true)))
+    let noise = try await picture(2_400, 2_000, noise: true)
+    let photo = try await PhotoPreparation.photo(from: file(noise))
     #expect(photo.jpeg.count <= SyncLimits.photoBytes)
     let size = try size(of: photo.jpeg)
     #expect(size.width <= SyncLimits.photoEdge)
@@ -41,7 +42,7 @@ struct PhotoPreparationTests {
 
   // A photo taken with the phone upright is stored sideways, with its orientation beside it.
   @Test func turnsAPictureUpright() async throws {
-    let sideways = try file(picture(900, 300), orientation: .right)
+    let sideways = try file(await picture(900, 300), orientation: .right)
     let photo = try await PhotoPreparation.photo(from: sideways)
     let image = try #require(await PhotoPreparation.preview(of: photo.jpeg, longSide: 1_600))
     #expect(image.width == 300)
@@ -52,7 +53,7 @@ struct PhotoPreparationTests {
   }
 
   @Test func dropsWhereThePictureWasTaken() async throws {
-    let taken = try file(picture(300, 300))
+    let taken = try file(await picture(300, 300))
     #expect(try properties(of: taken)[kCGImagePropertyGPSDictionary] != nil)
     let photo = try await PhotoPreparation.photo(from: taken)
     #expect(try properties(of: photo.jpeg)[kCGImagePropertyGPSDictionary] == nil)
@@ -66,18 +67,20 @@ struct PhotoPreparationTests {
 }
 
 // A picture whose left, middle, and right thirds are red, green, and blue, or noise.
-private func picture(_ width: Int, _ height: Int, noise: Bool = false) throws -> CGImage {
-  var random = SplitMix64(seed: 7)
+@concurrent
+private func picture(_ width: Int, _ height: Int, noise: Bool = false) async throws -> CGImage {
   var pixels = Data(capacity: width * height * 4)
-  for _ in 0..<height {
-    for column in 0..<width {
-      if noise {
-        withUnsafeBytes(of: random.next()) { unsafe pixels.append(contentsOf: $0.prefix(4)) }
-      } else {
+  if noise {
+    var random = SplitMix64(seed: 7)
+    let pairs = (0..<(width * height + 1) / 2).map { _ in random.next() }
+    pairs.withUnsafeBytes { unsafe pixels.append(contentsOf: $0.prefix(width * height * 4)) }
+  } else {
+    let row = (0..<width)
+      .flatMap { column -> [UInt8] in
         let third = min(column * 3 / width, 2)
-        pixels.append(contentsOf: [0, 1, 2].map { $0 == third ? 230 : 20 } + [255])
+        return [0, 1, 2].map { $0 == third ? 230 : 20 } + [255]
       }
-    }
+    for _ in 0..<height { pixels.append(contentsOf: row) }
   }
   let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
   let provider = try #require(CGDataProvider(data: pixels as CFData))

@@ -118,7 +118,7 @@ extension Household {
         sql: """
           SELECT task.id FROM task LEFT JOIN task AS held ON held.id = task.project
             WHERE task.project IS NOT NULL
-              AND (held.id IS NULL AND task.list = ? OR held.deleted = 1)
+              AND (held.id IS NULL AND task.list = ? OR held.deleted = 1 OR held.skipped = 1)
             ORDER BY task.id
           """,
         arguments: [person.id.uuidString]

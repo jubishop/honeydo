@@ -431,7 +431,10 @@ visible.
   `timesPutBack` or `deletedBy` with a later clock. Whatever else wrote `deleted` since
   came from a phone that hadn't heard of the skip, as it took the entry away, or brought it
   [back](#what-an-erased-entry-had-scheduled--2026-12-30). Builds up to 1.0.1 (17) write the
-  same fields, but take such an entry for one that is there again until they are updated.
+  same fields, but take such an entry for one that is there again until they are updated. A
+  later `timesPutBack` doesn't count while `deleted` is still from the skip: it is from
+  someone who undid a check-off without having heard of the skip, or from such a build, as it
+  made the entry that the skip lacked.
 - **One that was skipped and also completed** counts as completed, so skipping it on one
   phone and checking it off on another is a check-off. Both make the same new entry.
 - **One that was taken back** counts as there again once it was changed since, as by the

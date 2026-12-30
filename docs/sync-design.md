@@ -211,7 +211,7 @@ through a merge. The table leaves out one's own
 | Check off a repeating task | The next turn's `start`, `due`, and `notifyAt`, of those that it or this turn has; `history` with the time added; `itemHistory` with its items added, if it has a checklist; `completedBy`: oneself; `completedAt: null`; `snoozedUntil: null`; `done: false` for every item of `checklist`; a `position` on top if the next start is ahead |
 | Put a repeating task back | `history` without its last time, and `itemHistory` without that one's items; the `start`, `due`, `notifyAt`, `movedFrom`, and `usual` from before that, and the `position` if checking it off moved it; `completedBy`: whoever did it the time before, if known; `snoozedUntil: null`; `done` for every item of `checklist`, as it was before that, if known, unless [another turn has taken over](#checklists--2026-12-26) since |
 | Skip a turn of it | What checking it off writes, but `history`, `completedBy`, and in `itemHistory`, that turn |
-| Delete | `deleted: true`; `deletedBy`: oneself |
+| Delete | `deleted: true`; `deletedBy`: oneself; and on a project's entry that it was in and that nobody changed yet, `timesPutBack: 0`, as moving it out writes |
 | Put a deleted task back | `deleted: false`. The task returns to its old place |
 | Permanently delete a deleted task | Nothing on it: its record [goes](#permanently-deleting-a-task--2026-12-30). On its project, its removal from `checklist`, and `itemHistory` without it |
 | Add to a project, or put into one | `project`; a `position` at its end; `private` as the project has it, if either is private, as making it private writes it; `list` too, if the project is private; for a task that was on the other list, what moving it writes too; and `null` for each date, `repeats`, and `snoozedUntil` that it had |
@@ -413,8 +413,9 @@ every person's edit, with the time of the check-off or pick as their counter. So
   changed once a task that it was made with has, or was deleted. One that was moved out
   names the project no more, but its ID, which follows from the entry's and the
   template's task's, still tells that it came from there. Since a phone can lack that
-  task or the template, moving it out also has the entry count as changed by itself, by
-  a `timesPutBack` of 0 with a clock of time 1.
+  task or the template, and nothing is left of a deleted task in the end, moving one out
+  or deleting it also has the entry count as changed by itself, by a `timesPutBack` of 0
+  with a clock of time 1.
 - **The server** takes the counter for the time that such a field was written, so an entry
   reminds nobody of a time from before the check-off.
 
@@ -732,8 +733,7 @@ held. So putting it back takes one field, whichever phone does it.
   longer. A put back that comes later is dropped, and the task leaves that phone too.
 - **What goes with it** is what
   [permanently deleting it](#permanently-deleting-a-task--2026-12-30) takes. But its
-  project's `checklist` gets nothing, so the project's history still lists it, and an
-  entry that it was deleted from no longer counts as changed by that.
+  project's `checklist` gets nothing, so the project's history still lists it.
 - **An entry that was taken back** goes as long after that, unless someone had changed a
   task of it, since it is then [there again](#templates-and-entries--2026-12-29).
 - **Tasks deleted before `deletedBy`** can be put back too, by an updated phone,

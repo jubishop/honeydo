@@ -518,25 +518,14 @@ struct ExpiryTests {
     }
   }
 
-  // The entry that a put back took away has nothing left to put back, but its record waits as long. What someone
-  // deleted from it no longer counts as a change once that is gone, so another put back takes such an entry too.
+  // The entry that a put back took away has nothing left to put back, but its record waits as long. The next
+  // check-off makes another.
   @Test func anEntryThatWasTakenBackGoes() async throws {
     let clock = SharedClock()
     try await withPhones(clock: clock) { server, ann, ben, other in
-      try ben.addProject("Kitchen", "Dishes", "Floor")
-      try ben.add("Trash", to: .second)
-      try ben.schedule("Kitchen", after: "Trash")
-      try ben.delete("Kitchen")
-      let trash = try ben.task("Trash").id
-      ben.time.set(10)
-      try ben.complete("Trash")
-      ben.time.set(20)
-      let entry = try #require(try ben.list(of: .second).upcoming.first)
-      try ben.household.delete(#require(entry.tasks.first).id)
+      let (trash, entry) = try ben.makeKitchen()
       #expect(try await server.settle(ben, ann, other) == [])
-      try await clock.pass(38 * day)
-      #expect(try await server.settle(ben, ann, other) == [])
-      ann.time.set(38 * day)
+      ann.time.set(20)
       try ann.household.setCompleted(trash, false)
       #expect(try await server.settle(ann, ben, other) == [])
       for phone in [ann, ben, other] {
@@ -546,12 +535,33 @@ struct ExpiryTests {
       try await clock.pass(38 * day)
       #expect(try await server.settle(ann, ben, other) == [])
       for phone in [ann, ben, other] { #expect(try phone.record(.task, entry.id) == nil) }
-      ben.time.set(76 * day)
+      ben.time.set(38 * day)
       try ben.complete("Trash")
       #expect(try await server.settle(ben, ann, other) == [])
       for phone in [ann, ben, other] {
         let entry = try #require(try phone.list(of: .second).upcoming.first)
         #expect(entry.tasks.map(\.title) == ["Dishes", "Floor"])
+      }
+    }
+  }
+
+  // A put back leaves an entry that someone deleted a task from, also once nothing is left of the task to tell.
+  @Test func anEntryStaysChangedOnceItsTaskIsGone() async throws {
+    let clock = SharedClock()
+    try await withPhones(clock: clock) { server, ann, ben, other in
+      let (trash, entry) = try ben.makeKitchen()
+      ben.time.set(20)
+      try ben.household.delete(#require(entry.tasks.first).id)
+      #expect(try await server.settle(ben, ann, other) == [])
+      try await clock.pass(38 * day)
+      #expect(try await server.settle(ben, ann, other) == [])
+      for phone in [ann, ben, other] { phone.time.set(38 * day) }
+      try ann.household.setCompleted(trash, false)
+      #expect(try await server.settle(ann, ben, other) == [])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second).sorted() == ["Kitchen", "Trash"])
+        #expect(try phone.task("Kitchen").id == entry.id)
+        #expect(try phone.task("Kitchen").tasks.map(\.title) == ["Floor"])
       }
     }
   }
@@ -647,6 +657,19 @@ extension TestPhone {
     try household.save(draft, over: opened, to: keptTemplate(second).id)
     try delete(second)
     try erase(second)
+  }
+
+  // Ben's kitchen, a project that comes up after the trash, as it was made by checking that off, with the trash's
+  // ID.
+  fileprivate func makeKitchen() throws -> (trash: UUID, entry: TaskItem) {
+    try addProject("Kitchen", "Dishes", "Floor")
+    try add("Trash", to: .second)
+    try schedule("Kitchen", after: "Trash")
+    try delete("Kitchen")
+    let trash = try task("Trash").id
+    time.set(10)
+    try complete("Trash")
+    return (trash, try #require(try list(of: .second).upcoming.first))
   }
 
   // Has checking off one task schedule another, as the form does.

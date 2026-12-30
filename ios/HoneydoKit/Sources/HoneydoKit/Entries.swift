@@ -61,7 +61,11 @@ extension Household {
       let held = try held(id, in: edit).held
       // What schedules a template would go on making entries of it.
       guard !held.record.isTemplate || held.project != nil else { throw Failure.missing }
-      if held.project != nil { try keepMissedTurns(of: held, by: now, in: &edit) }
+      if let project = held.project {
+        try keepMissedTurns(of: held, by: now, in: &edit)
+        // It stays changed once nothing is left of the task that tells of it.
+        if !project.isTemplate { countAsChanged(project, in: &edit) }
+      }
       var gone = [held]
       if held.project == nil, held.isCompleted {
         gone += try chains(in: edit.db).entries(of: held.record.templateID)

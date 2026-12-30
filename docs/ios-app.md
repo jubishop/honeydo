@@ -326,8 +326,8 @@ and its entries hold and what each action writes. The shared package's `Pick` an
 - **`Templates.swift`** makes a template from a task and an entry from a template, and
   `Entries.swift` completes, skips, deletes, and puts back entries.
 - **`ChainPrivacy.swift`** hides and shows all that picks link. `AppModel` settles what
-  two phones' edits left partly hidden, and makes the entry of a check-off that made none,
-  whenever the database gets either.
+  two phones' edits left partly hidden, and makes the entry that a check-off or skip was
+  left without, whenever the database gets either.
 - **`ScheduleForm.swift`** holds what the form's Schedule row, its list, and a template's
   dates do. A template's `TaskItem` and `TaskDraft` have dates as if its wait ended on
   `Day.that`, so the form works with them as with a task's.

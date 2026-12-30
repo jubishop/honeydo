@@ -25,7 +25,8 @@ extension Household {
   // Makes the entry that checking off or skipping another calls for, as of when someone did that. The wait for
   // it begins on `day`, or without one, on the day of that time. Another phone may have made it already, or yet
   // make it, from the same template, so nothing here replaces what a person did to it. A pick that doesn't count,
-  // as when this phone lacks the template, makes nothing.
+  // as when this phone lacks the template, makes nothing. Two phones that each put the task back can leave its
+  // count at one whose entry went with that, which nothing brings back, so the count goes on past those.
   func makeNext(
     after record: SyncRecord,
     waitingFrom day: Day? = nil,
@@ -36,6 +37,12 @@ extension Household {
       let list = template.list, template.record.fields[.title] != nil,
       template.record.isPrivate == record.isPrivate
     else { return }
+    var record = record
+    while try fetchTask(record.nextEntryID, in: edit.db)?.record.isTakenBack == true {
+      let timesPutBack = FieldValue.integer(record.timesPutBack + 1)
+      edit.write(.task, record.id, [.timesPutBack: timesPutBack])
+      record.fields[.timesPutBack] = SyncField(timesPutBack, clock: edit.clock)
+    }
     let day = day ?? Day(Date(milliseconds: time), in: pick.calendar)
     let turn = template.record.templateDates.turn(on: pick.day(after: day), in: pick.calendar)
     var values = turn.values.filter { Turn.dates.contains($0.key) }

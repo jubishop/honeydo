@@ -117,6 +117,64 @@ struct ScheduleTests {
     }
   }
 
+  // Ben puts the kitchen back while his other phone, which hasn't heard, skips it or checks it off later. That
+  // counts, though the entry that both had made went when he put it back, so another one comes.
+  @Test(arguments: [false, true], [false, true])
+  func whatFollowsPuttingBackSchedulesTheNext(isSkippedFirst: Bool, isSkipped: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ann.addCircle(on: .second)
+      try ann.delete("Bathroom")
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(10)
+      let kitchen = try ben.task("Kitchen").id
+      if isSkippedFirst { try ben.skip("Kitchen") } else { try ben.complete("Kitchen") }
+      ben.time.set(20)
+      if isSkippedFirst {
+        try ben.household.restore(kitchen)
+      } else {
+        try ben.household.setCompleted(kitchen, false)
+      }
+      other.time.set(30)
+      if isSkipped { try other.skip("Kitchen") } else { try other.complete("Kitchen") }
+      try await settle(server, [ben, other, ann])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second).isEmpty)
+        #expect(try phone.upcoming(.second) == ["Bathroom"])
+        #expect(try phone.completed(.second) == (isSkipped ? [] : ["Kitchen"]))
+        #expect(try phone.templates(.second) == ["Kitchen", "Bathroom"])
+      }
+    }
+  }
+
+  // Both of Ben's phones put the kitchen back, one of them twice. The later count is the lower one, whose entry
+  // went with the second time, and the next check-off still makes one, on either phone.
+  @Test(arguments: [false, true])
+  func puttingBackOnTwoPhonesSchedulesTheNext(isDoneApart: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      try ben.addCircle(on: .second)
+      try ben.delete("Bathroom")
+      ben.time.set(10)
+      let kitchen = try ben.task("Kitchen").id
+      try ben.complete("Kitchen")
+      #expect(try await server.settle(ben, ann, other) == [])
+      for (index, isCompleted) in [false, true, false].enumerated() {
+        ben.time.set(20 + index)
+        try ben.household.setCompleted(kitchen, isCompleted)
+      }
+      other.time.set(30)
+      try other.household.setCompleted(kitchen, false)
+      if !isDoneApart { try await settle(server, [ben, other, ann]) }
+      other.time.set(40)
+      try other.household.setCompleted(kitchen, true)
+      try await settle(server, [ben, other, ann])
+      for phone in [ann, ben, other] {
+        #expect(try phone.open(.second).isEmpty)
+        #expect(try phone.upcoming(.second) == ["Bathroom"])
+        #expect(try phone.completed(.second) == ["Kitchen"])
+      }
+    }
+  }
+
   // Ben's phone has the build before templates, which takes the kitchen for an ordinary task. His other phone
   // makes the entry as of then, and Ann hears of the check-off once.
   @MainActor
@@ -313,6 +371,25 @@ struct ScheduleTests {
         #expect(try phone.upcoming(.second) == ["Bathroom"])
         #expect(try phone.list(of: .second).upcoming.allSatisfy(\.isPrivate))
         #expect(try phone.completed(.second) == ["Kitchen"])
+      }
+    }
+  }
+
+  // Syncs these phones until each has what they settle by themselves, as the app does whenever one hears of
+  // something.
+  private func settle(
+    _ server: TestServer,
+    _ phones: [TestPhone],
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) async throws {
+    for _ in 1...3 {
+      #expect(
+        try await server.settle(phones[0], phones[1], phones[2]) == [],
+        sourceLocation: sourceLocation
+      )
+      for phone in phones {
+        try phone.household.settleProjects()
+        try phone.household.makeOwedEntries()
       }
     }
   }

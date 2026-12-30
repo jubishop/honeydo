@@ -189,7 +189,7 @@ public final class AppModel {
   }
 
   // Gives the tasks of these projects the list and mark that their project has, where the two people's edits
-  // left them apart.
+  // left them apart, and brings back these entries.
   private func settle(_ projects: [UUID]) {
     if !projects.isEmpty { attempt(household.settleProjects) }
   }

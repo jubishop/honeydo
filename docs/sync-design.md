@@ -417,14 +417,18 @@ visible.
 - **One that was skipped** and also completed counts as completed, so skipping it on one
   phone and checking it off on another is a check-off. Both make the same new entry.
 - **One that was taken back** counts as there again once it was changed since, as by the
-  other person, whose phone hadn't heard. Otherwise Recently Deleted leaves it out. A
-  project's own record doesn't tell of a change to a task in it, so the next phone that
-  holds both brings the project back.
+  other person, whose phone hadn't heard. Otherwise Recently Deleted leaves it out.
+- **The next phone to hear of either** writes `deleted: false`, since an older build, and
+  what fetches photos, go by that alone. It does so for a project too when only a task in
+  it was changed, of which the project's own record doesn't tell.
 
 **A check-off without the rest** comes from an older build, or from a notification's Done
-on a phone without the template. The next updated phone of the task's person that holds
-both makes the entry, as of the time it was completed, when `scheduled` isn't its
-`timesPutBack` and the pick is no later than the completion.
+on a phone without the template. A check-off or a skip is also left without it when
+another phone had put the entry back before, which took away the one that both had made.
+The next updated phone of the task's person that holds the template makes the entry, as of
+the time of the check-off or skip, when `scheduled` isn't its `timesPutBack` and the pick
+is no later. When two phones each put an entry back, the count can end at one whose entry
+was taken back, so making the next one goes on to the first count without that.
 
 **What is linked by picks** is private or visible as a whole. A record says who may see it
 by itself, so hiding one writes the marks of each other one, completed and deleted ones
@@ -787,6 +791,7 @@ told it is done. One that is deleted waits in
 | An entry skipped on one phone and checked off on another | Done, with one new entry, as of the later of the two |
 | An entry checked off while the other person edits the template | Done. The new entry has what the template had on the phone that checked it off |
 | An entry put back while the other person changes or finishes the one it made | Back, and the one it made stays |
+| An entry put back, and then checked off or skipped on a phone that hasn't heard | Done or skipped, with a new entry once a phone of its person has both |
 | Both people pick one task for two others | Both schedule the same template |
 | An entry checked off while its person hides it on another phone | Done, with a new entry, which is hidden once a phone of its person has both |
 | Made private on one phone and assigned on another of the same person's | Assigned, and so visible. Each person is told what they would be had nobody hidden it |

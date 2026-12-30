@@ -101,40 +101,54 @@ extension Household {
     }
   }
 
-  // The completed tasks on the person's list whose pick has yet to make the entry after them: checked off by an
-  // older build, or by a notification's Done on a phone that lacked the task or its template.
+  // The tasks on the person's list that are completed or skipped, and whose pick has yet to make the entry after
+  // them: checked off by an older build, or by a notification's Done on a phone that lacked the task or its
+  // template, or done or skipped on one that hadn't heard that someone put them back, which took that entry. One
+  // that was never put back lost none.
   func owedEntries(in db: Database) throws -> [UUID] {
     guard let person = try Self.person(db) else { return [] }
     return
       try String.fetchAll(
         db,
         sql: """
-          SELECT id FROM task WHERE list = ? AND completedAt IS NOT NULL AND repeats IS NOT NULL
-            AND scheduled IS NOT IFNULL(timesPutBack, 0) AND project IS NULL ORDER BY id
+          SELECT id FROM task WHERE list = ? AND (completedAt IS NOT NULL OR skipped = 1)
+            AND repeats IS NOT NULL AND project IS NULL
+            AND (scheduled IS NOT IFNULL(timesPutBack, 0) OR timesPutBack > 0) ORDER BY id
           """,
         arguments: [person.id.uuidString]
       )
       .compactMap(UUID.init(uuidString:))
       .filter { id in
-        guard let record = try fetchTask(id, in: db)?.record, !record.isDeleted,
-          let pick = record.pick, let pickedAt = record.fields[.repeats]?.clock,
-          let doneAt = record.fields[.completedAt]?.clock, pickedAt <= doneAt,
-          let template = try fetchTemplate(pick.template, in: db)
+        guard let record = try fetchTask(id, in: db)?.record, let pick = record.pick,
+          let pickedAt = record.fields[.repeats]?.clock, let leftAt = record.whenLeft,
+          pickedAt <= leftAt, let template = try fetchTemplate(pick.template, in: db),
+          template.record.isPrivate == record.isPrivate, template.record.fields[.title] != nil
         else { return false }
-        return template.record.isPrivate == record.isPrivate
-          && template.record.fields[.title] != nil
+        return try record.integer(.scheduled) != record.timesPutBack
+          || fetchTask(record.nextEntryID, in: db)?.record.isTakenBack == true
       }
   }
 
-  // Makes those entries, as of when each task was completed.
+  // Makes those entries, as of when each task was completed or skipped.
   func makeOwedEntries() throws {
     try store.edit(byPerson: false) { edit in
       for id in try owedEntries(in: edit.db) {
-        guard let record = try fetchTask(id, in: edit.db)?.record,
-          let time = record.integer(.completedAt)
+        guard let record = try fetchTask(id, in: edit.db)?.record, let leftAt = record.whenLeft
         else { continue }
-        try makeNext(after: record, at: time, in: &edit)
+        let time = record.isSkipped ? leftAt.time : record.integer(.completedAt) ?? leftAt.time
+        let day =
+          record.isSkipped
+          ? record.pick?.day(skipping: record.writtenTurn, at: Date(milliseconds: time)) : nil
+        try makeNext(after: record, waitingFrom: day, at: time, in: &edit)
       }
     }
+  }
+}
+
+extension SyncRecord {
+  // The write that completed or skipped it, or nil for one that is to do or that someone deleted.
+  fileprivate var whenLeft: SyncClock? {
+    if isSkipped { return fields[.deleted]?.clock }
+    return isDeleted || integer(.completedAt) == nil ? nil : fields[.completedAt]?.clock
   }
 }

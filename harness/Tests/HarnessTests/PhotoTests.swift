@@ -76,6 +76,37 @@ struct PhotoTests {
     }
   }
 
+  // Ann gives a task a photo that Ben, who hasn't heard, skips or takes back meanwhile. It is there again, on
+  // each phone with its photo.
+  @Test(arguments: [false, true])
+  func aTaskThatComesBackForAChangeHasItsPhoto(isSkipped: Bool) async throws {
+    let (photo, _) = try await samplePhotos()
+    try await withPhones { server, ann, ben, other in
+      try ann.add("Hall", to: .second)
+      try ann.add("Shelf", to: .second)
+      let hall = try #require(try ann.records().first { $0.string(.title) == "Hall" })
+      try ann.edit("Shelf") {
+        $0.repeats = RepeatRule(every: 3, .done(.day), zone: "America/Los_Angeles")
+        $0.picked = hall.templateID
+      }
+      try ann.delete("Hall")
+      let shelf = try ann.task("Shelf").id
+      if !isSkipped { try ann.complete("Shelf") }
+      #expect(try await server.settle(ann, ben, other) == [])
+      ben.time.set(10)
+      if isSkipped { try ben.skip("Shelf") } else { try ben.household.setCompleted(shelf, false) }
+      ann.time.set(20)
+      let changed = isSkipped ? "Shelf" : "Hall"
+      try ann.edit(changed) { $0.photo = .set(photo) }
+      if isSkipped { try ann.complete("Shelf") }
+      for _ in 1...2 {
+        #expect(try await server.settle(ben, ann, other) == [])
+        for phone in [ann, ben, other] { try phone.household.settleProjects() }
+      }
+      for phone in [ann, ben, other] { try phone.expect(photo, on: changed) }
+    }
+  }
+
   // Ben takes the photo off Ann's phone with the task, she can't fetch it again, and she gets it back
   // once he shows the task.
   @Test func aTaskMadePrivateTakesItsPhotoOffTheOtherPhone() async throws {

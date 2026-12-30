@@ -887,6 +887,34 @@ struct OwedEntryTests {
     }
   }
 
+  // Another phone skips the kitchen before it hears that this one put it back, which took away the entry that
+  // both had made. The wait counts as for any skip, from the kitchen's own day while that is ahead.
+  @Test(arguments: [(nil, "2026-12-28"), ("2027-01-02", "2027-01-05")] as [(String?, String)])
+  func makesTheEntryOfASkipThatPuttingBackTook(start: String?, comes: String) throws {
+    try withHousehold { household, time in
+      try addPair(to: household)
+      try household.edit(kitchen) { $0.start = start.flatMap(Day.init).map(Due.day) }
+      let id = try household.task(kitchen).id
+      try household.check(kitchen)
+      try household.putBack(kitchen)
+      #expect(try household.store.read(household.owedEntries).isEmpty)
+      let clock = SyncClock(time: milliseconds(noon + hour), counter: 0, phone: UUID())
+      let skip: [FieldName: FieldValue] = [
+        .deleted: .bool(true), .skipped: .bool(true), .deletedBy: .id(Person.owner.id),
+        .scheduled: .integer(0),
+      ]
+      time.advance(by: 2 * dayLength)
+      try household.store.receive([
+        SyncRecord(type: .task, id: id, fields: skip.mapValues { SyncField($0, clock: clock) })
+      ])
+      #expect(try household.store.read(household.owedEntries) == [id])
+      try household.makeOwedEntries()
+      #expect(try household.task(bathroom).start == day(comes))
+      #expect(try household.store.read(household.owedEntries).isEmpty)
+      #expect(try household.deleted(.owner).map(\.title) == [kitchen, bathroom])
+    }
+  }
+
   // One that was done before it picked anything, or that is on the other person's list, isn't this phone's.
   @Test func leavesWhatItDoesNotOwe() throws {
     try withHousehold { household, time in

@@ -143,46 +143,52 @@ extension Household {
   }
 
   // The projects with tasks whose copies differ, as when one person adds a task while the other moves the
-  // project, and those that were taken back while someone changed a task of theirs.
+  // project, and the entries, projects or not, that are back though `deleted` still says that they are gone.
   func unsettledProjects(in db: Database) throws -> [UUID] {
     let ids = try String.fetchAll(
       db,
       sql: """
         SELECT project FROM task WHERE project IS NOT NULL
-        UNION SELECT project FROM template WHERE project IS NOT NULL ORDER BY project
+        UNION SELECT project FROM template WHERE project IS NOT NULL
+        UNION SELECT id FROM task
+          WHERE deleted = 1 AND (takenBack = 1 OR skipped = 1 AND completedAt IS NOT NULL)
+        ORDER BY project
         """
     )
     return try ids.compactMap(UUID.init(uuidString:))
       .filter { id in
         guard let project = try fetchEither(id, in: db) else { return false }
         return try project.allTasks.contains { $0.differs(from: project.record) }
-          || changedProject(project.record, in: db) != nil
+          || revived(project.record, in: db) != nil
       }
   }
 
-  // A project that was taken back though someone had changed a task of it since a template made it, as it is
-  // once it is back, or nil for any other.
-  private func changedProject(_ project: SyncRecord, in db: Database) throws -> HeldTask? {
-    guard project.isTakenBack, let person = try Self.person(db) else { return nil }
-    let named = try RecordColumns.fetchAll(project.type, where: .project, is: project.id, in: db)
-    let held = HeldTask(project: project.undeleted, of: named, for: person, at: now)
-    return held.isAsMade ? nil : held
+  // An entry that was skipped though someone had done it, or taken back though someone had changed it, or a task
+  // of it, since a template made it, as it is once it is back, or nil for any other.
+  private func revived(_ entry: SyncRecord, in db: Database) throws -> HeldTask? {
+    guard entry.deleted, !entry.isDeleted || entry.isTakenBack, let person = try Self.person(db)
+    else { return nil }
+    guard entry.isProject else { return entry.isDeleted ? nil : HeldTask(entry.undeleted) }
+    let named = try RecordColumns.fetchAll(entry.type, where: .project, is: entry.id, in: db)
+    let held = HeldTask(project: entry.undeleted, of: named, for: person, at: now)
+    return entry.isDeleted && held.isAsMade ? nil : held
   }
 
-  // Gives those tasks the copies that their projects have, and brings back the projects that were taken in
-  // spite of a change, which their own records don't tell of. No person asked for that, so each write is only
-  // just later than the one that it replaces. It loses to any that someone made since and this phone hasn't
-  // heard of, such as when they hid the project.
+  // Gives those tasks the copies that their projects have, and has `deleted` say that those entries are back. A
+  // project's own record doesn't tell of a change to its tasks, and an older build and what fetches photos go
+  // by `deleted` alone. No person asked for that, so each write is only just later than the one that it
+  // replaces. It loses to any that someone made since and this phone hasn't heard of, such as when they hid the
+  // project.
   func settleProjects() throws {
     try store.edit(byPerson: false) { edit in
       for id in try unsettledProjects(in: edit.db) {
         guard var project = try fetchEither(id, in: edit.db), let list = project.list else {
           continue
         }
-        if let changed = try changedProject(project.record, in: edit.db) {
+        if let revived = try revived(project.record, in: edit.db) {
           let clock = edit.justAfter(project.record, writing: [.deleted])
           edit.write(project.record, [.deleted: .bool(false)], clock: clock)
-          project = changed
+          project = revived
         }
         let isPrivate = project.record.isPrivate
         let mover = project.record.assigner ?? list.id

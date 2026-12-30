@@ -27,15 +27,17 @@ it before running `direnv allow`; search does not need it.
 
 Follow the [check schedule](foundation/engineering-policy.md#checks).
 `bin/check --full` runs the foundation checks, then `bin/check-application`,
-which tests how `bin/screenshots` stops and, on a Mac
-with Xcode, runs `bin/check-ios --landing --reuse`, the
-[Swift checks](#swift-checks). Elsewhere it runs only the
-[shared package](#shared-package)'s and the [server](#server)'s tests after
-that. Hosted CI's `repository` job does so on Linux, in the `swift:latest`
-container, so it doesn't check the formatting, the app, or the
-[harness](#harness). Its `release` job builds and smoke tests the
-server's [static binary](#static-binary), and its `check` job passes only when both
-others do, before a push to `main` [deploys](#deployment).
+which tests how `bin/screenshots` stops and, on a Mac with Xcode, runs
+`bin/check-server`, which
+[builds the server and smoke tests it](app-sync/README.md#checking-the-server-on-a-mac)
+unless both already passed for the files they read, then
+`bin/check-ios --landing --reuse`, the [Swift checks](#swift-checks). Elsewhere
+it runs only the [shared package](#shared-package)'s and the
+[server](#server)'s tests after that. Hosted CI's `repository` job does so on
+Linux, in the `swift:latest` container, so it doesn't check the formatting, the
+app, or the [harness](#harness). Its `release` job builds and smoke tests the
+server's [static binary](#static-binary), and its `check` job passes only when
+both others do, before a push to `main` [deploys](#deployment).
 
 ### Swift checks
 
@@ -166,12 +168,8 @@ package, the product, and that task, whose person is one of the IDs in
 [describes them](app-sync/README.md#the-static-binary). A new setting that the
 server requires goes in their `environment` too, with a made-up value.
 
-To smoke test the server on a Mac, give the command a native build:
-
-```sh
-swift build --package-path server --product honeydo-server
-bin/smoke-server server/.build/debug/honeydo-server
-```
+To smoke test the server on a Mac, run `bin/check-server`, as `bin/check --full`
+does there. It gives the command a native build.
 
 `bin/build-server` refuses Xcode's Swift, so to do on a Mac what CI does, run
 both commands on the last commit in Docker, which must be able to run x86-64

@@ -619,7 +619,8 @@ Honeydo's own tests showed more, in the iOS 27.3 Simulator, the first on
     though that grows at each text size, from 17 to 63 points tall. So
     `performHoneydoFormAudit()` goes by where a row starts, not its name: it passes over
     those whose middle is more than 35 percent of the way down the screen. The highest
-    that the check named in the 17 audits of a form was 40 percent down (2026-12-29).
+    that the check named in the 17 audits of a form was 40 percent down, besides the
+    List label, which every audit passes over wherever it is (2026-12-29).
   - An alert's text is called partially unsupported in every run, though iOS lays it
     out itself, so `performHoneydoAudit()` passes over that while an alert shows.
     Audit one that a list's row asks, since large text can move a form's button off

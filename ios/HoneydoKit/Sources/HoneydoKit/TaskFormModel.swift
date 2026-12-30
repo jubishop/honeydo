@@ -117,10 +117,13 @@ public final class TaskFormModel: Identifiable {
     return (isNew ? "New " : "Edit ") + (draft.isProject ? "Project" : "Task")
   }
 
-  // Whether saving assigns the task, or the entries that a template makes, to the other person.
+  // Whether saving assigns the task, or what a template makes, to the other person.
   public var assigns: Bool {
-    draft.list != viewer.person && (isNew || draft.list != original.list) && !isInTemplate
+    draft.list != viewer.person && (isNew || draft.list != original.list)
   }
+
+  // Whether that can notify them at once, which nothing about a template does.
+  public var canNotifyNow: Bool { assigns && !isTemplate && !isInTemplate }
 
   // Whether the task may go on either list, which one that is done has to be put back for.
   public var canChooseList: Bool { task?.isCompleted != true && !isInTemplate }

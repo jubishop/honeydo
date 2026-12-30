@@ -10,12 +10,13 @@ struct HeldTask: Hashable, Sendable {
   var record: SyncRecord
   // The project that it shows in, or nil for one on a list by itself.
   let project: SyncRecord?
-  // For a project, the tasks in it, in their order.
+  // For a project, the tasks in it, in their order, or none for one that is gone.
   let tasks: [SyncRecord]
-  // Those of them that were deleted, for as long as they can be put back.
+  // Those that were deleted by themselves, for as long as they can be put back.
   let deletedTasks: [SyncRecord]
-  // For a project that is gone, those that went with it, which show nowhere until it is back.
-  private let goneTasks: [SyncRecord]
+  // For a project that is gone, those that went with it, which show nowhere until it is back. Of a hidden one, also
+  // its person's own that were added meanwhile, which show on their list, until they are hidden too.
+  let goneTasks: [SyncRecord]
 
   init(_ record: SyncRecord, in project: SyncRecord? = nil) {
     self.record = record
@@ -25,17 +26,20 @@ struct HeldTask: Hashable, Sendable {
 
   // `named` are the tasks that name the project.
   init(project: SyncRecord, of named: [SyncRecord], for person: Person, at now: Date) {
-    let tasks = named.filter { $0.home(in: project, for: person) == .project }
+    let tasks = named.filter { $0.home(in: project.undeleted, for: person) == .project }
       .sorted {
         ($0.string(.position), $0.id.uuidString) < ($1.string(.position), $1.id.uuidString)
       }
     record = project
     self.project = nil
-    self.tasks = tasks.filter { !$0.isDeleted }
-    deletedTasks = tasks.filter { DeletedTask.canRestore($0, in: project, at: now) }
+    self.tasks = project.isDeleted ? [] : tasks.filter { !$0.isDeleted }
     let along = project.tasksDeletedAlong
-    goneTasks = named.filter {
-      along.contains($0.id) && $0.home(in: project.undeleted, for: person) == .project
+    deletedTasks = tasks.filter {
+      !along.contains($0.id) && DeletedTask.canRestore($0, in: project, at: now)
+    }
+    let isHidden = project.isDeleted && project.isPrivate
+    goneTasks = tasks.filter {
+      along.contains($0.id) || isHidden && !$0.isPrivate && !$0.isDeleted
     }
   }
 

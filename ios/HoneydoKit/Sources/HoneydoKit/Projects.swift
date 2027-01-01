@@ -72,8 +72,7 @@ extension Household {
       .project: .id(id),
       .position: .string(Position.onTop(of: last, at: edit.clock.time, using: &random)[0]),
     ]
-    for field in Turn.dates + [.movedFrom, .usual, .repeats, .snoozedUntil]
-    where held.map({ $0.record.value(field) != .null }) ?? false {
+    for field in SyncRecord.dating where held.map({ $0.record.value(field) != .null }) ?? false {
       values[field] = .null
     }
     // It is no entry there, and may come to show to someone who can't see its template. The task that a template

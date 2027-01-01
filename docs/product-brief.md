@@ -540,7 +540,8 @@ The rest is the agent's. For picking:
 
 - **The list to pick from** has both people's tasks, completed ones and projects
   included, and a search. A task in a project has no dates, so it isn't there. Each row
-  says when the task starts or is due, or that it is completed, and how its note begins.
+  says when the task starts or is due, or that it is in
+  [Someday](#someday--2026-12-31) or completed, and how its note begins.
 - **A title never says which task is which.** The entries of one task are those made from
   its template, and the task that this was made from, whatever each is called by now. A
   task is in the list once, and never in its own.
@@ -577,8 +578,8 @@ For templates:
   notifies nobody and isn't in the badge. A project's opens as a project does, to change
   its tasks. One deleted from it is in Recently Deleted while the template lasts.
 - **Before one ends,** because someone deletes the last entry that leads to it, changes
-  its pick, or puts it into a project, the question or the form names it, such as "The
-  template for Clean the bathroom goes with it."
+  its pick, or puts it into a project or Someday, the question or the form names it, such
+  as "The template for Clean the bathroom goes with it."
 
 For entries:
 

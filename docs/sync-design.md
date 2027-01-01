@@ -701,8 +701,9 @@ phones agree, whichever of them holds the project:
 `snoozedUntil`, or `repeats`, whatever they hold, as when the other person sets one
 while the task goes into the project. So the server needs no other record to schedule
 nothing for it and leave it out of the badge. One that shows on its own list because
-its project is gone writes `project: null` with its next edit in the form, or once the
-project is [gone for good](#permanently-deleting-a-task--2026-12-30).
+its project is gone writes `project: null` with its next edit in the form, with a swipe
+into [Someday](#someday--2026-12-31), or once the project is
+[gone for good](#permanently-deleting-a-task--2026-12-30).
 
 **Order:** the least `position` comes first, as in a
 [checklist](#checklists--2026-12-26), so tasks that two people add at the end settle

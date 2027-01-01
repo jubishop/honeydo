@@ -263,7 +263,7 @@ public struct TaskList: Equatable, Sendable {
   public let upcoming: [TaskItem]
   // The open tasks that nobody has a plan for yet, in an order of their own, which either person gives them too.
   public let someday: [TaskItem]
-  // Those, with the templates that wait among them, each by the soonest day that it could come.
+  // The upcoming tasks, with the templates that wait among them, each by the soonest day that it could come.
   public let upcomingRows: [UpcomingRow]
   // The templates that last, each once.
   let templates: [TaskItem]

@@ -334,32 +334,6 @@ struct MergeOutcomeTests {
     Self.expect(home, .second, open: outcome.list)
   }
 
-  // Sorting puts the taxes, due sooner, and then the dishes above the gift, which has no due date.
-  // The plumber lands above both or right below them.
-  @Test(
-    arguments: orders,
-    [
-      (sort: 10, assign: 20, list: ["Plumber", "Taxes", "Dishes", "Gift"]),
-      (20, 10, ["Taxes", "Dishes", "Plumber", "Gift"]),
-    ]
-  )
-  func sortedWhileTheOtherPersonAssigns(
-    order: [Install],
-    outcome: (sort: Int, assign: Int, list: [String])
-  ) throws {
-    var home = try Self.listToSort()
-    Self.sort(&home[.seconds], at: outcome.sort)
-    home[.owners]
-      .assign(
-        Self.plumber,
-        to: .second,
-        at: outcome.assign,
-        [.title: .string("Plumber")]
-      )
-    try home.sync(order)
-    Self.expect(home, .second, open: outcome.list)
-  }
-
   @Test(
     arguments: orders,
     [
@@ -371,45 +345,43 @@ struct MergeOutcomeTests {
     order: [Install],
     outcome: (toTop: Int, toBottom: Int, list: [String])
   ) throws {
-    var home = try Self.listToSort()
+    var home = try Self.listToArrange()
     home[.seconds].write(Self.dishes, at: outcome.toTop, [.position: onTop(at: outcome.toTop)])
     home[.secondsOther].write(Self.dishes, at: outcome.toBottom, [.position: .string("05")])
     try home.sync(order)
     Self.expect(home, .second, open: outcome.list)
   }
 
+  // The second person drags the taxes between the gift and the dishes, which have no room for them, so
+  // all three get new places.
   @Test(
     arguments: orders,
     [
-      (sort: 10, drag: 20, list: ["Taxes", "Gift", "Dishes"]),
-      (20, 10, ["Taxes", "Dishes", "Gift"]),
+      (rewrite: 10, drag: 20, list: ["Taxes", "Dishes", "Gift"]),
+      (20, 10, ["Gift", "Taxes", "Dishes"]),
     ]
   )
-  func sortedOnOnePhoneAndATaskDraggedOnAnother(
+  func draggedWithNoRoomAndATaskDraggedOnAnotherPhone(
     order: [Install],
-    outcome: (sort: Int, drag: Int, list: [String])
+    outcome: (rewrite: Int, drag: Int, list: [String])
   ) throws {
-    var home = try Self.listToSort()
-    Self.sort(&home[.seconds], at: outcome.sort)
-    home[.secondsOther].write(Self.dishes, at: outcome.drag, [.position: .string("05")])
+    var home = try Self.listToArrange()
+    for (rest, task) in [(500_003, Self.gift), (500_002, Self.taxes), (500_001, Self.dishes)] {
+      let place = onTop(at: outcome.rewrite, rest)
+      home[.seconds].write(task, at: outcome.rewrite, [.position: place])
+    }
+    home[.secondsOther].write(Self.gift, at: outcome.drag, [.position: .string("05")])
     try home.sync(order)
     Self.expect(home, .second, open: outcome.list)
   }
 
-  // The second person's list with the gift on top, then the dishes, and the taxes, which are due
-  // first.
-  private static func listToSort() throws -> Household {
+  // The second person's list with the gift on top, then the dishes, and the taxes.
+  private static func listToArrange() throws -> Household {
     var home = try household()
-    home[.seconds].add(taxes, "Taxes", at: -10, [.due: .integer(time(30))])
+    home[.seconds].add(taxes, "Taxes", at: -10)
     home[.seconds].add(gift, "Gift", at: 5)
     try home.sync()
     expect(home, .second, open: ["Gift", "Dishes", "Taxes"])
     return home
-  }
-
-  // Puts the tasks with due dates on top, soonest first, in one action.
-  private static func sort(_ phone: inout Phone, at minute: Int) {
-    phone.write(taxes, at: minute, [.position: onTop(at: minute, 500_002)])
-    phone.write(dishes, at: minute, [.position: onTop(at: minute, 500_001)])
   }
 }

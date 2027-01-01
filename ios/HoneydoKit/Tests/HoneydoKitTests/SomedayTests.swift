@@ -268,13 +268,12 @@ struct SomedayTests {
     }
   }
 
-  @Test func aDragMovesOneAndSortingLeavesItAlone() throws {
+  @Test func aDragMovesOne() throws {
     try withHousehold { household, _ in
       for title in ["Three", "Two", "One"] {
         try household.add(title)
         try household.swipe(title)
       }
-      try household.add("Taxes", due: day("2026-12-31"))
       try household.add("Dishes")
       let two = try household.task("Two").id
       try household.move(two, before: nil)
@@ -285,11 +284,6 @@ struct SomedayTests {
       #expect(throws: Household.Failure.self) {
         try household.move(two, before: household.task("Dishes").id)
       }
-      let before = try household.record("Two")
-      try household.sortByDue(.owner)
-      #expect(try household.open(.owner) == ["Taxes", "Dishes"])
-      #expect(try household.someday() == ["Two", "One", "Three"])
-      #expect(try household.record("Two") == before)
     }
   }
 

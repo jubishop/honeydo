@@ -11,7 +11,7 @@ func uuid(_ text: String) -> UUID {
 // Milliseconds since the Unix epoch, this many minutes into the tests' day.
 func time(_ minute: Int) -> Int { 1_798_156_800_000 + minute * 60_000 }
 
-// The place on top of a list that a new, assigned, sorted, or dragged task takes at that minute:
+// The place on top of a list that a new, assigned, or dragged task takes at that minute:
 // the time's 13 digits, then six more, which tell apart tasks placed by one action.
 func onTop(at minute: Int, _ rest: Int = 500_001) -> FieldValue {
   .string("\(time(minute))\(rest)")

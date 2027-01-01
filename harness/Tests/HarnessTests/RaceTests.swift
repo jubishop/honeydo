@@ -39,7 +39,7 @@ struct RaceTests {
   }
 
   // Ben's list starts with a gift of his own on top, then the dishes, which Ann assigned him and are
-  // due in an hour, then his taxes, due in half an hour.
+  // due in an hour, then his taxes.
   struct Race: Sendable, CustomTestStringConvertible {
     let testDescription: String
     let actions: [Action]
@@ -310,22 +310,6 @@ struct RaceTests {
       bens: ["Taxes", "Plumber", "Gift", "Dishes"]
     ),
     Race(
-      testDescription: "Sorted before the other person assigns a task",
-      actions: [
-        .ben(at: 10) { ben, _ in try ben.household.sortByDue(.second) },
-        .ann(at: 20) { ann, _ in try ann.add("Plumber", to: .second) },
-      ],
-      bens: ["Plumber", "Taxes", "Dishes", "Gift"]
-    ),
-    Race(
-      testDescription: "Sorted after the other person assigns a task",
-      actions: [
-        .ann(at: 10) { ann, _ in try ann.add("Plumber", to: .second) },
-        .ben(at: 20) { ben, _ in try ben.household.sortByDue(.second) },
-      ],
-      bens: ["Taxes", "Dishes", "Plumber", "Gift"]
-    ),
-    Race(
       testDescription: "One task dragged to the end and then, on another phone, on top",
       actions: [
         .bensOther(at: 10) { ben, _ in try ben.drag("Dishes", before: nil) },
@@ -342,42 +326,26 @@ struct RaceTests {
       bens: ["Gift", "Taxes", "Dishes"]
     ),
     Race(
-      testDescription: "Sorted before a task is dragged on another phone",
+      testDescription: "Every task given a new place by one drag before another phone drags one",
       actions: [
-        .ben(at: 10) { ben, _ in try ben.household.sortByDue(.second) },
+        .ben(at: 10) { ben, _ in try ben.dragTheGiftWithNoRoom() },
         .bensOther(at: 20) { ben, _ in try ben.drag("Dishes", before: nil) },
       ],
-      bens: ["Taxes", "Gift", "Dishes"]
+      bens: ["Gift", "Taxes", "Dishes"]
     ),
     Race(
-      testDescription: "Sorted after a task is dragged on another phone",
+      testDescription: "Every task given a new place by one drag after another phone drags one",
       actions: [
         .bensOther(at: 10) { ben, _ in try ben.drag("Dishes", before: nil) },
-        .ben(at: 20) { ben, _ in try ben.household.sortByDue(.second) },
+        .ben(at: 20) { ben, _ in try ben.dragTheGiftWithNoRoom() },
       ],
-      bens: ["Taxes", "Dishes", "Gift"]
+      bens: ["Dishes", "Gift", "Taxes"]
     ),
     Race(
       testDescription: "Two tasks dragged by the two people",
       actions: [
         .ann(at: 10) { ann, _ in try ann.drag("Taxes", before: "Gift") },
         .ben(at: 20) { ben, _ in try ben.drag("Gift", before: nil) },
-      ],
-      bens: ["Taxes", "Dishes", "Gift"]
-    ),
-    Race(
-      testDescription: "Sorted by the other person before its own drags a task",
-      actions: [
-        .ann(at: 10) { ann, _ in try ann.household.sortByDue(.second) },
-        .ben(at: 20) { ben, _ in try ben.drag("Dishes", before: nil) },
-      ],
-      bens: ["Taxes", "Gift", "Dishes"]
-    ),
-    Race(
-      testDescription: "Sorted by the other person after its own drags a task",
-      actions: [
-        .ben(at: 10) { ben, _ in try ben.drag("Dishes", before: nil) },
-        .ann(at: 20) { ann, _ in try ann.household.sortByDue(.second) },
       ],
       bens: ["Taxes", "Dishes", "Gift"]
     ),
@@ -406,7 +374,7 @@ struct RaceTests {
   func everyPhoneShowsTheSame(race: Race, lastSyncsFirst: Bool) async throws {
     try await withPhones { server, ann, ben, other in
       ben.time.set(-30)
-      try ben.add("Taxes", to: .second, due: Due(at: minute(30)))
+      try ben.add("Taxes", to: .second)
       ann.time.set(-20)
       try ann.add("Dishes", to: .second, due: Due(at: minute(60)))
       ben.time.set(-10)
@@ -588,5 +556,17 @@ struct RaceTests {
         #expect(try phone.task("Dishes").assignedBy == .owner)
       }
     }
+  }
+}
+
+extension TestPhone {
+  // Drags the gift between the dishes and the taxes, whose places leave no room for another, so every
+  // task on the list gets a new one.
+  fileprivate func dragTheGiftWithNoRoom() throws {
+    for (title, last) in [("Dishes", "2"), ("Taxes", "1")] {
+      let place = "1" + String(repeating: "0", count: SyncLimits.position - 2) + last
+      try write(task(title).id, [.position: .string(place)])
+    }
+    try drag("Gift", before: "Taxes")
   }
 }

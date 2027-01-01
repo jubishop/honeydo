@@ -119,14 +119,14 @@ struct SentryReporterTests {
     let sender = try #require(reporter.feedback)
 
     sender.send(
-      Feedback(message: "The sort button is hard to find", screenshots: [Data([1, 2]), Data([3])])
+      Feedback(message: "The plus button is hard to find", screenshots: [Data([1, 2]), Data([3])])
     )
 
     let feedback = try #require(try await capture.items(ofType: "feedback").first)
     let json = try feedback.json()
     let contexts = try #require(json["contexts"] as? [String: Any])
     let context = try #require(contexts["feedback"] as? [String: Any])
-    #expect(context["message"] as? String == "The sort button is hard to find")
+    #expect(context["message"] as? String == "The plus button is hard to find")
     #expect(Set(context.keys) == ["message", "source"])
     #expect(json["user"] as? [String: String] == ["id": Person.second.id.uuidString])
     #expect(feedback.text.contains("UIHostingController"))

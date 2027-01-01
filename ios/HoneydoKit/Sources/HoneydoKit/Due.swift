@@ -2,13 +2,6 @@ import Foundation
 import HoneydoSync
 
 extension Due {
-  // Whether it comes sooner than another. A date comes after that day's times.
-  func isSooner(than other: Due, in calendar: Calendar) -> Bool {
-    let (day, othersDay) = (day(in: calendar), other.day(in: calendar))
-    guard day == othersDay else { return day < othersDay }
-    return isTime && (!other.isTime || date(in: calendar) < other.date(in: calendar))
-  }
-
   // How rows read it: Today, Tomorrow, or Yesterday, else the date, with its year only when that
   // isn't the current one, then any time.
   func text(at now: Date, in calendar: Calendar) -> String {

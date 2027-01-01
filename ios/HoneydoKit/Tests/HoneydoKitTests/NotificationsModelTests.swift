@@ -484,7 +484,7 @@ struct NotificationsModelTests {
       let settings = try #require(app.model.settings)
       settings.openFeedback()
       let feedback = try #require(settings.feedback)
-      feedback.message = "The sort button"
+      feedback.message = "The plus button"
       app.model.openTask(UUID())
       #expect(app.model.settings === settings && app.model.tapped == nil)
 

@@ -342,25 +342,6 @@ struct ListModelTests {
     }
   }
 
-  @Test func sortsTheListThatShowsOnceItHasADueDate() throws {
-    try withHousehold { household, _ in
-      try household.add("Taxes", due: try day("2026-12-31"))
-      try household.add("Dishes")
-      try household.receiveSams("Dentist")
-      let model = opened(household)
-      #expect(model.canSort)
-      model.person = .second
-      #expect(!model.canSort)
-      try household.add("Rake", to: .second, due: try day("2026-12-26"))
-      try household.add("Gutters", to: .second)
-      model.timeChanged()
-      #expect(model.canSort)
-      model.sortByDue()
-      #expect(try household.open(.second) == ["Rake", "Gutters", "Dentist"])
-      #expect(try household.open(.owner) == ["Dishes", "Taxes"])
-    }
-  }
-
   @Test func marksOpenTasksOverdue() throws {
     try withHousehold { household, _ in
       try household.add("Dishes", due: try day("2026-12-24"))

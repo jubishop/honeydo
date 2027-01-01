@@ -27,7 +27,6 @@ struct PrivacyTests {
         },
         { try ben.drag("Gift", before: nil) },
         { try ben.edit("Gift") { $0.due = Due(at: minute(60)) } },
-        { try ben.household.sortByDue(.second) },
         { try ben.edit("Gift") { $0.isSomeday = true } },
         { try ben.household.setSomeday(ben.task("Gift").id, false) },
         { try ben.household.setSomeday(ben.task("Gift").id, true) },

@@ -294,13 +294,6 @@ public final class ListModel {
     return days == 1 ? "1 day left" : "\(days) days left"
   }
 
-  // Whether any task in the order of the list that shows has a due date to sort by.
-  public var canSort: Bool { list?.open.contains { $0.due != nil } == true }
-
-  public func sortByDue() {
-    perform { try household.sortByDue(person) }
-  }
-
   // Follows whether the person is dragging a task, during which nothing else changes the lists.
   public func setDragging(_ dragging: Bool) {
     guard dragging != isDragging else { return }

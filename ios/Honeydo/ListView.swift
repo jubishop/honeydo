@@ -36,9 +36,7 @@ struct ListView: View {
             Button("Settings", systemImage: "gear", action: openSettings)
           }
           ToolbarItem(placement: .principal) { title }
-          ToolbarItemGroup(placement: .topBarTrailing) {
-            Button("Sort by Due Date", systemImage: "arrow.up.arrow.down") { model.sortByDue() }
-              .disabled(!model.canSort)
+          ToolbarItem(placement: .topBarTrailing) {
             Button("New Task", systemImage: "plus") { model.add() }
           }
         }

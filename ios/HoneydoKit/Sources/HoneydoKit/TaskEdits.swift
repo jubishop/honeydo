@@ -527,20 +527,6 @@ extension Household {
     for (id, key) in keys { edit.write(held.record.type, id, [.position: .string(key)]) }
   }
 
-  // Puts the open tasks with due dates on top of a person's list, the soonest first. Those due
-  // together keep their order, as do the rest.
-  func sortByDue(_ person: Person) throws {
-    try store.edit { edit in
-      let tasks = try list(of: person, in: edit.db).open
-      let sorted =
-        tasks.compactMap { task in task.due.map { (task: task, due: $0) } }
-        .sorted { $0.due.isSooner(than: $1.due, in: calendar) }
-        .map(\.task)
-      guard !tasks.starts(with: sorted) else { return }
-      write(sorted, onTopOf: tasks, in: &edit)
-    }
-  }
-
   // What putting a task on another list writes beside its list and place, with every switch as the form
   // shows it. The person's name says that they assigned it or, on their own list, that it is theirs.
   func assignment(as draft: TaskDraft, in edit: RecordEdit) -> [FieldName: FieldValue] {

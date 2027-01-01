@@ -63,8 +63,10 @@ vanish unnoticed.
 **Decision:** The top of the screen names only the list that shows, "My List" or,
 for the other person's, "Her List" on the owner's phone and "His List" on the
 second person's (2026-12-28). A tap on that title opens a menu of the two, with a
-check on the one that shows. Settings stays one tap away, on the gear. Everywhere
-else keeps the name, such as "Sam's" in the task form's List menu.
+check on the one that shows. It sits in the exact middle of the bar, with only
+Settings on its left and New Task on its right (2027-01-01). Settings stays one tap
+away, on the gear. Everywhere else keeps the name, such as "Sam's" in the task
+form's List menu.
 
 **Why:** The owner looks at their own list nearly all the time, so the other
 person's shouldn't always take up the middle of the bar, as it did in a control
@@ -80,8 +82,8 @@ speak the same way.
 ### Either person can change any task — 2026-12-26
 
 **Decision:** Either person can do anything to any task they can see, whoever
-added or assigned it: complete it, put it back, edit, delete, drag, or sort it,
-or move it to either list. Hiding a
+added or assigned it: complete it, put it back, edit, delete, or drag it, or move
+it to either list. Hiding a
 [private task](#private-tasks--2026-12-25) on one's own list is the only thing
 that the other person can't do too. Completed says who did a task, such as "Done
 by Sam", when that wasn't the person whose list it is on, and nobody is notified
@@ -187,28 +189,34 @@ days.
 slip that can't be undone one tap away; hiding the task and keeping its record, with its
 contents or without; and for now, a Delete All button for the group.
 
-### Order of a list — 2026-12-25
+### Order of a list — 2027-01-01
 
 **Decision:** Each list is in the order that
 [either person](#either-person-can-change-any-task--2026-12-26) gives it, by
-dragging any task anywhere. A sort button in the toolbar puts the tasks with due
-dates on top, and can be used again at any time.
+dragging any task anywhere. Nothing else arranges it.
+[Upcoming](#start-dates-and-upcoming--2026-12-26) keeps a fixed order, with the
+soonest start first.
 
 The rest is the agent's:
 
-- Sorting arranges the list that shows. It puts the soonest due first and leaves
-  the other tasks in the order they had. It happens once, so a later drag or a
-  changed date moves nothing else.
 - A new task, or one moved from the other list, goes on top.
+- A due date, or a change to one, moves nothing.
 - Both people see the same order.
+- Completed and Recently Deleted have fixed orders too, the latest first.
 - [Someday](#someday--2026-12-31) has an order of its own, which only dragging
   changes (2026-12-31).
 
-**Why:** The owner wants sorting to be a starting point to rearrange from,
-rather than a rule.
+**Why:** The owner arranges a list by dragging and doesn't need a button for it.
+With two buttons on the right of the bar and one on the left, larger text pushed
+[the title](#the-other-list-behind-the-title--2026-12-27) off center.
 
-**Rejected:** a list that always keeps itself sorted, in whole or in part, and
-one with no sorting.
+**Reverses** part of what was decided on 2026-12-25: that a button in the toolbar puts
+the tasks with due dates on top, as a starting point to rearrange from, and that
+Honeydo shouldn't go without one. Tasks that it had arranged stay where they are
+(agent).
+
+**Rejected:** any other control in the button's place, and a list that always keeps
+itself in order of due date, in whole or in part (2026-12-25).
 
 ### What a task holds — 2026-12-25
 
@@ -318,9 +326,9 @@ however far off its due date is, unless it is in [Someday](#someday--2026-12-31)
 The rest is the agent's:
 
 - **The group** sits right below the open tasks on both lists, with the soonest
-  start first, and nothing in it can be dragged or sorted. Each task says
-  when it starts instead of when it is due, and can be opened, edited, completed,
-  or deleted as on the list. [Templates](#a-task-that-schedules-another--2026-12-28)
+  start first, and nothing in it can be dragged. Each task says when it starts
+  instead of when it is due, and can be opened, edited, completed, or deleted as on
+  the list. [Templates](#a-task-that-schedules-another--2026-12-28)
   wait there too (2026-12-28).
 - **Coming onto the list,** a task goes on top, as a new one does.
 - **A date** starts at midnight where the phone is, and a time is one moment for
@@ -348,7 +356,7 @@ The rest is the agent's:
 
 - **The group** shows only while something is in it, with its count.
 - **Its order** is by dragging, by either person. A task that goes in goes on top,
-  and so does one that comes out onto the list. Sorting leaves it alone.
+  and so does one that comes out onto the list.
 - **Its tasks** can be opened, edited, completed, deleted, hidden, and assigned as
   on the list. One put back from Completed or Recently Deleted returns to Someday.
 - **A project** can go in, with all its tasks, and the form's List menu still offers

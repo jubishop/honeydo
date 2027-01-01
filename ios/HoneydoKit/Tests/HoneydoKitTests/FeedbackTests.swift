@@ -13,7 +13,7 @@ struct FeedbackTests {
     let sender = RecordingFeedbackSender()
     let model = FeedbackModel(sender: sender)
     #expect(!model.hasDraft)
-    model.message = "\n The sort button is hard to find "
+    model.message = "\n The plus button is hard to find "
     let picture = SamplePicture.fromLibrary
     await model.attach([{ picture }, { SamplePicture.ofTask }])
     #expect(model.hasDraft)
@@ -23,7 +23,7 @@ struct FeedbackTests {
     model.send()
 
     #expect(
-      sender.sent == [Feedback(message: "The sort button is hard to find", screenshots: jpegs)]
+      sender.sent == [Feedback(message: "The plus button is hard to find", screenshots: jpegs)]
     )
     #expect(model.phase == .sent)
     #expect(!model.hasDraft && !model.canSend)

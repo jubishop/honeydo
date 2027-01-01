@@ -19,7 +19,7 @@ final class FeedbackTests: XCTestCase {
 
     let message = app.textFields["Your Feedback"]
     message.tap()
-    message.typeText("The sort button is hard to find")
+    message.typeText("The plus button is hard to find")
     // Still found by its name, which VoiceOver reads.
     XCTAssertEqual(message.label, "Your Feedback")
     bar.buttons["Send"].tap()

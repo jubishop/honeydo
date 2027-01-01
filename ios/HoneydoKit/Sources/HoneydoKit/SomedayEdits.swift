@@ -4,7 +4,7 @@ import Foundation
 import HoneydoSync
 
 extension SyncRecord {
-  // What goes when a task goes into Someday.
+  // What goes when a task goes where it has no dates, into Someday or a project.
   static let dating = timing + [.movedFrom, .usual]
 }
 

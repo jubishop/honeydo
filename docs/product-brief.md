@@ -700,7 +700,8 @@ only a due date.
 ### A badge for what is due — 2026-12-25
 
 **Decision:** The app icon shows how many tasks on the person's own list are due
-today or overdue.
+today or overdue. One due later doesn't count, nor does one with no due date, even
+after its start date (2026-12-31).
 
 **Why:** The owner chose it over leaving out every extra, as the agent
 recommended.

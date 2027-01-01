@@ -35,7 +35,7 @@ struct SenderTests {
         #expect(push.headers["apns-topic"] == Phone.topic)
         #expect(push.headers["apns-push-type"] == "alert")
         #expect(push.headers["apns-priority"] == "10")
-        #expect(push.headers["apns-collapse-id"] == "\(task.uuidString):\(noon + hour)")
+        #expect(push.headers["apns-collapse-id"] == task.uuidString)
         #expect(push.headers["apns-expiration"] == String((noon + hour + day) / 1000))
 
         // Signed by the server's key, as itself, now.

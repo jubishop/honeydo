@@ -47,7 +47,10 @@ for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48), and fr
 [permanently deleting a task](#permanently-deleting-a-task--2026-12-30) on 2026-12-30, for
 [jubishop/honeydo#124](https://github.com/jubishop/honeydo/issues/124), and
 [Someday](#someday--2026-12-31) on 2026-12-31, for
-[jubishop/honeydo#155](https://github.com/jubishop/honeydo/issues/155). They
+[jubishop/honeydo#155](https://github.com/jubishop/honeydo/issues/155), and
+[reminders until a task is done](#reminders-until-a-task-is-done--2027-01-01) on
+2027-01-01, for
+[jubishop/honeydo#163](https://github.com/jubishop/honeydo/issues/163). They
 rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -117,7 +120,8 @@ is the only other type.
 | `completedBy` | The person who completed it, or did a repeating task the last time | Not known |
 | `notifyWhenStarts` | Boolean | Off |
 | `notifyWhenDue` | Boolean | Off |
-| `notifyAt` | The time chosen for "At another time", or `null` | Off |
+| `notifyAt` | The time chosen for "First", or `null` | Off |
+| `remindEvery` | How often to [remind again](#reminders-until-a-task-is-done--2027-01-01) until it is done, or `null` | Each reminder comes once |
 | `notifyNow` | Boolean, for "Right now" | Off |
 | `notifyWhenDone` | Boolean | Off |
 | `snoozedUntil` | When a snoozed notification repeats, or `null` | Not snoozed |
@@ -203,11 +207,11 @@ through a merge. The table leaves out one's own
 | Action | Writes |
 | --- | --- |
 | Add to one's own list | `title`, `list`, a `position` on top, and whatever else was set |
-| Assign, whether a new task or an open one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; all five switches as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
+| Assign, whether a new task or an open one on one's own list | `list`: the other person; `assignedBy`: oneself; `private: false`; a `position` on top; every switch, `notifyAt`, and `remindEvery` as the form shows them; `snoozedUntil: null`; for a new task, what adding writes too |
 | Assign back | The same as assigning. The form starts with every switch off |
 | Move to one's own list | The same as assigning, with oneself in both `list` and `assignedBy`, `notifyNow` and `notifyWhenDone` off, and `private` as the form shows it |
-| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be. A new date for a scheduled turn also writes [`movedFrom` and `usual`](#repeating-tasks--2026-12-26), and a new `start` or `notifyAt` writes `usual` when the turn has one. An edit that writes the dates of a turn that [took over from a missed one](#checklists--2026-12-26) also unchecks the items as of then. That one, and one that changes the checklist, first writes [what was checked off](#what-was-checked-off--2026-12-27) for the missed ones |
-| Put into Someday | `someday: true`; a `position` on top of Someday; and `null` for each date, `repeats`, and `snoozedUntil` that it had or that a template gave it, even as `null`, each with a [clock of its own](#someday--2026-12-31) |
+| Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. Turning "Until it's done" on or off writes `remindEvery`, and `notifyAt` if "First" comes or goes with it. A new `start` writes a `position` on top if the task was waiting to start or now will be. A new date for a scheduled turn also writes [`movedFrom` and `usual`](#repeating-tasks--2026-12-26), and a new `start` or `notifyAt` writes `usual` when the turn has one. An edit that writes the dates of a turn that [took over from a missed one](#checklists--2026-12-26) also unchecks the items as of then. That one, and one that changes the checklist, first writes [what was checked off](#what-was-checked-off--2026-12-27) for the missed ones |
+| Put into Someday | `someday: true`; a `position` on top of Someday; and `null` for each date, `repeats`, `remindEvery`, and `snoozedUntil` that it had or that a template gave it, even as `null`, each with a [clock of its own](#someday--2026-12-31) |
 | Take out of Someday | `someday: false`; a `position` on top of the list; and the dates that the form gave it |
 | Check off an item, or uncheck it | `done` of that item in `checklist`, and what was checked off for missed turns, as an edit does |
 | Save a changed checklist, in adding or editing a task | In `checklist`, each new item's `text` and `position`, with `done: true` if it is checked; each reworded item's `text`; each moved item's `position`; and the removal of each one taken out |
@@ -220,7 +224,7 @@ through a merge. The table leaves out one's own
 | Delete | `deleted: true`; `deletedBy`: oneself; and on a project's entry that it was in and that nobody changed yet, `timesPutBack: 0`, as moving it out writes |
 | Put a deleted task back | `deleted: false`. The task returns to its old place |
 | Permanently delete a deleted task | Nothing on it: its record [goes](#permanently-deleting-a-task--2026-12-30). On its project, its removal from `checklist`, and `itemHistory` without it |
-| Add to a project, or put into one | `project`; a `position` at its end; `private` as the project has it, if either is private, as making it private writes it; `list` too, if the project is private; for a task that was on the other list, what moving it writes too; and `null` for each date, `repeats`, and `snoozedUntil` that it had |
+| Add to a project, or put into one | `project`; a `position` at its end; `private` as the project has it, if either is private, as making it private writes it; `list` too, if the project is private; for a task that was on the other list, what moving it writes too; and `null` for each date, `repeats`, `remindEvery`, and `snoozedUntil` that it had |
 | Take out of a project onto a list | `project: null`; `list`, a `position` on top, and `private` and `assignedBy`, as moving it writes them; its dates as the form shows them; and on a project's entry that nobody changed yet, `timesPutBack: 0`, as when it goes into another project |
 | Move, hide, or show a project | What a task writes, and on every task in it, the same `private`, and if it moved, `list` and `assignedBy`, with `notifyNow` and `notifyWhenDone` off |
 | Check off a repeating project, put it back, or skip a turn of it | What a repeating task writes, and on every task in it, `completedAt`, `done` for every item, and `turnChecks`, as [its turns](#projects--2026-12-28) say |
@@ -276,6 +280,9 @@ while all of this holds, which every phone works out from the task's record alon
 - **Nothing took it out since:** none of `start`, `due`, `repeats`, `notifyAt`, and
   `project` has a later clock than `someday`, even if it holds `null`. A `notifyAt` no
   later than `notifyNow` doesn't count, since assigning a task writes both.
+
+`remindEvery` goes along with the dates, and is `null` there too. But it is none of them:
+written alone, it has nothing to begin from, and so doesn't take a task out (2027-01-01).
 
 So a date wins. If one phone puts a task into Someday while the other gives it a date,
 a repeat, or a timed notification, or snoozes one, the task is on the list or in
@@ -414,7 +421,7 @@ keeping every turn on [one record](#repeating-tasks--2026-12-26).
 **A template** has the fields of a task that say what it is, whose it is, and who may
 see it: `title`, `note`, `photo`, `checklist`, `isProject`, `project`, `position`,
 `list`, `assignedBy`, the three marks, `repeats` with a pick or `null`, the switches
-other than `notifyNow`, and `deleted` and `deletedBy` for a project's tasks.
+other than `notifyNow`, `remindEvery`, and `deleted` and `deletedBy` for a project's tasks.
 
 - **Its dates** count from the day that the wait ends. `start`, `due`, and `notifyAt`
   are each `null` or an object such as `{"days": 2, "minute": 1020}`, for 5:00 PM two
@@ -693,11 +700,11 @@ phones agree, whichever of them holds the project:
 | Isn't on this phone, and the task is neither | Nowhere: the project was hidden, and its person's phone is about to hide the task too |
 
 **Dates:** a task whose `project` isn't `null` has no `start`, `due`, `notifyAt`,
-`snoozedUntil`, or `repeats`, whatever they hold, as when the other person sets one
-while the task goes into the project. So the server needs no other record to schedule
-nothing for it and leave it out of the badge. One that shows on its own list because
-its project is gone writes `project: null` with its next edit in the form, with a swipe
-into [Someday](#someday--2026-12-31), or once the project is
+`snoozedUntil`, `remindEvery`, or `repeats`, whatever they hold, as when the other
+person sets one while the task goes into the project. So the server needs no other
+record to schedule nothing for it and leave it out of the badge. One that shows on its
+own list because its project is gone writes `project: null` with its next edit in the
+form, with a swipe into [Someday](#someday--2026-12-31), or once the project is
 [gone for good](#permanently-deleting-a-task--2026-12-30).
 
 **Order:** the least `position` comes first, as in a
@@ -1008,6 +1015,9 @@ told it is done. One that is deleted waits in
 | Put into Someday while the other person moves it to the other list | In Someday there |
 | Put into Someday while the other person puts it into a project | In the project. Taken out, it is on the list |
 | Snoozed while its assigner changes when it is due | It notifies at the new time, and at the snooze's too if that was the later edit |
+| Completed while the other person turns "Until it's done" on or off, or changes its interval | Completed, with no more reminders. Put back, it goes on as the other person left it |
+| Snoozed while the other person turns "Until it's done" on or off, or changes its interval | Reminded once the snooze ends, and from then on as the other person left it |
+| "When it starts" turned off on one phone and "When it's due" on another, with "Until it's done" on | No reminders. The form shows "Until it's done" as off, and it stays off once the task has a reminder again |
 | Marked done from a notification while its assigner moves the due time | Done, with the moved notification canceled once the server knows |
 | Marked done or snoozed from a notification after it was deleted | Deleted, with no notification |
 | Marked done or snoozed from a notification before the phone has pulled the task | The phone writes only what that action does, and shows the task once a pull brings the rest |
@@ -1086,7 +1096,7 @@ took the push.
 | --- | --- | --- |
 | Due | At `due`, when that is a time and `notifyWhenDue` is on | The person whose list it is on |
 | Start | At `start`, when that is a time and `notifyWhenStarts` is on | The same person |
-| Chosen | At `notifyAt` | The same person |
+| Chosen | At `notifyAt`, and [again and again](#reminders-until-a-task-is-done--2027-01-01) after the last due, start, or chosen one, when `remindEvery` holds an interval | The same person |
 | Snoozed | At `snoozedUntil` | The same person |
 | Assigned | At once, when a push brings a new assignment with `notifyNow` on | The same person |
 | Done | At once, when a push completes an assigned task, or adds a completion to its history or `turnChecks`, with `notifyWhenDone` on, unless `completedBy` says that its assigner did it | `assignedBy` |
@@ -1100,8 +1110,10 @@ took the push.
   their own fields, `list`, `completedAt`, and `deleted`. So a time set in the
   past, or a completed or deleted task put back after its time, notifies no one.
 - **Late ones go at once,** up to 24 hours after their time, and are then
-  dropped. That covers a server that was down and a time that passed before the
-  phone that set or snoozed it could sync.
+  dropped. Of a task's due, start, chosen, and snoozed ones, only the latest
+  goes, since it would replace the others on the phone anyway (2027-01-01). That
+  covers a server that was down and a time that passed before the phone that set
+  or snoozed it could sync.
 - **Once:** a notification stays in the table, marked sent, until 24 hours after
   its time, past which nothing late goes. When two of a task's fall at one time,
   only the first in the table above is sent. One that went to whoever's list the
@@ -1148,11 +1160,60 @@ took the push.
     cases to what counts as done.
 - **A task that left its project** by the time the server hears counts as it would
   there, both when the project gave it back a completion and when it was done again.
+- **The `turns` table** also says when a task that
+  [goes on reminding](#reminders-until-a-task-is-done--2027-01-01) is due for its next
+  repeat (2027-01-01).
 - **Waking:** the sender sleeps until the next time in either table, the next
   midnight on any registered phone, or a commit.
 
 **Why:** Working out what should wait from the task itself, rather than from
 each kind of edit, gives the same schedule however edits arrive and merge.
+
+### Reminders until a task is done — 2027-01-01
+
+**Decision (agent):** `remindEvery` holds how often the last of a task's due, start, and
+chosen reminders comes back, as the
+[brief](product-brief.md#reminders-until-a-task-is-done--2027-01-01) says. It is one field,
+so two edits can't merge into half of each:
+
+```json
+{"every": 2, "unit": "hour", "zone": "America/Los_Angeles"}
+```
+
+- **`every`** is 1 to 999, and **`unit`** is `hour`, or any of a
+  [rule's](#repeating-tasks--2026-12-26).
+- **`zone`** is the time zone of the phone that set it, where days, weeks, months, and years
+  keep the clock time of the reminder that they count from. In a month without its day, one
+  comes on the last. Changing the number or the unit keeps the zone.
+- **The pause** of an interval under 24 hours goes by where the person whose list it is on
+  was when a phone of theirs last [registered](#push-tokens--2026-12-25). The `person_zones`
+  table keeps that, even after the phone drops its token, and since when. Once it changes,
+  the server works out their tasks that pause again, and sends nothing for a time from before
+  that. Until a phone of theirs has registered, `zone` stands in. An interval of 24 hours or
+  more has no pause.
+- **The server alone** works out the repeats, in `Reminders.swift`, from the record and the
+  time. It keeps in the table only the next, and the one before while it can still go late.
+  A repeat rests on everything that decides its time, so an edit that changes that brings no
+  repeat from before it.
+- **They count on** from the last reminder of the latest turn whose reminders have all come.
+  A snooze that ends after that holds them until then. So an edit to the interval alone leaves
+  a snooze as it is.
+- **They are of the kind "chosen"** in the table, since a server rolled back to the release
+  before them would stop sending at a row of a kind it doesn't know.
+- **An interval with nothing to begin from** reminds nobody, as when two phones each turn off
+  one of its reminders. The form shows it as off, and writes `null` once the task gets a
+  reminder.
+- **An older build** leaves the field alone, and its phone gets the repeats all the same. When
+  it makes a [template's entry](#templates-and-entries--2026-12-29), that lacks the interval.
+  What it sets for "At another time" comes once, and is where the repeats begin if someone
+  turns on "Until it's done" before then.
+
+**Rejected:**
+
+- **A row for each repeat to come,** which have no end.
+- **Having the phone repeat them,** which couldn't stop once the other person does the task.
+- **The zone where the interval was set for the pause,** which would wake someone who
+  travels.
 
 ## Sending notifications — 2026-12-25
 
@@ -1169,8 +1230,10 @@ nothing.
 - **Before each try,** the server checks that the task still calls for it. A
   retry stops 24 hours after the notification's time.
 - **A repeat replaces the first:** if the server stops between sending one and
-  recording that, it sends it again. Its collapse ID, `<task ID>:<time>`, makes
-  the phone show one.
+  recording that, it sends it again, and its collapse ID makes the phone show one.
+  That is `<task ID>:<time>` for an "Assigned" or "Done" one. All of a task's reminders
+  have `<task ID>`, so that each also replaces the one before it, and a new one drops any
+  that still waits for another try (2027-01-01).
 - **Already done here:** while the app is open, it shows no reminder for a task
   that its own copy says is done or gone. After each sync it clears delivered
   reminders and "Assigned" notifications for tasks no longer open on its
@@ -1222,7 +1285,8 @@ reminder before the snooze.
 | --- | --- | --- | --- | --- |
 | Due | The task's | "Due now", or "Overdue" when over 10 minutes late | `REMINDER` | Done, In an hour, Tomorrow at 8:00 AM |
 | Start | The task's | "Starts now", or "Started" when over 10 minutes late | `REMINDER` | The same |
-| Chosen or snoozed | The task's | "Reminder" | `REMINDER` | The same |
+| Chosen | The task's | "Reminder", or "Overdue" once the task, or the turn it is about, is [overdue](#dates-and-times--2026-12-25) where the phone is | `REMINDER` | The same |
+| Snoozed | The task's | "Reminder" | `REMINDER` | The same |
 | Assigned | "*Name* assigned you a task", or "a project" | The task's title | `ASSIGNED` | Done |
 | Done | "*Name* finished a task", or "a project" | The task's title | `DONE` | None |
 
@@ -1310,6 +1374,7 @@ empty.
 | Note | 5,000 characters |
 | Position | 1 to 100 digits, not ending in 0 |
 | Between a repeating task's turns | 1 to 999 days, weeks, months, or years |
+| Between reminders until a task is done | 1 to 999 hours, days, weeks, months, or years |
 | Late notification | 24 hours |
 
 Photos keep Groceries' limits but aren't cropped: the phone shrinks the whole

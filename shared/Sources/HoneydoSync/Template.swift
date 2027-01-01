@@ -22,6 +22,8 @@ extension RecordType {
       .start: .mutable(.optional(.object)),
       .due: .mutable(.optional(.object)),
       .notifyAt: .mutable(.optional(.object)),
+      // A `RemindInterval`, as a task's.
+      .remindEvery: .mutable(.optional(.object)),
       // What checking an entry of it off schedules, when it is made.
       .repeats: .mutable(.optional(.object)),
       .checklist: .mutable(.items(upTo: 2 * SyncLimits.checklist, itemFields)),
@@ -38,6 +40,7 @@ extension RecordType {
     ]
   ) { record throws(RejectionReason) in
     try checkPositions(in: record.pushed)
+    try checkRemindInterval(in: record.pushed)
     for field in Turn.dates where record.pushed.value(field) != .null {
       if Offset(record.pushed.value(field)) == nil { throw .invalidValue }
     }

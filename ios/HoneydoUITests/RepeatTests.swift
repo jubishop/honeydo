@@ -269,14 +269,10 @@ extension XCUIApplication {
     XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 10))
   }
 
-  // Opens the row of the interval between turns, sets its wheels, and closes it.
+  // Opens the row of an interval, by its label, sets its wheels, and closes it.
   @MainActor
-  func setInterval(_ number: Int, _ unit: String) {
-    let row =
-      buttons.matching(
-        NSPredicate(format: "label BEGINSWITH 'Every,' OR label BEGINSWITH 'After,'")
-      )
-      .firstMatch
+  func setInterval(_ number: Int, _ unit: String, of label: String = "(Every|After)") {
+    let row = buttons.matching(NSPredicate(format: "label MATCHES %@", "\(label),.*")).firstMatch
     reveal(row)
     row.tap()
     XCTAssertTrue(pickerWheels.firstMatch.waitForExistence(timeout: 10))

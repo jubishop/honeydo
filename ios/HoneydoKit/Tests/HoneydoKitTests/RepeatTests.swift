@@ -999,7 +999,7 @@ struct RepeatFormTests {
       form.hasDueDate = true
       form.hasStartDate = true
       form.startDate = noon - 48 * hour
-      form.hasNotifyTime = true
+      form.remindsUntilDone = true
       form.repeats = .onSchedule
       form.toggle(weekday: 3)
       #expect(form.draft.due == on("2026-12-25"))
@@ -1031,7 +1031,7 @@ struct RepeatFormTests {
       form.missed = .every
       form.repeatUnit = .month
       form.repeatEvery = 2
-      #expect(form.isPicked(monthDay: 25) && form.repeatInterval == "2 months")
+      #expect(form.isPicked(monthDay: 25) && form.repeatUnit.count(form.repeatEvery) == "2 months")
       form.toggle(monthDay: RepeatRule.Days.lastDay)
       form.toggle(monthDay: 25)
       #expect(form.repeatSummary == "Due every 2 months on the last day.")

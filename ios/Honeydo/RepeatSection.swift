@@ -14,7 +14,15 @@ struct RepeatSection: View {
       }
       .pickerStyle(.segmented)
       .labelsHidden()
-      if model.repeats != .never { interval }
+      if model.repeats != .never {
+        IntervalRow(
+          picker: .repeatInterval,
+          label: model.repeats == .afterDone ? "After" : "Every",
+          every: $model.repeatEvery,
+          unit: $model.repeatUnit,
+          openPicker: $openPicker
+        )
+      }
       if model.repeats == .onSchedule {
         days
         ChoicePicker(label: "If one is missed", selection: $model.missed) {
@@ -26,31 +34,6 @@ struct RepeatSection: View {
       Text("Repeat").foregroundStyle(.muted)
     } footer: {
       FormFooter(notes: [model.repeatSummary], warning: model.scheduleWarning)
-    }
-  }
-
-  @ViewBuilder private var interval: some View {
-    PickerRow(
-      picker: .repeatInterval,
-      label: model.repeats == .afterDone ? "After" : "Every",
-      value: Text(model.repeatInterval),
-      openPicker: $openPicker
-    )
-    if openPicker == .repeatInterval {
-      HStack(spacing: 0) {
-        Picker("How Many", selection: $model.repeatEvery) {
-          ForEach(RepeatRule.everyLimits, id: \.self) { Text("\($0)").tag($0) }
-        }
-        Picker("Unit", selection: $model.repeatUnit) {
-          ForEach(RepeatRule.Unit.allCases, id: \.self) { unit in
-            Text(unit.name(for: model.repeatEvery)).tag(unit)
-          }
-        }
-        // The wheel keeps the names of the units it doesn't show, so new names need a new one.
-        .id(model.repeatEvery == 1)
-      }
-      .pickerStyle(.wheel)
-      .labelsHidden()
     }
   }
 

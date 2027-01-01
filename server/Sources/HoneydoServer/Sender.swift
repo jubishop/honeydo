@@ -104,9 +104,14 @@ struct Sender: Sendable {
         guard let kind,
           let record = try await transaction.record(.task, UUID(uuidString: task) ?? UUID())
         else { throw NotificationError.unreadableRow }
-        payload.tell(kind, of: record, names: names, late: now - time)
-        payload.turn = record.turn(of: time, at: now)
-        (priority, collapseID) = (10, "\(task):\(time)")
+        let zone = try await transaction.personZone(of: record.id(.list))
+        let reminder = record.reminder(of: kind, at: time, now: now, where: zone)
+        let isOverdue =
+          reminder.due?.isOverdue(at: Date(milliseconds: now), in: device.zone.calendar) ?? false
+        payload.tell(kind, of: record, names: names, late: now - time, isOverdue: isOverdue)
+        payload.turn = reminder.turn.map { PushTurn(day: $0, written: record.dateWritten) }
+        // A task's latest reminder takes the place of the one before, and another try, its own.
+        (priority, collapseID) = (10, kind.isReminder ? task : "\(task):\(time)")
       }
       deliveries.append(
         Delivery(
@@ -235,12 +240,14 @@ private struct Payload: Encodable {
     aps = APS(badge: badge)
   }
 
-  // Tells of a task, this many milliseconds after the notification's time.
+  // Tells of a task, this many milliseconds after the notification's time. `isOverdue` says whether the turn
+  // it is about is.
   mutating func tell(
     _ kind: NotificationKind,
     of task: SyncRecord,
     names: [UUID: String],
-    late: Int
+    late: Int,
+    isOverdue: Bool
   ) {
     func name(_ field: FieldName) -> String { task.id(field).flatMap { names[$0] } ?? "" }
     let title = task.string(.title)
@@ -253,7 +260,10 @@ private struct Payload: Encodable {
     case .start:
       alert = .init(title: title, body: late > Self.passed ? "Started" : "Starts now")
       aps.category = .reminder
-    case .chosen, .snoozed:
+    case .chosen:
+      alert = .init(title: title, body: isOverdue ? "Overdue" : "Reminder")
+      aps.category = .reminder
+    case .snoozed:
       alert = .init(title: title, body: "Reminder")
       aps.category = .reminder
     case .assigned:

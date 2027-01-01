@@ -15,6 +15,8 @@ let hour: TimeInterval = 3600
 // Where the tests' phones are, unless one says otherwise.
 let losAngeles = calendar("America/Los_Angeles")
 
+let everyTwoHours = RemindInterval(every: 2, .hour, zone: losAngeles.timeZone.identifier)
+
 let testNames = PersonNames(owner: "Alex", second: "Sam")
 
 func calendar(_ zone: String) -> Calendar {

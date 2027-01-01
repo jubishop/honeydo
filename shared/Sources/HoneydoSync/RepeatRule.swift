@@ -44,7 +44,7 @@ public struct RepeatRule: Hashable, Sendable {
 
   public static let everyLimits = 1...999
   // Characters of a time zone's name.
-  private static let zoneLimit = 100
+  static let zoneLimits = 1...100
 
   // How many of its unit lie between turns. A schedule does all of its days in one week, month, or
   // year before it passes over any.
@@ -84,6 +84,26 @@ extension Calendar {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: zone) ?? .gmt
     return calendar
+  }
+
+  // A time this many days later, at the same clock time, in milliseconds since the Unix epoch.
+  func adding(days: Int, to time: Int) -> Int {
+    // Whole seconds, which a date holds exactly.
+    let date = Date(milliseconds: time - time % 1000)
+    let clock = dateComponents([.hour, .minute, .second], from: date)
+    let day = Day(date, in: self).adding(days: days)
+    let parts = DateComponents(
+      year: day.year,
+      month: day.month,
+      day: day.day,
+      hour: clock.hour,
+      minute: clock.minute,
+      second: clock.second
+    )
+    guard let date = self.date(from: parts) else {
+      preconditionFailure("The calendar has no \(day.text)")
+    }
+    return date.milliseconds + time % 1000
   }
 }
 
@@ -297,23 +317,7 @@ extension RepeatRule {
     case _ where days == 0: return date
     case nil: return nil
     case .day(let day): return .day(day.adding(days: days))
-    case .time(let time):
-      // Whole seconds, which a date holds exactly.
-      let date = Date(milliseconds: time - time % 1000)
-      let clock = calendar.dateComponents([.hour, .minute, .second], from: date)
-      let day = Day(date, in: calendar).adding(days: days)
-      let parts = DateComponents(
-        year: day.year,
-        month: day.month,
-        day: day.day,
-        hour: clock.hour,
-        minute: clock.minute,
-        second: clock.second
-      )
-      guard let date = calendar.date(from: parts) else {
-        preconditionFailure("The calendar has no \(day.text)")
-      }
-      return .time(date.milliseconds + time % 1000)
+    case .time(let time): return .time(calendar.adding(days: days, to: time))
     }
   }
 }
@@ -392,7 +396,7 @@ extension RepeatRule {
   public init?(_ value: FieldValue) {
     guard case .object(let members) = value, case .integer(let every)? = members["every"],
       Self.everyLimits.contains(every), let unit = Self.name(members["unit"]).flatMap(Unit.init),
-      let zone = Self.name(members["zone"]), (1...Self.zoneLimit).contains(zone.count)
+      let zone = Self.name(members["zone"]), Self.zoneLimits.contains(zone.count)
     else { return nil }
     let basis: Basis
     switch Self.name(members["from"]) {

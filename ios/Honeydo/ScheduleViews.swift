@@ -204,6 +204,7 @@ struct TemplateDatesSection: View {
 // while that is open.
 struct DaysRow: View {
   let picker: FormPicker
+  var label = "Date"
   @Binding var days: Int
   let choices: ClosedRange<Int>
   let model: TaskFormModel
@@ -212,12 +213,12 @@ struct DaysRow: View {
   var body: some View {
     PickerRow(
       picker: picker,
-      label: "Date",
+      label: label,
       value: Text(model.label(ofDays: days)),
       openPicker: $openPicker
     )
     if openPicker == picker {
-      Picker("Date", selection: $days) {
+      Picker(label, selection: $days) {
         ForEach(choices, id: \.self) { Text(model.label(ofDays: $0)).tag($0) }
       }
       .pickerStyle(.wheel)

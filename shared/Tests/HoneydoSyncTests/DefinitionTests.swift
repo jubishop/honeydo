@@ -31,7 +31,7 @@ struct DefinitionTests {
       "itemHistory": .object([:]), "checklist": .items([:]), "isProject": .bool(false),
       "project": .null, "turnChecks": .object([:]), "deletedTasks": .ids([]), "photo": .null,
       "completedAt": .null, "completedBy": .null, "notifyWhenStarts": .bool(false),
-      "notifyWhenDue": .bool(false), "notifyAt": .null,
+      "notifyWhenDue": .bool(false), "notifyAt": .null, "remindEvery": .null,
       "notifyNow": .bool(false), "notifyWhenDone": .bool(false), "snoozedUntil": .null,
       "deleted": .bool(false), "deletedBy": .null, "template": .null, "timesPutBack": .null,
       "scheduled": .null, "skipped": .bool(false), "takenBack": .bool(false),

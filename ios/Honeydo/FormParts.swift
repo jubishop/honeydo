@@ -1,3 +1,4 @@
+import HoneydoKit
 import HoneydoSync
 import SwiftUI
 
@@ -11,6 +12,7 @@ enum FormPicker {
   case yearDate
   case notifyDay
   case notifyTime
+  case remindInterval
 }
 
 // What a section of the form says beneath it: each note that there is, and then a warning.
@@ -113,6 +115,41 @@ struct TimeRow: View {
       DatePicker("Time", selection: $time, in: times, displayedComponents: .hourAndMinute)
         .datePickerStyle(.wheel)
         .labelsHidden()
+    }
+  }
+}
+
+// The row for how often something comes, or how long after another: a number of a unit, with a wheel of each
+// while that is open.
+struct IntervalRow<Unit: IntervalUnit>: View where Unit.AllCases: RandomAccessCollection {
+  let picker: FormPicker
+  let label: String
+  @Binding var every: Int
+  @Binding var unit: Unit
+  @Binding var openPicker: FormPicker?
+
+  var body: some View {
+    PickerRow(
+      picker: picker,
+      label: label,
+      value: Text(unit.count(every)),
+      openPicker: $openPicker
+    )
+    if openPicker == picker {
+      HStack(spacing: 0) {
+        Picker("How Many", selection: $every) {
+          ForEach(RepeatRule.everyLimits, id: \.self) { Text("\($0)").tag($0) }
+        }
+        Picker("Unit", selection: $unit) {
+          ForEach(Unit.allCases, id: \.self) { unit in
+            Text(unit.name(for: every)).tag(unit)
+          }
+        }
+        // The wheel keeps the names of the units it doesn't show, so new names need a new one.
+        .id(every == 1)
+      }
+      .pickerStyle(.wheel)
+      .labelsHidden()
     }
   }
 }

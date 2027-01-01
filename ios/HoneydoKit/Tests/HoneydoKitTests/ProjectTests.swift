@@ -146,6 +146,7 @@ struct ProjectTests {
       try household.add("Water", start: day("2026-12-24"), due: day("2026-12-25"))
       try household.edit("Water") { draft in
         (draft.repeats, draft.notifyAt) = (daily, milliseconds(noon) + 3_600_000)
+        draft.remindEvery = RemindInterval(every: 1, .day, zone: losAngeles.timeZone.identifier)
       }
       try household.complete("Water")
       try household.put("Water", in: "Garden")
@@ -153,7 +154,7 @@ struct ProjectTests {
       let water = try household.task("Water")
       #expect(water.turn == Turn() && water.repeats == nil && water.timesDone.count == 1)
       let record = try household.record("Water")
-      for field in [FieldName.start, .due, .repeats, .notifyAt] {
+      for field in [FieldName.start, .due, .repeats, .notifyAt, .remindEvery] {
         #expect(record.value(field) == .null, "\(field.rawValue)")
       }
 

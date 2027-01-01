@@ -280,7 +280,7 @@ extension TaskFormModel {
     }
   }
 
-  // The same of the other time to notify, which can be before it.
+  // The same of the first reminder, which can be before it.
   public var notifyDays: Int {
     get { draft.notifyAt.map { days(.time($0)) } ?? 0 }
     set {

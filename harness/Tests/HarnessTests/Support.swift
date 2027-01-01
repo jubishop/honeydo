@@ -167,11 +167,23 @@ final class NotifiedRun: Sendable {
         guard let title = push.title, push.body?.hasPrefix("Marker") == false else { return nil }
         let name = push.token == Self.token(of: ann) ? "Ann" : "Ben"
         guard push.category == PushCategory.reminder.rawValue else { return "\(name): \(title)" }
-        let id = try #require(push.headers["apns-collapse-id"])
-        let time = try #require(id.split(separator: ":").last.flatMap { Int($0) })
+        // It goes for a day after its time.
+        let expiry = try #require(push.headers["apns-expiration"].flatMap { Int($0) })
+        let time = (expiry - 24 * 3600) * 1000
         return "\(name): \(title), \((time - milliseconds(PhoneTime.start)) / 60_000)"
       }
       .sorted()
+  }
+
+  // The same as the next minutes pass, half an hour at a time, since a phone that was off for longer hears only
+  // the last of a task's reminders.
+  func heard(over minutes: Int) async throws -> [String] {
+    var heard: [String] = []
+    for _ in 0..<(minutes / 30) {
+      clock.advance(by: .seconds(30 * 60))
+      heard += try await self.heard()
+    }
+    return heard
   }
 
   // Has the server notify a phone's person there.
@@ -366,3 +378,7 @@ func until(_ condition: @escaping @MainActor () -> Bool) async {
 func minute(_ minutes: Int) -> Date { PhoneTime.start.addingTimeInterval(Double(minutes) * 60) }
 
 func milliseconds(_ date: Date) -> Int { Int(date.timeIntervalSince1970 * 1000) }
+
+func every(_ count: Int, _ unit: RemindInterval.Unit) -> RemindInterval {
+  RemindInterval(every: count, unit, zone: "America/Los_Angeles")
+}

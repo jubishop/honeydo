@@ -23,8 +23,9 @@ the whole app, with more pictures.
   add, edit, reorder, or complete a task.
 - **Assigning:** a task put on the other person's list is there at once, marked
   with who it is from. Nothing interrupts them unless the task says to.
-- **Notifications chosen task by task:** when it starts, when it's due, at another
-  time, right now, or when it's done. The app's badge counts what is due.
+- **Notifications chosen task by task:** when it starts, when it's due, right now, or
+  when it's done. One can also keep coming back, such as every two hours, until the
+  task is done. The app's badge counts what is due.
 - **Dates:** a due date, and a start date that keeps a task in Upcoming until then.
 - **Someday:** a place for tasks with no plan yet, apart from the list.
 - **Repeating tasks:** on a schedule or a while after the last time, with a choice

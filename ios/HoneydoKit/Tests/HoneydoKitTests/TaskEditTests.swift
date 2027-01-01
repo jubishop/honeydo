@@ -9,7 +9,8 @@ import Testing
 // What each action writes, on a phone that Alex uses.
 struct TaskEditTests {
   private static let switches: Set<FieldName> = [
-    .notifyWhenStarts, .notifyWhenDue, .notifyAt, .notifyNow, .notifyWhenDone, .snoozedUntil,
+    .notifyWhenStarts, .notifyWhenDue, .notifyAt, .remindEvery, .notifyNow, .notifyWhenDone,
+    .snoozedUntil,
   ]
 
   @Test func addsATaskToOnesOwnList() throws {

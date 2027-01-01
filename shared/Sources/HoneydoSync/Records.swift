@@ -136,6 +136,8 @@ extension RecordType {
       .notifyWhenDue: .mutable(.bool),
       // Another time to notify its person.
       .notifyAt: .mutable(.optional(.integer)),
+      // How often to notify its person again after the last of those times, until it is done.
+      .remindEvery: .mutable(.optional(.object)),
       // Whether assigning it notifies its person at once.
       .notifyNow: .mutable(.bool),
       // Whether completing it notifies whoever assigned it.
@@ -164,6 +166,7 @@ extension RecordType {
     try checkPositions(in: record.pushed)
     let repeats = record.pushed.value(.repeats)
     if repeats != .null, RepeatRule(repeats) == nil, Pick(repeats) == nil { throw .invalidValue }
+    try checkRemindInterval(in: record.pushed)
     if record.pushed.integer(.movedFrom) != nil { throw .invalidValue }
     if case .object(let members) = record.pushed.value(.usual), Turn.dates(in: members) == nil {
       throw .invalidValue
@@ -179,6 +182,11 @@ extension RecordType {
   static let itemFields: [FieldName: FieldKind] = [
     .text: .name(SyncLimits.item), .done: .bool, .position: .digits(SyncLimits.position),
   ]
+
+  static func checkRemindInterval(in record: SyncRecord) throws(RejectionReason) {
+    let interval = record.value(.remindEvery)
+    if interval != .null, RemindInterval(interval) == nil { throw .invalidValue }
+  }
 
   // Throws for a place that would leave none between it and the same one with a 0 after it.
   static func checkPositions(in record: SyncRecord) throws(RejectionReason) {
@@ -221,6 +229,7 @@ extension FieldName {
   public static let notifyWhenStarts: FieldName = "notifyWhenStarts"
   public static let notifyWhenDue: FieldName = "notifyWhenDue"
   public static let notifyAt: FieldName = "notifyAt"
+  public static let remindEvery: FieldName = "remindEvery"
   public static let notifyNow: FieldName = "notifyNow"
   public static let notifyWhenDone: FieldName = "notifyWhenDone"
   public static let snoozedUntil: FieldName = "snoozedUntil"

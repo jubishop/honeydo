@@ -93,9 +93,6 @@ extension TaskFormModel {
     }
   }
 
-  // Such as "2 weeks".
-  public var repeatInterval: String { draft.repeats?.interval ?? "" }
-
   public var missed: RepeatRule.Missed {
     get {
       guard case .schedule(_, let missed) = draft.repeats?.basis else { return .keep }

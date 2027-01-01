@@ -429,7 +429,7 @@ struct TaskEditTests {
   }
 }
 
-// How dragging and sorting arrange a list, on a phone that Alex uses.
+// How dragging arranges a list, on a phone that Alex uses.
 struct ArrangeTests {
   @Test(arguments: [
     ("One", "Four", ["One", "Four", "Three", "Two"]),
@@ -462,11 +462,16 @@ struct ArrangeTests {
     }
   }
 
-  // Two tasks can share a place, or leave no room, so the whole list gets new ones.
+  // Two tasks can share a place, or leave no room, so the whole list gets new ones, but not what waits in
+  // Upcoming or Someday.
   @Test func aDragWithNoRoomRewritesTheOpenTasks() throws {
     try withHousehold { household, _ in
       try household.receiveAssigned("Cake")
       try household.receiveAssigned("Ice")
+      try household.add("Shelves", start: try day("2026-12-26"))
+      try household.add("Treehouse")
+      try household.setSomeday(household.task("Treehouse").id, true)
+      let waiting = try ["Shelves", "Treehouse"].map(household.record)
       try household.add("Dishes")
       let shared = try household.open(.owner)
       try household.move(household.task("Dishes").id, before: household.task(shared[2]).id)
@@ -474,59 +479,17 @@ struct ArrangeTests {
       for title in shared {
         #expect(try household.record(title).latestFields == [.position])
       }
+      #expect(try ["Shelves", "Treehouse"].map(household.record) == waiting)
     }
   }
 
-  @Test func sortingPutsTheSoonestDueOnTop() throws {
-    try withHousehold { household, time in
-      try household.add("Any time")
-      try household.add("Later today", due: Due(at: noon + 3 * hour))
-      try household.add("Today", due: try day("2026-12-25"))
-      try household.add("Whenever")
-      try household.add("Also today", due: try day("2026-12-25"))
-      try household.add("Yesterday", due: try day("2026-12-24"))
-      try household.add("Done", due: try day("2026-12-24"))
-      try household.setCompleted(household.task("Done").id, true)
-      let kept = try ["Any time", "Whenever", "Done"].map(household.record)
-
-      time.advance(by: 60)
-      try household.sortByDue(.owner)
-      let sorted = [
-        "Yesterday", "Later today", "Also today", "Today", "Whenever", "Any time",
-      ]
-      #expect(try household.open(.owner) == sorted)
-      for record in kept {
-        #expect(try household.record(record.string(.title)) == record)
-      }
-
-      // Sorting again writes nothing, and a later drag stays.
-      let today = try household.record("Today")
-      try household.sortByDue(.owner)
-      #expect(try household.record("Today") == today)
-      try household.move(today.id, before: household.task("Yesterday").id)
-      #expect(try household.open(.owner).first == "Today")
-      // A changed date moves nothing.
-      let later = try day("2027-01-30")
-      try household.edit("Yesterday") { $0.due = later }
-      #expect(try household.open(.owner).prefix(2) == ["Today", "Yesterday"])
-      try household.sortByDue(.owner)
-      #expect(
-        try household.open(.owner)
-          == ["Later today", "Today", "Also today", "Yesterday", "Whenever", "Any time"]
-      )
-    }
-  }
-  @Test func sortingTheOtherListLeavesOnesOwn() throws {
+  @Test func aDueDateMovesNothing() throws {
     try withHousehold { household, _ in
-      for (title, due) in [("Later", "2026-12-31"), ("Sooner", "2026-12-26")] {
-        try household.add("Own \(title)", due: day(due))
-        try household.receiveSams("Sam's \(title)", [.due: .string(due)])
-      }
-      try household.move(household.task("Own Sooner").id, before: nil)
-      try household.move(household.task("Sam's Sooner").id, before: nil)
-      try household.sortByDue(.second)
-      #expect(try household.open(.second) == ["Sam's Sooner", "Sam's Later"])
-      #expect(try household.open(.owner) == ["Own Later", "Own Sooner"])
+      try household.add("Taxes", due: try day("2026-12-31"))
+      try household.add("Dishes")
+      let sooner = try day("2026-12-26")
+      try household.edit("Taxes") { $0.due = sooner }
+      #expect(try household.open(.owner) == ["Dishes", "Taxes"])
     }
   }
 }

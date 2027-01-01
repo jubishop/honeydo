@@ -464,7 +464,7 @@ struct ScheduleTests {
     }
   }
 
-  // A drag, or a sort, isn't a change to the task.
+  // A drag isn't a change to the task.
   @Test func puttingBackTakesAnEntryThatWasDragged() throws {
     try withHousehold { household, _ in
       try household.add(bathroom, due: day("2026-12-25"))

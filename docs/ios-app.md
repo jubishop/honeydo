@@ -46,7 +46,7 @@ task. The agent chose how on 2026-12-26, for
 [jubishop/honeydo#9](https://github.com/jubishop/honeydo/issues/9):
 
 - **The lists:** the app opens to the person's own list. The other person's has the
-  same circles, swipes, dragging, and sort button (agent, for
+  same circles, swipes, and dragging (agent, for
   [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48)).
 - **The title** at the top names the list that shows, and a tap on it opens a menu
   of both, with a check on that one, as the owner
@@ -54,7 +54,11 @@ task. The agent chose how on 2026-12-26, for
   `Menu` of the app's own, which cuts a long title short: iOS's title menu instead
   moves the buttons beside one into another menu, and often doesn't tell VoiceOver
   that it opens a menu (agent, 2026-12-27, for
-  [jubishop/honeydo#81](https://github.com/jubishop/honeydo/issues/81)).
+  [jubishop/honeydo#81](https://github.com/jubishop/honeydo/issues/81)). It is in the
+  exact middle of the bar at every text size while the gear and the plus button are
+  the only others. A second button on the right pushed it over 60 points to the left
+  from the xxLarge size up (2027-01-01, for
+  [jubishop/honeydo#161](https://github.com/jubishop/honeydo/issues/161)).
 - **A tap** opens a task's form, whoever's it is. A swipe left deletes a task, as does
   a button in the form, or skips to the next turn of one that has any. Both ask
   first, in the words of HoneydoKit's `DeletionQuestion` and `SkipQuestion`, which
@@ -151,9 +155,9 @@ task. The agent chose how on 2026-12-26, for
 - **A project's row** has the project's count, such as "1 of 3", and a chevron where a
   checklist's count would be. A tap pushes `ProjectView`, whose top row says when the
   project is due and opens its form, and whose other rows are the list's own. They
-  drag and swipe as there, but not into Someday, and nothing sorts them. A project that
-  is hidden, deleted, or erased while it is open closes (agent, 2026-12-28, as are the
-  next two, for [jubishop/honeydo#77](https://github.com/jubishop/honeydo/issues/77)).
+  drag and swipe as there, but not into Someday. A project that is hidden, deleted, or
+  erased while it is open closes (agent, 2026-12-28, as are the next two, for
+  [jubishop/honeydo#77](https://github.com/jubishop/honeydo/issues/77)).
 - **The form's Task / Project switch** shows only for a new task that isn't being
   added to a project. The List menu names each project beneath its list with a folder
   symbol, and picking one takes the dates, Repeat, timed notifications, and Private

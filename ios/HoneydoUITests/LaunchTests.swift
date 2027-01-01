@@ -38,6 +38,23 @@ final class LaunchTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["No Tasks"].exists)
   }
 
+  // Each list's title is in the exact middle of the bar, between its only two buttons. A second button on
+  // one side pushes it off center only once larger text widens both.
+  @MainActor
+  func testTheTitleOfEachListIsCentered() throws {
+    let app = XCUIApplication.honeydo(textSize: .extraExtraLarge)
+    app.choose("Alex")
+    for list in ["Mine", "Sam's"] {
+      if list != "Mine" { app.show(list) }
+      let title = app.listChoice(list)
+      XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 0.5, list)
+      // The title's menu holds another button, which has no label.
+      let buttons = app.navigationBars.buttons.allElementsBoundByIndex.map(\.label)
+        .filter { !$0.isEmpty }
+      XCTAssertEqual(Set(buttons), ["Settings", title.label, "New Task"], list)
+    }
+  }
+
   // Only the server knows the two people's names, so a new phone can't start without it.
   @MainActor
   func testAnOfflineFirstLaunchSaysItNeedsAConnection() throws {

@@ -81,25 +81,18 @@ struct StartTests {
     }
   }
 
-  @Test func draggingAndSortingLeaveATaskThatWaits() throws {
+  @Test func draggingLeavesATaskThatWaits() throws {
     try withHousehold { household, time in
-      let tomorrow = try day("2026-12-26")
-      try household.add("Shelves", start: tomorrow, due: tomorrow)
-      try household.add("Dishes")
-      try household.add("Taxes", due: try day("2026-12-31"))
-      try household.add("Trash")
+      try household.add("Shelves", start: try day("2026-12-26"))
+      for title in ["Dishes", "Taxes", "Trash"] { try household.add(title) }
       let shelves = try household.record("Shelves")
-      try household.sortByDue(.owner)
-      #expect(try household.open(.owner) == ["Taxes", "Trash", "Dishes"])
-      try household.move(household.task("Dishes").id, before: household.task("Taxes").id)
-      #expect(try household.open(.owner) == ["Dishes", "Taxes", "Trash"])
+      try household.move(household.task("Dishes").id, before: household.task("Trash").id)
+      #expect(try household.open(.owner) == ["Dishes", "Trash", "Taxes"])
       try household.move(shelves.id, before: household.task("Dishes").id)
       #expect(try household.record("Shelves") == shelves)
 
       time.advance(by: 12 * hour)
-      #expect(try household.open(.owner) == ["Shelves", "Dishes", "Taxes", "Trash"])
-      try household.sortByDue(.owner)
-      #expect(try household.open(.owner) == ["Shelves", "Taxes", "Dishes", "Trash"])
+      #expect(try household.open(.owner) == ["Shelves", "Dishes", "Trash", "Taxes"])
     }
   }
 

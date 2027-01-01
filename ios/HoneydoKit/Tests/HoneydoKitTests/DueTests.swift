@@ -69,18 +69,4 @@ struct DueTests {
     #expect(Due(at: noon).value == .integer(milliseconds(noon)))
     #expect(Day(noon, in: losAngeles).text == "2026-12-25")
   }
-
-  @Test func aDateComesAfterThatDaysTimes() throws {
-    let late = Due(at: noon + 11 * hour)
-    let today = try day("2026-12-25")
-    let midnight = Due(at: noon + 12 * hour)
-    let ordered = [Due(at: noon), late, today, midnight, try day("2026-12-26")]
-    for (place, sooner) in ordered.enumerated() {
-      #expect(!sooner.isSooner(than: sooner, in: losAngeles))
-      for later in ordered.dropFirst(place + 1) {
-        #expect(sooner.isSooner(than: later, in: losAngeles))
-        #expect(!later.isSooner(than: sooner, in: losAngeles))
-      }
-    }
-  }
 }

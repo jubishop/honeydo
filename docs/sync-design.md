@@ -231,8 +231,7 @@ through a merge. The table leaves out one's own
 | Put a task with a pick back | `completedAt: null`; `deleted: false` if it was skipped too; `timesPutBack`; and on the entry it made, unless someone changed that, `deleted: true` and `takenBack: true` |
 | Delete a completed entry | What deleting a task writes, on every completed entry of the same task |
 | Hide or show a task linked to others by picks | `private` as hiding writes it, on each of them, and `template: null` on an entry that stays visible while its template is hidden |
-| Drag | `position` |
-| Sort | `position`, for each open task with a due date that isn't still to start |
+| Drag | `position`, or that of every task in order with it if there is [no room](#order-of-a-list--2026-12-25) |
 | Snooze | `snoozedUntil` |
 
 ## Order of a list — 2026-12-25
@@ -250,23 +249,19 @@ which orders them as decimal fractions. Ties go by task ID.
   waits, so what is added meanwhile stays below.
 - **Between two tasks,** or below the last, a drag takes a random key from the
   middle half of the gap, with enough digits to leave a million choices there.
-- **Sorting** gives the tasks on the list with due dates keys on top, all from that
-  action's time, soonest due first. A date without a time sorts after that day's
-  times, and equal ones keep their order. It writes nothing when they are
-  already so. The other tasks keep their keys, and so their order.
-- **A key that would pass 100 digits** instead gives every open task on the list
-  a new one, as sorting does, in the order shown.
-- **Someday** is in order by itself: a task goes on top of those there, a drag goes
-  between two of them, and sorting passes them over (2026-12-31).
+- **With no room** between the two, since they share a key or one between them would
+  pass 100 digits, the drag instead gives every open task on the list a new key on
+  top, all from that action's time, in the order shown.
+- **Someday** is in order by itself: a task goes on top of those there, and a drag goes
+  between two of them (2026-12-31).
 
-**Why:** An action writes only the tasks it moves, so a drag here, a new task
-there, and a sort all merge. Keys that start with the time also settle where
-they land: two actions on top end up as if they had happened in turn, whichever
-phone syncs first.
+**Why:** An action writes only the tasks it moves, so a drag here and a new task
+there both merge. Keys that start with the time also settle where they land: two
+actions on top end up as if they had happened in turn, whichever phone syncs first.
 
 **Rejected:** one record holding the list's order, where the later of two edits
-would undo the other, and keys without a time, which would drop a task assigned
-during an offline sort among the sorted ones.
+would undo the other, and keys without a time, which would leave it to chance which
+of two tasks that went on top on two phones ends up higher.
 
 ## Someday — 2026-12-31
 
@@ -1044,9 +1039,8 @@ told it is done. One that is deleted waits in
 | An item checked off while the other person completes or deletes the task | Both. Put back, the task has the check |
 | An item of a repeating task checked off while the other person checks off the task | Unchecked for the next turn, unless the item was checked off later |
 | A list dragged on one phone while the other person assigns to it | Both, with the new task above whatever was placed before it was assigned |
-| A list sorted while the other person assigns to it | The new task goes above the sorted ones if it was assigned later, and otherwise right below them |
 | One task dragged on two phones | The later drag |
-| A list sorted on one phone and a task in it dragged on another | The later of the two places that task, and the rest are sorted |
+| A list whose every task gets a new key from a drag with [no room](#order-of-a-list--2026-12-25), and a task in it dragged on another phone | The later of the two places that task, and the rest are in the first drag's order |
 
 ## Dates and times — 2026-12-25
 

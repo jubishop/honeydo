@@ -5,24 +5,14 @@ final class OrderTests: XCTestCase {
     continueAfterFailure = false
   }
 
-  // Sorting puts the tasks with due dates on top, once: a task dragged afterward stays where it was
-  // dropped, after a relaunch too.
+  // A task dragged up or down stays where it was dropped, after a relaunch too.
   @MainActor
-  func testSortsThenDrags() throws {
+  func testDragsTasksUpAndDown() throws {
     let app = XCUIApplication.honeydo()
     app.choose("Alex")
-    XCTAssertFalse(app.buttons["Sort by Due Date"].isEnabled)
-    app.startTask("Pay the water bill")
-    app.flip("Due Date")
-    app.finishForm("Add")
-    app.startTask("Call the plumber")
-    app.flip("Due Date")
-    app.flip("Due Time")
-    app.finishForm("Add")
-    for title in ["Wash the car", "Water the plants"] { app.addTask(title) }
-    app.waitForTasks(["Water the plants", "Wash the car", "Call the plumber", "Pay the water bill"])
-
-    app.buttons["Sort by Due Date"].tap()
+    for title in ["Wash the car", "Water the plants", "Pay the water bill", "Call the plumber"] {
+      app.addTask(title)
+    }
     app.waitForTasks(["Call the plumber", "Pay the water bill", "Water the plants", "Wash the car"])
     app.drag("Wash the car", onto: "Pay the water bill")
     app.waitForTasks(["Call the plumber", "Wash the car", "Pay the water bill", "Water the plants"])

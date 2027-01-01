@@ -263,6 +263,33 @@ extension XCUIApplication {
     choice.tap()
   }
 
+  // Picks when the form's task starts: "Now", "On a Date", or "Someday".
+  @MainActor
+  func pickStart(_ choice: String) {
+    let starts = buttons.matching(NSPredicate(format: "label BEGINSWITH 'Starts'")).firstMatch
+    reveal(starts)
+    starts.tap()
+    let button = collectionViews.buttons[choice].firstMatch
+    XCTAssertTrue(button.waitForExistence(timeout: 10))
+    button.tap()
+  }
+
+  // Swipes a task's row right and taps the button that shows, "Move to Someday" or "Move to List". A swipe
+  // across the whole row would press that itself.
+  @MainActor
+  func swipeRight(_ title: String, toTap button: String) {
+    let start = task(title).coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+    start.press(
+      forDuration: 0.05,
+      thenDragTo: start.withOffset(CGVector(dx: 110, dy: 0)),
+      withVelocity: .default,
+      thenHoldForDuration: 0.1
+    )
+    XCTAssertTrue(buttons[button].waitForExistence(timeout: 10))
+    buttons[button].tap()
+    XCTAssertTrue(buttons[button].waitForNonExistence(timeout: 10))
+  }
+
   // Scrolls something in the form up into view a little at a time, since the keyboard can cover much of
   // the form, and a swipe would pass the row. It drags beside the rows, where nothing else can be hit.
   @MainActor

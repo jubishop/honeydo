@@ -55,7 +55,7 @@ task. The agent chose how on 2026-12-26, for
   moves the buttons beside one into another menu, and often doesn't tell VoiceOver
   that it opens a menu (agent, 2026-12-27, for
   [jubishop/honeydo#81](https://github.com/jubishop/honeydo/issues/81)).
-- **A tap** opens a task's form, whoever's it is. A swipe deletes a task, as does
+- **A tap** opens a task's form, whoever's it is. A swipe left deletes a task, as does
   a button in the form, or skips to the next turn of one that has any. Both ask
   first, in the words of HoneydoKit's `DeletionQuestion` and `SkipQuestion`, which
   says when that turn comes (2026-12-28, for
@@ -76,16 +76,27 @@ task. The agent chose how on 2026-12-26, for
 - **A due date** begins at today, and its time at the next hour, or at 9:00 AM on
   another day. Each picker opens beneath its row in the form rather than in a
   popover, which would bring the keyboard back as it closes.
-- **A start date** sits above the due date and works as it does, but begins at
+- **Starts,** a menu above the due date, picks Now, On a Date, or Someday. Someday
+  leaves only a line beneath it that says what goes, and a warning when that ends a
+  template (agent, 2026-12-31, for
+  [jubishop/honeydo#155](https://github.com/jubishop/honeydo/issues/155)). A
+  template's start date has a switch instead.
+- **A start date** has its rows below that and works as the due date does, but begins at
   tomorrow, since a task that starts today waits for nothing. The pickers offer no
   start after the due date, and turning either date or its time on keeps to that.
   Edits on two phones can still merge into one, which the form shows as it is
   (agent, for [jubishop/honeydo#42](https://github.com/jubishop/honeydo/issues/42)).
-- **Tasks still to start** wait in a collapsed Upcoming group above Completed, and
+- **Tasks still to start** wait in a collapsed Upcoming group below the list, and
   each says when it starts, to VoiceOver too. `ListModel` sleeps until the next
   one starts, a repeating task's next turn comes, or a deleted task's 30 days end,
   and then shows the lists again, so each happens while the app is open. It also
   does so when the day, the clock, or the time zone changes.
+- **Someday** is a collapsed group between Upcoming and Completed, whose tasks a long
+  press picks up to drag as on the list. A swipe right shows an archive box on a task
+  that can go in, and an arrow up on one there. A full swipe does the same at once,
+  since the other undoes it. VoiceOver offers both as actions of the row (agent,
+  2026-12-31, for
+  [jubishop/honeydo#155](https://github.com/jubishop/honeydo/issues/155)).
 - **Repeat** sits below the dates, with what it comes to in words beneath it, such
   as "Due every Tuesday and Friday." A schedule begins at every week on the
   task's own weekday, and another unit at the task's own date. The last day left
@@ -115,7 +126,8 @@ task. The agent chose how on 2026-12-26, for
 - **Large text:** at the accessibility text sizes, the form's menus of choices, List
   and "If one is missed", become rows beneath their label, since a menu's button
   would cut a long choice short (agent, 2026-12-27, for
-  [jubishop/honeydo#61](https://github.com/jubishop/honeydo/issues/61)).
+  [jubishop/honeydo#61](https://github.com/jubishop/honeydo/issues/61)). Starts stays a
+  menu, since its choices show whole at every size (agent, 2026-12-31).
 - **Links in the note** are underlined in the accent color, and a long press on one
   puts the cursor there. VoiceOver offers to open each as an action of the note,
   and a double tap edits the note. The form says when nothing on the phone could
@@ -613,6 +625,11 @@ Honeydo's own tests showed more, in the iOS 27.3 Simulator, the first on
     so a height counts by what three runs from there read. A template's form with both
     dates on reads right with Due Date scrolled to 320 to 365, and one that schedules
     another task with Repeat's choices at 560 to 640 (2026-12-29).
+  - A menu that large text replaces with rows makes the checks misread what is below it
+    on the screen. With Starts built that way, they called "Add a due time to use this."
+    clipped at nearly every height that showed it, though it wraps and shows whole at
+    each size. As a plain menu, a form that repeats after it's done reads right with
+    Repeat's choices at 340 to 395 and 560 to 640, and wrong at 410 (2026-12-31).
   - A task's or project's form goes on below the screen, and large text pushes its lower
     rows off that, some of which the Dynamic Type check then calls partially
     unsupported. Which ones can change with how the form is built: once

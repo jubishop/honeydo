@@ -22,8 +22,30 @@ final class VoiceOverTests: XCTestCase {
     let heard = try voiceOver.moveForward(to: "Book the dentist")
     XCTAssertTrue(heard.contains { $0.hasPrefix("Complete Book the dentist") }, "\(heard)")
     try voiceOver.expectActions(
-      ["Delete", "Move Up", "Move to Top"],
+      ["Delete", "Move to Someday", "Move Up", "Move to Top"],
       of: "Book the dentist",
+      in: app
+    )
+  }
+
+  // A task in Someday offers what a swipe and a drag do there.
+  @MainActor
+  func testOffersTheActionsOfATaskInSomeday() throws {
+    let app = XCUIApplication.honeydo()
+    app.choose("Alex")
+    for title in ["Build a treehouse", "Sort the old photos"] {
+      app.addTask(title)
+      app.swipeRight(title, toTap: "Move to Someday")
+    }
+    app.buttons["Someday (2)"].tap()
+    app.waitForTasks(["Sort the old photos", "Build a treehouse"])
+
+    let voiceOver = try startVoiceOver()
+    let heard = try voiceOver.moveForward(to: "Build a treehouse")
+    XCTAssertTrue(heard.contains { $0.contains("Someday (2)") }, "\(heard)")
+    try voiceOver.expectActions(
+      ["Delete", "Move to List", "Move Up", "Move to Top"],
+      of: "Build a treehouse",
       in: app
     )
   }

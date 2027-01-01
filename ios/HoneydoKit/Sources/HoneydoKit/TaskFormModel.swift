@@ -103,6 +103,12 @@ public final class TaskFormModel: Identifiable {
   // Whether it goes into a project, where it has no dates and is private when the project is.
   public var isInProject: Bool { draft.project != nil && !draft.isProject }
 
+  // Whether it goes into Someday.
+  public var isSomeday: Bool { draft.isSomeday && !isInProject && !isTemplate }
+
+  // Whether it goes where a task has no dates, which the form keeps in case the person picks another place.
+  public var isUndated: Bool { isInProject || isSomeday }
+
   // Whether it is a template, whose dates count from the day that its wait ends.
   public var isTemplate: Bool { draft.isTemplate }
 
@@ -242,6 +248,30 @@ public final class TaskFormModel: Identifiable {
   public var history: [HistoryEntry] { task?.history(in: household.calendar) ?? [] }
 
   public var otherName: String { viewer.names[viewer.person.other] }
+
+  // When a task starts, as its form offers that. A template's has only a switch.
+  public enum Starts: Hashable, Sendable, CaseIterable {
+    case now
+    case onDate
+    case someday
+
+    public var label: String {
+      switch self {
+      case .now: "Now"
+      case .onDate: "On a Date"
+      case .someday: "Someday"
+      }
+    }
+  }
+
+  // Someday leaves the dates as they are, so picking another brings them back.
+  public var starts: Starts {
+    get { isSomeday ? .someday : hasStartDate ? .onDate : .now }
+    set {
+      draft.isSomeday = newValue == .someday
+      if newValue != .someday { hasStartDate = newValue == .onDate }
+    }
+  }
 
   // The start date begins at tomorrow, since a task that starts today waits for nothing.
   public var hasStartDate: Bool {

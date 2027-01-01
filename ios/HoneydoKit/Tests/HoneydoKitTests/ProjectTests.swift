@@ -782,7 +782,7 @@ struct ProjectModelTests {
       #expect(model.moves(of: tasks[0]) == [.down, .toBottom])
       model.move(tasks[0], .down)
       #expect(model.project?.tasks.map(\.title) == ["Weed", "Dig"])
-      model.moveTask(at: [1], to: 0, in: model.project)
+      model.moveTask(at: [1], to: 0, among: try #require(model.project?.tasks))
       #expect(model.project?.tasks.map(\.title) == ["Dig", "Weed"])
 
       // Its own form, where it can go only onto a list.

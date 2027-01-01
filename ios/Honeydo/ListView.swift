@@ -3,10 +3,12 @@ import SwiftUI
 
 // One person's list, whose title opens a menu that switches between the two people's: its open tasks,
 // which a long press picks up to drag, and collapsed groups of those that are still to start, with the
-// templates that wait, those that are completed, and those deleted lately.
+// templates that wait, those in Someday, which a drag moves too, those that are completed, and those deleted
+// lately.
 struct ListView: View {
   @State private var model: ListModel
   @State private var upcomingExpanded = false
+  @State private var somedayExpanded = false
   @State private var completedExpanded = false
   @State private var deletedExpanded = false
   // The task whose notification the person tapped, until the list opens it.
@@ -47,6 +49,7 @@ struct ListView: View {
     .onTimeChange { model.timeChanged() }
     .onChange(of: model.person) {
       upcomingExpanded = false
+      somedayExpanded = false
       completedExpanded = false
       deletedExpanded = false
     }
@@ -91,7 +94,7 @@ struct ListView: View {
           }
           // `reorderable()` now and then reports the place before the last that a drag passed, when an
           // unfolded checklist makes that one's row tall.
-          .onMove { model.moveTask(at: $0, to: $1) }
+          .onMove { model.moveTask(at: $0, to: $1, among: list.open) }
         }
         if !list.upcomingRows.isEmpty {
           Section {
@@ -106,6 +109,16 @@ struct ListView: View {
                   TaskRow(task: row.template, model: model, wait: row.wait)
                 }
               }
+            }
+          }
+        }
+        if !list.someday.isEmpty {
+          Section {
+            DisclosureGroup("Someday (\(list.someday.count))", isExpanded: $somedayExpanded) {
+              ForEach(list.someday) { task in
+                DraggableTaskRow(task: task, model: model)
+              }
+              .onMove { model.moveTask(at: $0, to: $1, among: list.someday) }
             }
           }
         }

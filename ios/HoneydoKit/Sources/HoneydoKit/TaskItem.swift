@@ -26,6 +26,11 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   public let note: String
   // Whose list it is on.
   public let list: Person
+  // Whether it waits in Someday, apart from that list, or would if it were open.
+  public let isSomeday: Bool
+  // Whether an open task can go there and lose nothing: no date, repeat, or time to notify, and no other task
+  // that it schedules.
+  public let canWaitForSomeday: Bool
   // Who assigned it to that person, or nil for one of their own.
   public let assignedBy: Person?
   // Whether it is hidden from the other person.
@@ -155,6 +160,11 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     (start, due, notifyAt) = (turn.start, turn.due, turn.notifyAt)
     (movedFrom, usual) = (turn.movedFrom, turn.usual)
     repeats = rule
+    isSomeday = record.isSomeday
+    canWaitForSomeday =
+      !record.isTemplate && project == nil && record.integer(.completedAt) == nil
+      && !record.isSomeday
+      && !record.isTimed
     (pick, comesAgain) = (relations.pick, relations.comesAgain)
     schedulers = relations.schedulers
     countToDo = rule?.countToDo(from: written, at: now) ?? 1
@@ -247,6 +257,8 @@ public struct TaskList: Equatable, Sendable {
   public let open: [TaskItem]
   // The open tasks that are still to start, the soonest first.
   public let upcoming: [TaskItem]
+  // The open tasks that nobody has a plan for yet, in an order of their own, which either person gives them too.
+  public let someday: [TaskItem]
   // Those, with the templates that wait among them, each by the soonest day that it could come.
   public let upcomingRows: [UpcomingRow]
   // The templates that last, each once.
@@ -268,7 +280,8 @@ public struct TaskList: Equatable, Sendable {
   ) {
     let ordered = tasks.filter { !$0.isCompleted }
       .sorted { ($0.position, $0.id.uuidString) > ($1.position, $1.id.uuidString) }
-    open = ordered.filter { !$0.isWaiting(at: now, in: calendar) }
+    open = ordered.filter { !$0.isSomeday && !$0.isWaiting(at: now, in: calendar) }
+    someday = ordered.filter(\.isSomeday)
     // Those that start together keep the order they will have on the list.
     upcoming = ordered.filter { $0.isWaiting(at: now, in: calendar) }
       .compactMap { task in task.start.map { (task: task, start: $0.date(in: calendar)) } }
@@ -287,17 +300,21 @@ public struct TaskList: Equatable, Sendable {
   }
 
   public var isEmpty: Bool {
-    open.isEmpty && upcomingRows.isEmpty && completed.isEmpty && deleted.isEmpty
+    open.isEmpty && upcomingRows.isEmpty && someday.isEmpty && completed.isEmpty
+      && deleted.isEmpty
   }
 
   // Every task and template on it that isn't deleted, whichever group shows it, and those in its projects. A
   // repeating one can be here twice.
   var all: [TaskItem] {
-    (open + upcoming + completed + earlier + templates).flatMap { [$0] + $0.tasks }
+    (open + upcoming + someday + completed + earlier + templates).flatMap { [$0] + $0.tasks }
   }
 
   // The projects on it that are still to do, as its open tasks and then the rest are in order.
-  var projects: [TaskItem] { (open + upcoming).filter(\.isProject) }
+  var projects: [TaskItem] { (open + upcoming + someday).filter(\.isProject) }
+
+  // The group that an open task is in order in, which one in Someday has apart from the rest.
+  func order(of task: TaskItem) -> [TaskItem] { task.isSomeday ? someday : open }
 
   func task(_ id: UUID) -> TaskItem? { all.first { $0.id == id } }
 }

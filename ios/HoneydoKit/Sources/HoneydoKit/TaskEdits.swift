@@ -63,6 +63,9 @@ public struct TaskDraft: Equatable, Sendable {
   // Whether to hide it from the other person, which a task assigned to them ignores, and so does one in a
   // project, which is private when its project is.
   public var isPrivate = false
+  // Whether it goes into Someday, where a task has no dates, but the form keeps those it had here too. One in a
+  // project, or a template, never does.
+  var isSomeday = false
   // `notifyWhenStarts` needs a start time, which leaves it off.
   public var start: Due? {
     didSet {
@@ -131,6 +134,7 @@ public struct TaskDraft: Equatable, Sendable {
     list = task.list
     project = task.project?.id
     isPrivate = task.isPrivate
+    isSomeday = task.isSomeday
     start = task.start
     due = task.due
     repeats =
@@ -160,7 +164,7 @@ public struct TaskDraft: Equatable, Sendable {
   }
 
   // What a record holds of either.
-  fileprivate var scheduling: FieldValue { pick?.value ?? repeats?.value ?? .null }
+  var scheduling: FieldValue { pick?.value ?? repeats?.value ?? .null }
 
   // Works out what a change to one of its dates does to later turns.
   private mutating func follow(_ last: Turn) {
@@ -189,15 +193,18 @@ public struct TaskDraft: Equatable, Sendable {
   func settled(over original: TaskDraft) -> TaskDraft {
     var draft = self
     if isProject { draft.project = nil }
-    if draft.project == nil {
-      let turn = turn(over: original)
-      (draft.movedFrom, draft.usual) = (turn.movedFrom, turn.usual)
-    } else {
+    if draft.project != nil {
+      draft.isSomeday = false
+      // The project says that, whatever the form's switch did while a list was picked.
+      draft.isPrivate = original.isPrivate
+    }
+    if draft.project != nil || draft.isSomeday {
       // Each date turns off the switch that needs it.
       (draft.repeats, draft.picked) = (nil, nil)
       draft.turn = Turn()
-      // The project says that, whatever the form's switch did while a list was picked.
-      draft.isPrivate = original.isPrivate
+    } else {
+      let turn = turn(over: original)
+      (draft.movedFrom, draft.usual) = (turn.movedFrom, turn.usual)
     }
     draft.checklist = isProject ? [] : checklist.filter { !$0.isEmpty }
     for index in draft.checklist.indices {
@@ -245,8 +252,14 @@ extension Household {
         values.merge(try self.values(putting: nil, into: project, as: draft, in: edit)) { $1 }
       } else {
         values[.list] = .id(draft.list.id)
+        if draft.isSomeday { values[.someday] = .bool(true) }
         values[.position] = .string(
-          try positionOnTop(of: draft.list, startingAt: draft.start, in: edit)
+          try positionOnTop(
+            of: draft.list,
+            inSomeday: draft.isSomeday,
+            startingAt: draft.start,
+            in: edit
+          )
         )
         if draft.list.id != edit.member {
           values.merge(assignment(as: draft, in: edit)) { $1 }
@@ -383,12 +396,30 @@ extension Household {
         for field in Turn.dates { values[field] = dates == last ? nil : dates.values[field] }
         values[.position] = nil
       }
+      if draft.isSomeday || original.isSomeday {
+        values = try self.values(
+          values,
+          settlingSomedayOf: record,
+          on: isMoved ? draft.list : saved.list,
+          as: draft,
+          over: original,
+          in: &edit
+        )
+      }
       var after = record
       after.merge(values.mapValues { SyncField($0, clock: edit.clock) })
       if after.isPrivate != record.isPrivate {
         var chains = try chains(in: edit.db)
-        if values[.repeats] != nil { chains = chains.setting(draft.pick, of: id) }
+        if values[.repeats] != nil || draft.isSomeday {
+          chains = chains.setting(draft.pick, of: id)
+        }
         takeAlong(with: after, in: chains, in: &edit)
+      }
+      // What takes a task out of Someday does so for good. Otherwise assigning it later, which sets its time to
+      // notify anew, could send it back.
+      if !draft.isSomeday, after.bool(.someday), !record.isSomeday || !after.isSomeday {
+        let clock = edit.justAfter(record, writing: [.someday])
+        edit.write(record, [.someday: .bool(false)], clock: clock)
       }
       edit.write(record, values)
       // The project's history has the titles of its tasks too.
@@ -429,9 +460,9 @@ extension Household {
     }
   }
 
-  // Moves an open task to just before another on its list, or any task to just before another of its
-  // project, or to the end for nil. One that another phone gave a later start meanwhile keeps the place it
-  // takes then.
+  // Moves an open task to just before another on its list or in its Someday, or any task to just before another
+  // of its project, or to the end for nil. One that another phone gave a later start meanwhile keeps the place
+  // it takes then.
   func move(_ id: UUID, before next: UUID?) throws {
     try store.edit { edit in
       let (held, moved) = try held(id, in: edit)
@@ -441,7 +472,7 @@ extension Household {
       }
       guard !moved.isTemplate else { throw Failure.missing }
       guard !isAhead(moved.start) else { return }
-      let shown = try list(of: moved.list, in: edit.db).open
+      let shown = try list(of: moved.list, in: edit.db).order(of: moved)
       var tasks = shown.filter { $0.id != id }
       var place = tasks.endIndex
       if let next {
@@ -551,15 +582,17 @@ extension Household {
     }
   }
 
-  // A place on top of a person's list, which a task that is still to start takes as if it were made
-  // then, so it comes onto the list above what is there by that time.
+  // A place on top of a person's list or its Someday. A task that is still to start takes one as if it were
+  // made then, so it comes onto the list above what is there by that time.
   func positionOnTop(
     of person: Person,
-    startingAt start: Due?,
+    inSomeday isSomeday: Bool = false,
+    startingAt start: Due? = nil,
     in edit: RecordEdit
   ) throws -> String {
     var random = SystemRandomNumberGenerator()
-    let top = try list(of: person, in: edit.db).open.first?.position ?? ""
+    let list = try list(of: person, in: edit.db)
+    let top = (isSomeday ? list.someday : list.open).first?.position ?? ""
     var time = edit.clock.time
     if let start, isAhead(start) {
       time = start.date(in: calendar).milliseconds

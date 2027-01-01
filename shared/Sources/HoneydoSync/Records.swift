@@ -96,6 +96,8 @@ extension RecordType {
       // Until then, it waits apart from its list.
       .start: .mutable(.optional(.dateOrTime)),
       .due: .mutable(.optional(.dateOrTime)),
+      // Whether someone put it into Someday, apart from its list, which `isSomeday` says if it still is.
+      .someday: .mutable(.bool),
       // How the task repeats, or the other task that checking it off schedules, in one field, so two edits
       // can't merge into half of each.
       .repeats: .mutable(.optional(.object)),
@@ -199,6 +201,7 @@ extension FieldName {
   public static let position: FieldName = "position"
   public static let start: FieldName = "start"
   public static let due: FieldName = "due"
+  public static let someday: FieldName = "someday"
   public static let repeats: FieldName = "repeats"
   public static let movedFrom: FieldName = "movedFrom"
   public static let usual: FieldName = "usual"

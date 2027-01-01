@@ -78,6 +78,8 @@ struct TaskRow: View {
         }
       }
     }
+    // Either loses nothing, and the other undoes it, so a full swipe does it too.
+    .swipeActions(edge: .leading) { somedayMove }
     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
       // What is done stays in the history, and the task itself is in another group.
       if !showsLastTime, !isTemplate {
@@ -151,6 +153,16 @@ struct TaskRow: View {
   private var skip: some View {
     Button("Skip", systemImage: "forward.end") { skipQuestion = model.skipQuestion(for: task) }
       .tint(.skip)
+  }
+
+  @ViewBuilder private var somedayMove: some View {
+    if task.isSomeday, !task.isCompleted {
+      Button("Move to List", systemImage: "arrow.up") { model.setSomeday(task, false) }
+        .tint(.skip)
+    } else if task.canWaitForSomeday {
+      Button("Move to Someday", systemImage: "archivebox") { model.setSomeday(task, true) }
+        .tint(.someday)
+    }
   }
 
   private var isDone: Bool { task.isCompleted || showsLastTime }

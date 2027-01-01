@@ -310,12 +310,16 @@ public final class ListModel {
     update(lists)
   }
 
-  // Moves an open task on the list that shows, or one in the project that does, as a drag reports it.
-  public func moveTask(at offsets: IndexSet, to place: Int, in project: TaskItem? = nil) {
-    guard let ids = (project?.tasks ?? list?.open)?.map(\.id),
-      let (id, next) = Move.drag(from: offsets, to: place, in: ids)
-    else { return }
+  // Moves one of these tasks, which are in order together on the list that shows, in its Someday, or in the
+  // project that shows, as a drag reports it.
+  public func moveTask(at offsets: IndexSet, to place: Int, among tasks: [TaskItem]) {
+    guard let (id, next) = Move.drag(from: offsets, to: place, in: tasks.map(\.id)) else { return }
     move(id, before: next)
+  }
+
+  // Puts a task into Someday, or takes it out onto its list.
+  public func setSomeday(_ task: TaskItem, _ isSomeday: Bool) {
+    perform { try household.setSomeday(task.id, isSomeday) }
   }
 
   // Moves one to just before another, or to the end for nil.
@@ -325,8 +329,8 @@ public final class ListModel {
     perform { try household.move(id, before: next) }
   }
 
-  // The ways an open task on the list that shows, or one in the project that does, can move from where it
-  // is.
+  // The ways an open task on the list that shows or in its Someday, or one in the project that shows, can move
+  // from where it is.
   public func moves(of task: TaskItem) -> [Move] { Move.all(of: task.id, in: order(of: task)) }
 
   public func move(_ task: TaskItem, _ move: Move) {
@@ -337,7 +341,7 @@ public final class ListModel {
 
   // The tasks that one is in order among.
   private func order(of task: TaskItem) -> [UUID] {
-    ((task.project == nil ? list?.open : project?.tasks) ?? []).map(\.id)
+    ((task.project == nil ? list?.order(of: task) : project?.tasks) ?? []).map(\.id)
   }
 
   // Whether a task is still to start, as of now.

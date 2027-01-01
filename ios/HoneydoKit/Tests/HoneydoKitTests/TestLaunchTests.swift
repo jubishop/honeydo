@@ -106,6 +106,12 @@ struct TestLaunchTests {
       ]
     )
     let (own, others) = (try household.list(.owner), try household.list(.second))
+    #expect(
+      own.someday.map(\.title) == [
+        "Build a treehouse", "Sort the old photos", "Learn to make sourdough",
+      ]
+    )
+    #expect(own.someday.compactMap(\.checklistLabel) == ["2 of 5"])
     #expect(own.deleted.map(\.title) == ["Sell the old bikes"])
     #expect(own.open.filter { $0.photo != nil }.map(\.title) == ["Buy paint for the hall"])
     #expect(own.open.filter(\.isPrivate).map(\.title) == ["Order Sam's birthday present"])

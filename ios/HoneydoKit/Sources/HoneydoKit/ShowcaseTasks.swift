@@ -4,7 +4,7 @@ import HoneydoSync
 
 // Made-up tasks for the app's screenshots, with at least one of everything they show: both people's own tasks
 // and ones they assigned each other, projects, checklists, repeating tasks, one of them with a history, a
-// private task, a photo, and tasks that are overdue, still to start, completed, or deleted.
+// private task, a photo, and tasks that are overdue, still to start, in Someday, completed, or deleted.
 struct ShowcaseTasks {
   private static let hour = 3_600_000
   private static let day = 24 * hour
@@ -93,11 +93,26 @@ struct ShowcaseTasks {
     ]
   }
 
-  // The owner's that are still to start, completed, or deleted.
+  // The owner's that are still to start, in Someday, completed, or deleted.
   private var ownInOtherGroups: [Task] {
     [
       task("Cover the patio furniture", [.start: date(22)]),
       task("Renew the passports", [.start: date(35), .due: date(80)]),
+      task("Build a treehouse", [.someday: .bool(true)]),
+      task(
+        "Sort the old photos",
+        [
+          .someday: .bool(true),
+          .checklist: checklist(
+            60,
+            [
+              "Scan the albums": true, "Name the people": true, "Pick the best": false,
+              "Order prints": false, "Make a book": false,
+            ]
+          ),
+        ]
+      ),
+      task("Learn to make sourdough", [.someday: .bool(true)]),
       task("Replace the smoke alarm battery", completed(by: .second, 3 * Self.hour)),
       task("Hang the new shelves", completed(by: .owner, 2 * Self.day)),
       task(

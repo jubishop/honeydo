@@ -118,7 +118,7 @@ The rest is the agent's:
   names who deleted it, such as "Deleted by Sam", when that wasn't the person
   whose list it is on, as Completed does. Nobody is named for a task that a build
   from before this deleted.
-- **An arrow puts it back** where it was, on the list, in Upcoming, or in
+- **An arrow puts it back** where it was, on the list, in Upcoming, Someday, or
   Completed, with everything it held. Beside
   [permanently deleting it](#permanently-deleting-a-task--2026-12-29), nothing else
   can be done to a deleted task, such as opening it.
@@ -201,6 +201,8 @@ The rest is the agent's:
   changed date moves nothing else.
 - A new task, or one moved from the other list, goes on top.
 - Both people see the same order.
+- [Someday](#someday--2026-12-31) has an order of its own, which only dragging
+  changes (2026-12-31).
 
 **Why:** The owner wants sorting to be a starting point to rearrange from,
 rather than a rule.
@@ -311,12 +313,12 @@ really done.
 **Decision:** Any task can have a start date, with or without a time. While its
 start is still ahead, the task waits in a collapsed Upcoming group, and it comes
 onto the list when the start arrives. A task with no start date is on the list,
-however far off its due date is.
+however far off its due date is, unless it is in [Someday](#someday--2026-12-31).
 
 The rest is the agent's:
 
-- **The group** sits between the open tasks and Completed on both lists, with the
-  soonest start first, and nothing in it can be dragged or sorted. Each task says
+- **The group** sits right below the open tasks on both lists, with the soonest
+  start first, and nothing in it can be dragged or sorted. Each task says
   when it starts instead of when it is due, and can be opened, edited, completed,
   or deleted as on the list. [Templates](#a-task-that-schedules-another--2026-12-28)
   wait there too (2026-12-28).
@@ -329,6 +331,46 @@ The rest is the agent's:
 - **The badge** still counts by due date alone.
 
 **Why:** A task nobody can act on yet shouldn't sit among today's.
+
+### Someday — 2026-12-31
+
+**Decision:** A task with no plan yet can wait in Someday, a collapsed group
+between Upcoming and Completed on both lists, until someone moves it out.
+
+- **It has no dates:** no start date, due date, repeat, or timed notifications, so
+  the badge never counts it.
+- **The form** has a Starts menu of Now, On a Date, and Someday, in place of a
+  switch for the start date.
+- **A swipe right** puts a task on the list into Someday, and one in Someday back
+  onto the list. A swipe left still offers Delete and Skip.
+
+The rest is the agent's:
+
+- **The group** shows only while something is in it, with its count.
+- **Its order** is by dragging, by either person. A task that goes in goes on top,
+  and so does one that comes out onto the list. Sorting leaves it alone.
+- **Its tasks** can be opened, edited, completed, deleted, hidden, and assigned as
+  on the list. One put back from Completed or Recently Deleted returns to Someday.
+- **A project** can go in, with all its tasks, and the form's List menu still offers
+  it. A task in a project can't go in by itself, nor can a
+  [template](#a-task-that-schedules-another--2026-12-28).
+- **Assigning** one puts it in the other person's Someday, and "Right now" and "When
+  it's done" work as for any task.
+- **Starts** is at Now for a new task, which means no start date. On a Date shows the
+  rows for that date.
+- **Picking Someday** hides the due date, Repeat, and timed notifications. Picking
+  another choice before saving brings them back, and saving removes them. The times
+  that a repeating task was done stay in its history. The form says first when that
+  ends a template, as when a pick changes.
+- **The swipe into Someday** is offered only for a task that loses nothing by it: one
+  with no date, repeat, or timed notification, and no other task that it schedules.
+- **VoiceOver** offers both as actions of the row, "Move to Someday" and "Move to
+  List".
+- **A date wins** over Someday when the two people change a task at once, as the
+  [sync design](sync-design.md#someday--2026-12-31) says.
+
+**Why:** Ideas with no date, such as a treehouse to build, would otherwise crowd the
+list or be forgotten.
 
 ### Repeating tasks — 2026-12-26
 
@@ -701,7 +743,8 @@ only a due date.
 
 **Decision:** The app icon shows how many tasks on the person's own list are due
 today or overdue. One due later doesn't count, nor does one with no due date, even
-after its start date (2026-12-31).
+after its start date (2026-12-31), and so nothing in
+[Someday](#someday--2026-12-31).
 
 **Why:** The owner chose it over leaving out every extra, as the agent
 recommended.

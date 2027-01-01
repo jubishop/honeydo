@@ -10,7 +10,7 @@ extension TaskFormModel {
     public let id: UUID
     public let title: String
     // What tells it from another with the same title: that it is a project, when it starts, is due, or comes, or
-    // that it is completed, and how its note begins.
+    // that it is completed or in Someday, and how its note begins.
     public let detail: String
   }
 
@@ -41,7 +41,7 @@ extension TaskFormModel {
     let position: String
 
     // The groups of a list, in their order.
-    enum Group: Int { case open, upcoming, completed }
+    enum Group: Int { case open, upcoming, someday, completed }
 
     func matches(_ search: String) -> Bool {
       let search = SyncText.trimmed(search)
@@ -78,7 +78,9 @@ extension TaskFormModel {
         if let original, isToDo {
           let start = original.record.turn(at: now).start
             .flatMap { $0.isAhead(of: now, in: calendar) ? $0.date(in: calendar) : nil }
-          place = start.map { (.upcoming, $0.milliseconds) } ?? (.open, 0)
+          place =
+            start.map { (.upcoming, $0.milliseconds) }
+            ?? (original.record.isSomeday ? .someday : .open, 0)
         } else if let arrival {
           place = (.upcoming, arrival.day.start(in: calendar).milliseconds)
         } else {
@@ -103,9 +105,10 @@ extension TaskFormModel {
       .sorted { $0.isBefore($1) }
   }
 
-  // When a task starts or is due, or that it is completed, or nil for one without dates.
+  // When a task starts or is due, or that it is completed or in Someday, or nil for another without dates.
   private func when(_ held: HeldTask) -> String? {
     guard held.isToDo else { return "Completed" }
+    guard !held.record.isSomeday else { return "Someday" }
     let turn = held.record.turn(at: household.now)
     let (now, calendar) = (household.now, household.calendar)
     if let start = turn.start, start.isAhead(of: now, in: calendar) {
@@ -150,7 +153,7 @@ extension TaskFormModel {
 
   // Whether the picked task is private and this one isn't, or the other way around.
   var hidesOneOfTwo: Bool {
-    guard isNewlyPicked, !isInProject, let template = pickedTemplate else { return false }
+    guard isNewlyPicked, !isUndated, let template = pickedTemplate else { return false }
     return template.record.isPrivate != isHidden
   }
 
@@ -167,6 +170,7 @@ extension TaskFormModel {
         .mapValues { SyncField($0, clock: clock) }
       picked = picked.adding(HeldTask(SyncRecord(type: .task, id: ownID, fields: fields)))
     }
+    guard !isUndated else { return picked.setting(nil, of: ownID) }
     if let template = pickedTemplate { picked = picked.adding(template) }
     return picked.setting(draft.pick, of: ownID)
   }

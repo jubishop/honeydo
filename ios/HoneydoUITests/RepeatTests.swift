@@ -245,7 +245,7 @@ final class RepeatYearlyTests: XCTestCase {
     app.setInterval(3, "years")
     app.expectSummary("Due 3 years after it's checked off.")
     XCTAssertFalse(app.buttons["Add Date"].exists)
-    app.scrollRepeat(to: 420)
+    app.scrollRepeat(to: 368)
     try app.performHoneydoFormAudit()
     app.finishForm("Save")
     XCTAssertTrue(

@@ -16,7 +16,7 @@ final class StartTests: XCTestCase {
     app.choose("Alex")
     app.addTask("Wash the car")
     app.startTask("Hang the shelves")
-    app.flip("Start Date")
+    app.pickStart("On a Date")
     app.finishForm("Add")
     let upcoming = app.buttons["Upcoming (1)"]
     XCTAssertTrue(upcoming.waitForExistence(timeout: 10))
@@ -59,7 +59,7 @@ final class StartTests: XCTestCase {
     let app = XCUIApplication.honeydo(now: noon)
     app.choose("Alex")
     app.startTask("Hang the shelves")
-    app.flip("Start Date")
+    app.pickStart("On a Date")
     app.flip("Start Time")
     app.flip("Due Date")
     let dates = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Date,'"))

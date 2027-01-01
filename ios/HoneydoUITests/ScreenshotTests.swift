@@ -24,12 +24,13 @@ final class ScreenshotTests: XCTestCase {
     capture("project")
     app.closeProject("Weekend at the cabin")
 
-    for group in ["Upcoming (2)", "Completed (3)", "Recently Deleted (1)"] {
+    // All four groups show, which leaves room for only two of them unfolded.
+    for group in ["Upcoming (2)", "Someday (3)"] {
       app.reveal(app.buttons[group])
       app.buttons[group].tap()
     }
-    app.scroll(app.buttons["Upcoming (2)"], to: 200)
-    XCTAssertTrue(app.deletedTask("Sell the old bikes").isHittable)
+    app.scroll(app.buttons["Upcoming (2)"], to: 180)
+    XCTAssertTrue(app.buttons["Recently Deleted (1)"].isHittable)
     capture("groups")
   }
 

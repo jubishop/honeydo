@@ -115,8 +115,7 @@ extension Household {
   // to it.
   func countAsChanged(_ entry: SyncRecord, in edit: inout RecordEdit) {
     guard entry.isAsMade else { return }
-    let afterMaking = SyncClock(time: 1, counter: 0, phone: edit.phone)
-    edit.write(entry, [.timesPutBack: .integer(0)], clock: afterMaking)
+    edit.write(entry, [.timesPutBack: .integer(0)], clock: .afterMaking(on: edit.phone))
   }
 
   // Copies a task or template, with the tasks of a project, to another record. `values` are what it holds in

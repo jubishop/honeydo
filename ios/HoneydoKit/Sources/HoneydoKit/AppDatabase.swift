@@ -161,6 +161,11 @@ public struct AppDatabase: Sendable {
           """
       )
     }
+    migrator.registerMigration("someday") { db in
+      try SyncTables.addFields(["someday": .integer], to: "task", in: db)
+      // Builds before this one skipped it in the tasks they pulled.
+      try SyncTables.reconcile(in: db)
+    }
     return migrator
   }
 }

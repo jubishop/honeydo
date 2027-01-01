@@ -15,7 +15,7 @@ struct ProjectView: View {
           if project.tasks.isEmpty { Text("No tasks yet").foregroundStyle(.muted) }
           ForEach(project.tasks) { DraggableTaskRow(task: $0, model: model) }
             // As in the list, `reorderable()` can report another place.
-            .onMove { model.moveTask(at: $0, to: $1, in: project) }
+            .onMove { model.moveTask(at: $0, to: $1, among: project.tasks) }
         }
       }
       .followsDragging(in: model)

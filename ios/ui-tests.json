@@ -213,6 +213,17 @@
       "ios/HoneydoKit/Sources/HoneydoKit/NotificationsModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/SettingsModel.swift"
     ],
+    "SomedayTests": [
+      "ios/Honeydo/FormParts.swift",
+      "ios/Honeydo/ListView.swift",
+      "ios/Honeydo/TaskFormView.swift",
+      "ios/Honeydo/TaskRows.swift",
+      "ios/Honeydo/TextColors.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/SomedayEdits.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift",
+      "shared/Sources/HoneydoSync/Someday.swift"
+    ],
     "StartTests": [
       "ios/Honeydo/TaskFormView.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Due.swift",

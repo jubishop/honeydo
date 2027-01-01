@@ -45,7 +45,9 @@ for [jubishop/honeydo#48](https://github.com/jubishop/honeydo/issues/48), and fr
 [templates and entries](#templates-and-entries--2026-12-29) on 2026-12-29, for
 [jubishop/honeydo#105](https://github.com/jubishop/honeydo/issues/105), and
 [permanently deleting a task](#permanently-deleting-a-task--2026-12-30) on 2026-12-30, for
-[jubishop/honeydo#124](https://github.com/jubishop/honeydo/issues/124). They
+[jubishop/honeydo#124](https://github.com/jubishop/honeydo/issues/124), and
+[Someday](#someday--2026-12-31) on 2026-12-31, for
+[jubishop/honeydo#155](https://github.com/jubishop/honeydo/issues/155). They
 rest on the owner's in the [product brief](product-brief.md) and the
 [architecture](architecture.md).
 
@@ -103,6 +105,7 @@ is the only other type.
 | `position` | Its [place in the list](#order-of-a-list--2026-12-25) | Below every task that has one |
 | `start` | A date or a time, as [Dates and times](#dates-and-times--2026-12-25) says, or `null` | No start date |
 | `due` | The same, or `null` | No due date |
+| `someday` | Boolean: whether someone put it into [Someday](#someday--2026-12-31) | It is on its list, or waits for its start |
 | `repeats` | Its [rule](#repeating-tasks--2026-12-26), its [pick](#templates-and-entries--2026-12-29) of another task, or `null` | It doesn't repeat, and schedules nothing |
 | `movedFrom` | The date its schedule gave the turn it is on, once someone moved that, or `null` | The turn wasn't moved |
 | `usual` | The `start`, `due`, and `notifyAt` that later turns go on from, when they aren't that turn's own, or `null` | They are its own |
@@ -204,6 +207,8 @@ through a merge. The table leaves out one's own
 | Assign back | The same as assigning. The form starts with every switch off |
 | Move to one's own list | The same as assigning, with oneself in both `list` and `assignedBy`, `notifyNow` and `notifyWhenDone` off, and `private` as the form shows it |
 | Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be. A new date for a scheduled turn also writes [`movedFrom` and `usual`](#repeating-tasks--2026-12-26), and a new `start` or `notifyAt` writes `usual` when the turn has one. An edit that writes the dates of a turn that [took over from a missed one](#checklists--2026-12-26) also unchecks the items as of then. That one, and one that changes the checklist, first writes [what was checked off](#what-was-checked-off--2026-12-27) for the missed ones |
+| Put into Someday | `someday: true`; a `position` on top of Someday; and `null` for each date, `repeats`, and `snoozedUntil` that it had or that a template gave it, even as `null`, each with a [clock of its own](#someday--2026-12-31) |
+| Take out of Someday | `someday: false`; a `position` on top of the list; and the dates that the form gave it |
 | Check off an item, or uncheck it | `done` of that item in `checklist`, and what was checked off for missed turns, as an edit does |
 | Save a changed checklist, in adding or editing a task | In `checklist`, each new item's `text` and `position`, with `done: true` if it is checked; each reworded item's `text`; each moved item's `position`; and the removal of each one taken out |
 | Make private, or visible again | `private`, and `assignedBy`: oneself, if one moved it to one's own list |
@@ -251,6 +256,8 @@ which orders them as decimal fractions. Ties go by task ID.
   already so. The other tasks keep their keys, and so their order.
 - **A key that would pass 100 digits** instead gives every open task on the list
   a new one, as sorting does, in the order shown.
+- **Someday** is in order by itself: a task goes on top of those there, a drag goes
+  between two of them, and sorting passes them over (2026-12-31).
 
 **Why:** An action writes only the tasks it moves, so a drag here, a new task
 there, and a sort all merge. Keys that start with the time also settle where
@@ -260,6 +267,46 @@ phone syncs first.
 **Rejected:** one record holding the list's order, where the later of two edits
 would undo the other, and keys without a time, which would drop a task assigned
 during an offline sort among the sorted ones.
+
+## Someday — 2026-12-31
+
+**Decision (agent):** A task is in [Someday](product-brief.md#someday--2026-12-31)
+while all of this holds, which every phone works out from the task's record alone, as
+`isSomeday` in the shared package:
+
+- **`someday` is true.**
+- **It has no date:** `start`, `due`, `repeats`, `notifyAt`, and `snoozedUntil` are all
+  `null` or absent.
+- **It is in no project.**
+- **Nothing took it out since:** none of `start`, `due`, `repeats`, `notifyAt`, and
+  `project` has a later clock than `someday`, even if it holds `null`. A `notifyAt` no
+  later than `notifyNow` doesn't count, since assigning a task writes both.
+
+So a date wins. If one phone puts a task into Someday while the other gives it a date,
+a repeat, or a timed notification, or snoozes one, the task is on the list or in
+Upcoming with that, and stays out once that goes.
+
+- **The older date too:** each `null` that goes with `someday` has a clock only just
+  later than what it replaces, not the action's own. It loses to any date that the other
+  person set since, even before the action, which this phone hadn't heard of. A date
+  that came while the form was open stays too. The dates that a template
+  [makes an entry with](#templates-and-entries--2026-12-29) are nobody's, so a phone that
+  makes the same entry later doesn't bring them back, nor one that the template got since.
+- **Coming out** some other way, as with a date or into a project, leaves `someday`
+  true. The next edit in the form writes `false`, just later too, since assigning the
+  task could otherwise send it back once its other time goes.
+- **Assigning one** that stays there leaves its `notifyAt` as it is, so a date that this
+  phone hadn't heard of wins.
+- **Its `position`** is among the others in Someday, which are in order as
+  [a list](#order-of-a-list--2026-12-25) is.
+- **The server** reminds nobody of it and leaves it out of the badge for its lack of
+  dates, and needs to know only the field. It gets that before any phone does, since it
+  refuses a write with one that it doesn't know.
+- **An older build** doesn't know `someday`, and shows the task on the list. The dates it
+  gives the task win as any do.
+
+**Rejected:** a special value of `start`, which an older build couldn't read, and which
+one phone's due date would leave in place.
 
 ## Repeating tasks — 2026-12-26
 
@@ -958,6 +1005,12 @@ told it is done. One that is deleted waits in
 | Made private while the other person edits, completes, or deletes it | Hidden from them all the same, with what they did |
 | Completed on one phone and assigned back on another of the same person's | On the other list, in Completed |
 | Given a start on one phone and an earlier due date on another | It waits for its start |
+| Put into Someday while the other person gives it a date, a repeat, or a timed notification, or snoozes one | On the list, or in Upcoming for a start to come, with that, whichever was later |
+| Put into Someday while the other person takes one of its dates away | In Someday, unless the date went later, which leaves it on the list |
+| Put into Someday while the other person completes or deletes it | In Completed or Recently Deleted. Put back, it is in Someday |
+| Put into Someday while the other person checks it off, as a repeating task | On the list or in Upcoming, for its next turn, but it repeats no more |
+| Put into Someday while the other person moves it to the other list | In Someday there |
+| Put into Someday while the other person puts it into a project | In the project. Taken out, it is on the list |
 | Snoozed while its assigner changes when it is due | It notifies at the new time, and at the snooze's too if that was the later edit |
 | Marked done from a notification while its assigner moves the due time | Done, with the moved notification canceled once the server knows |
 | Marked done or snoozed from a notification after it was deleted | Deleted, with no notification |

@@ -26,6 +26,7 @@ the whole app, with more pictures.
 - **Notifications chosen task by task:** when it starts, when it's due, at another
   time, right now, or when it's done. The app's badge counts what is due.
 - **Dates:** a due date, and a start date that keeps a task in Upcoming until then.
+- **Someday:** a place for tasks with no plan yet, apart from the list.
 - **Repeating tasks:** on a schedule or a while after the last time, with a choice
   of what a missed turn means, and a history of each time it was done.
 - **Chores that take turns:** checking off one task can schedule another, such as the

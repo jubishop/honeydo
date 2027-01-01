@@ -318,7 +318,7 @@ struct ListModelTests {
         (1, 1, ["One", "Two", "Three"]), (1, 2, ["One", "Two", "Three"]),
         (0, 2, ["Two", "One", "Three"]),
       ] {
-        model.moveTask(at: [from], to: to)
+        model.moveTask(at: [from], to: to, among: try #require(model.list?.open))
         #expect(try household.open(.owner) == order, "\(from) to \(to)")
         model.timeChanged()
       }

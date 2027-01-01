@@ -82,7 +82,7 @@ struct TaskFormView: View {
         } else if !model.isInProject {
           dates
         }
-        if !model.isInProject { RepeatSection(model: model, openPicker: $openPicker) }
+        if !model.isUndated { RepeatSection(model: model, openPicker: $openPicker) }
         reminders
         if model.assigns {
           Section {
@@ -162,53 +162,68 @@ struct TaskFormView: View {
   // One that picks link to another that can't be hidden shows the switch off, and says why.
   private var showsPrivate: Bool { model.canBePrivate || model.isKeptVisible }
 
-  // When it starts and is due.
+  // When it starts and is due, or that it waits in Someday, which has neither.
   private var dates: some View {
     Section {
-      Toggle("Start Date", isOn: $model.hasStartDate)
-      if model.hasStartDate {
-        DateRow(
-          picker: .startDate,
-          date: $model.startDate,
-          dates: model.startDates,
-          openPicker: $openPicker
-        )
-        Toggle("Start Time", isOn: $model.hasStartTime)
-        if model.hasStartTime {
-          TimeRow(
-            picker: .startTime,
-            time: $model.startDate,
-            times: model.startDates,
-            openPicker: $openPicker
-          )
-        }
+      // Its choices are short enough to show whole at every text size, so it needs no `ChoicePicker`.
+      Picker("Starts", selection: $model.starts) {
+        ForEach(TaskFormModel.Starts.allCases, id: \.self) { Text($0.label).tag($0) }
       }
-      Toggle("Due Date", isOn: $model.hasDueDate)
-      if model.hasDueDate {
-        DateRow(
-          picker: .dueDate,
-          date: $model.dueDate,
-          dates: model.dueDates,
-          openPicker: $openPicker
+      if !model.isSomeday { startAndDue }
+    } footer: {
+      if model.isSomeday {
+        FormFooter(
+          notes: ["Waits under Someday, with no dates, repeat, or timed reminders."],
+          // The section that says so otherwise doesn't show.
+          warning: model.scheduleWarning
         )
-        Toggle("Due Time", isOn: $model.hasDueTime)
-        if model.hasDueTime {
-          TimeRow(
-            picker: .dueTime,
-            time: $model.dueDate,
-            times: model.dueDates,
-            openPicker: $openPicker
-          )
-        }
       }
     }
   }
 
-  // When to notify whoever's list the task goes on. In a project, that is only at once.
+  @ViewBuilder private var startAndDue: some View {
+    if model.hasStartDate {
+      DateRow(
+        picker: .startDate,
+        date: $model.startDate,
+        dates: model.startDates,
+        openPicker: $openPicker
+      )
+      Toggle("Start Time", isOn: $model.hasStartTime)
+      if model.hasStartTime {
+        TimeRow(
+          picker: .startTime,
+          time: $model.startDate,
+          times: model.startDates,
+          openPicker: $openPicker
+        )
+      }
+    }
+    Toggle("Due Date", isOn: $model.hasDueDate)
+    if model.hasDueDate {
+      DateRow(
+        picker: .dueDate,
+        date: $model.dueDate,
+        dates: model.dueDates,
+        openPicker: $openPicker
+      )
+      Toggle("Due Time", isOn: $model.hasDueTime)
+      if model.hasDueTime {
+        TimeRow(
+          picker: .dueTime,
+          time: $model.dueDate,
+          times: model.dueDates,
+          openPicker: $openPicker
+        )
+      }
+    }
+  }
+
+  // When to notify whoever's list the task goes on. In a project or Someday, that is only at once.
   @ViewBuilder private var reminders: some View {
-    if !model.isInProject || model.canNotifyNow {
+    if !model.isUndated || model.canNotifyNow {
       Section {
-        if !model.isInProject { timedReminders }
+        if !model.isUndated { timedReminders }
         if model.canNotifyNow { Toggle("Right now", isOn: $model.draft.notifyNow) }
       } header: {
         header(model.notifyLabel)

@@ -3,6 +3,11 @@ import AppSyncPhone
 import Foundation
 import HoneydoSync
 
+extension SyncRecord {
+  // What goes when a task goes into Someday.
+  static let dating = timing + [.movedFrom, .usual]
+}
+
 // Putting a task into Someday, and taking it out onto its list.
 extension Household {
   // Does either at once, as a swipe does. One that has a date or the like to lose by now stays where it is, and
@@ -25,7 +30,7 @@ extension Household {
   }
 
   // What saving the form writes of a task that goes into Someday, stays there, or leaves it for `list`, from what
-  // it would write of any other. A date that another phone gave one since the form opened stays, and wins.
+  // it would write of any other. A date that someone gave one since the form opened stays, and wins.
   func values(
     _ values: [FieldName: FieldValue],
     settlingSomedayOf record: SyncRecord,
@@ -48,12 +53,13 @@ extension Household {
       )
     }
     guard draft.isSomeday else { return values }
-    let dates = SyncRecord.timing + [.movedFrom, .usual]
-    for field in dates { values[field] = nil }
+    for field in SyncRecord.dating { values[field] = nil }
     if moves {
-      var opened = original.turn.values
-      opened[.repeats] = original.scheduling
-      let had = dates.filter { record.projectID != nil || opened[$0] != .null }
+      // By their clocks, since the record can hold one that the form didn't show, such as a start that only a
+      // turn that was missed since had.
+      let had = SyncRecord.dating.filter {
+        record.projectID != nil || record.fields[$0]?.clock == original.datesWritten[$0]
+      }
       takeDates(had, from: record, in: &edit)
     }
     return values

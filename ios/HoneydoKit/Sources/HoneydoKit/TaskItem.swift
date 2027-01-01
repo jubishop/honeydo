@@ -75,6 +75,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   let movedFrom: Day?
   // The dates that later turns go on from in place of that one's, or empty for the same.
   let usual: [FieldName: FieldValue]
+  // When each of its dates, and how it repeats, was last written.
+  let datesWritten: [FieldName: SyncClock]
   // When a missed turn next makes way for another or adds to it, or nil when that takes an edit.
   let nextTurn: Date?
 
@@ -184,6 +186,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     position = record.string(.position)
     notifyWhenStarts = record.bool(.notifyWhenStarts)
     notifyWhenDue = record.bool(.notifyWhenDue)
+    datesWritten = record.fields.filter { SyncRecord.dating.contains($0.key) }
+      .mapValues(\.clock)
   }
 }
 

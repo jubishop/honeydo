@@ -66,6 +66,8 @@ public struct TaskDraft: Equatable, Sendable {
   // Whether it goes into Someday, where a task has no dates, but the form keeps those it had here too. One in a
   // project, or a template, never does.
   var isSomeday = false
+  // When each date of the task was written as the form opened, by which saving tells what came since.
+  private(set) var datesWritten: [FieldName: SyncClock] = [:]
   // `notifyWhenStarts` needs a start time, which leaves it off.
   public var start: Due? {
     didSet {
@@ -135,6 +137,7 @@ public struct TaskDraft: Equatable, Sendable {
     project = task.project?.id
     isPrivate = task.isPrivate
     isSomeday = task.isSomeday
+    datesWritten = task.datesWritten
     start = task.start
     due = task.due
     repeats =
@@ -164,7 +167,7 @@ public struct TaskDraft: Equatable, Sendable {
   }
 
   // What a record holds of either.
-  var scheduling: FieldValue { pick?.value ?? repeats?.value ?? .null }
+  fileprivate var scheduling: FieldValue { pick?.value ?? repeats?.value ?? .null }
 
   // Works out what a change to one of its dates does to later turns.
   private mutating func follow(_ last: Turn) {
@@ -420,6 +423,11 @@ extension Household {
       if !draft.isSomeday, after.bool(.someday), !record.isSomeday || !after.isSomeday {
         let clock = edit.justAfter(record, writing: [.someday])
         edit.write(record, [.someday: .bool(false)], clock: clock)
+      } else if draft.isSomeday, record.isSomeday, !after.isSomeday {
+        // Assigning one that stays there leaves alone the time to notify that it was last assigned with, which
+        // would count from now on.
+        let clock = edit.justAfter(record, writing: [.someday, .notifyAt])
+        edit.write(record, [.someday: .bool(true)], clock: clock)
       }
       edit.write(record, values)
       // The project's history has the titles of its tasks too.

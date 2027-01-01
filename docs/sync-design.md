@@ -280,8 +280,8 @@ while all of this holds, which every phone works out from the task's record alon
 - **It is in no project.**
 - **Nothing took it out since:** none of `start`, `due`, `repeats`, `notifyAt`, and
   `project` has a later clock than `someday`, even if it holds `null`. A `notifyAt` from
-  the same write as `assignedBy` doesn't count, since assigning a task always writes
-  it.
+  the same write as `notifyNow` doesn't count, since assigning a task always writes
+  both.
 
 So a date wins. If one phone puts a task into Someday while the other gives it a date,
 a repeat, or a timed notification, or snoozes one, the task is on the list or in
@@ -289,10 +289,14 @@ Upcoming with that, and stays out once that goes.
 
 - **The older date too:** each `null` that goes with `someday` has a clock only just
   later than what it replaces, not the action's own. It loses to any date that the other
-  person set since, even before the action, which this phone hadn't heard of.
+  person set since, even before the action, which this phone hadn't heard of. A date
+  that came while the form was open stays too.
 - **Coming out** some other way, as with a date or into a project, leaves `someday`
   true. The next edit in the form writes `false`, just later too, since assigning the
   task could otherwise send it back once its other time goes.
+- **Assigning one** that stays there leaves its `notifyAt` as it is, so a date that this
+  phone hadn't heard of wins. If that is the `null` of an earlier assignment, later than
+  `someday`, the edit writes `someday: true` again, just later than both.
 - **Its `position`** is among the others in Someday, which are in order as
   [a list](#order-of-a-list--2026-12-25) is.
 - **The server** reminds nobody of it and leaves it out of the badge for its lack of

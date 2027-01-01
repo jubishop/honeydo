@@ -213,11 +213,37 @@ struct SomedayTests {
       try household.receive(
         [
           .list: .id(Person.second.id), .assignedBy: .id(Person.second.id), .notifyAt: .null,
-          .snoozedUntil: .null, .position: .string("1000000000000000001"),
+          .notifyNow: .bool(false), .snoozedUntil: .null,
+          .position: .string("1000000000000000001"),
         ],
         for: "Shelves"
       )
       #expect(try household.someday(.second) == ["Shelves"])
+    }
+  }
+
+  // The other person moved it to their list before their phone heard that it was there, which set its time to
+  // notify later than that. What they do with it next takes no date away either.
+  @Test(arguments: [true, false])
+  func staysThroughWhatFollowsAnAssignment(isHidden: Bool) throws {
+    try withHousehold { household, time in
+      try household.add("Shelves", to: .second)
+      try household.swipe("Shelves")
+      time.advance(by: 60)
+      try household.receive(
+        [
+          .list: .id(Person.owner.id), .assignedBy: .id(Person.owner.id), .notifyAt: .null,
+          .notifyNow: .bool(false), .snoozedUntil: .null, .markedPrivate: .bool(false),
+          .hiddenByOwner: .bool(false),
+        ],
+        for: "Shelves"
+      )
+      #expect(try household.someday() == ["Shelves"])
+      time.advance(by: 60)
+      try household.edit("Shelves") {
+        if isHidden { $0.isPrivate = true } else { $0.list = .second }
+      }
+      #expect(try household.someday(isHidden ? .owner : .second) == ["Shelves"])
     }
   }
 
@@ -360,10 +386,11 @@ struct SomedayTests {
     }
   }
 
-  // The form had no date when it opened, and another phone gave the task one since.
-  @Test func aDateThatCameWhileTheFormWasOpenStays() throws {
+  // Another phone gave the task a date, or a later one, since the form opened.
+  @Test(arguments: [nil, "2026-12-26"])
+  func aDateThatCameWhileTheFormWasOpenStays(first: String?) throws {
     try withHousehold { household, time in
-      try household.add("Trip")
+      try household.add("Trip", due: first.map { try day($0) })
       let task = try household.task("Trip")
       let opened = try household.draft(of: task)
       time.advance(by: 60)
@@ -374,6 +401,41 @@ struct SomedayTests {
       try household.save(draft, over: opened, to: task.id)
       #expect(try household.open(.owner) == ["Trip"])
       #expect(try household.task("Trip").due == day("2026-12-29"))
+    }
+  }
+
+  // A start that only a moved turn had, which nobody did before the next came.
+  @Test func theFormTakesAStartThatWentWithItsTurn() throws {
+    try withHousehold { household, time in
+      let rule = RepeatRule(
+        every: 1,
+        .schedule(.week([7]), missed: .move),
+        zone: losAngeles.timeZone.identifier
+      )
+      try household.add("Trash", due: day("2026-12-26"))
+      try household.edit("Trash") { $0.repeats = rule }
+      try household.edit("Trash") {
+        ($0.due, $0.start) = (try? day("2026-12-28"), try? day("2026-12-27"))
+      }
+      time.advance(by: 14 * 24 * hour)
+      #expect(try household.task("Trash").start == nil)
+      #expect(try household.record("Trash").value(.start) != .null)
+      try household.edit("Trash") { $0.isSomeday = true }
+      #expect(try household.someday() == ["Trash"])
+      #expect(try !household.record("Trash").isTimed)
+    }
+  }
+
+  // It schedules a task whose template the other person hid, which this phone lacks, so the form shows none.
+  @Test func theFormTakesAPickThatDoesNotCount() throws {
+    try withHousehold { household, time in
+      try household.add("Kitchen")
+      let pick = Pick(template: UUID(), every: 3, .day, zone: losAngeles.timeZone.identifier)
+      try household.receive([.repeats: pick.value], for: "Kitchen")
+      time.advance(by: 60)
+      #expect(try household.draft(of: household.task("Kitchen")).picked == nil)
+      try household.edit("Kitchen") { $0.isSomeday = true }
+      #expect(try household.someday() == ["Kitchen"])
     }
   }
 

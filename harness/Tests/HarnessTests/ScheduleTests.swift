@@ -967,7 +967,7 @@ extension TestPhone {
       }
   }
 
-  fileprivate func template(_ title: String) throws -> TaskItem {
+  func template(_ title: String) throws -> TaskItem {
     try #require(
       try Person.allCases.flatMap { try list(of: $0).templates }.first { $0.title == title },
       "No template \(title)"

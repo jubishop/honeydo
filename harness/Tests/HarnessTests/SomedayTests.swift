@@ -192,10 +192,13 @@ struct SomedayTests {
     }
   }
 
-  // Each of Ben's phones makes the bathroom's next entry as he checks the kitchen off there. The dates that the
-  // later one gives it are nobody's, so he can still put it into Someday, whether or not his phone has them yet.
-  @Test(arguments: [false, true])
-  func anEntryThatTwoPhonesMadeStaysThere(isHeard: Bool) async throws {
+  enum Entrance: CaseIterable { case form, formOnceHeard, swipe }
+
+  // Each of Ben's phones makes the bathroom's next entry as he checks the kitchen off there, the later one once its
+  // template has a due date too, which the first hasn't heard of. The dates that it gives the entry are nobody's,
+  // so he can still put it into Someday, whether or not his phone has them yet.
+  @Test(arguments: Entrance.allCases)
+  func anEntryThatTwoPhonesMadeStaysThere(entrance: Entrance) async throws {
     try await withPhones { server, ann, ben, other in
       for title in ["Bathroom", "Kitchen"] { try ben.add(title, to: .second) }
       let bathroom = try ben.task("Bathroom").id
@@ -206,6 +209,10 @@ struct SomedayTests {
       ben.time.set(10)
       try ben.complete("Kitchen")
       other.time.set(20)
+      let undated = TaskDraft(try other.template("Bathroom"), for: .second)
+      var dated = undated
+      dated.due = .day(.that)
+      try other.household.save(dated, over: undated, to: template)
       try other.complete("Kitchen")
 
       ben.time.set(30)
@@ -213,8 +220,15 @@ struct SomedayTests {
       let opened = TaskDraft(entry, for: .second)
       var draft = opened
       draft.isSomeday = true
-      if isHeard { try await converge([other, ben, ann], on: server) }
-      try ben.household.save(draft, over: opened, to: entry.id)
+      switch entrance {
+      case .form: try ben.household.save(draft, over: opened, to: entry.id)
+      case .formOnceHeard:
+        try await converge([other, ben, ann], on: server)
+        try ben.household.save(draft, over: opened, to: entry.id)
+      case .swipe:
+        try ben.edit("Bathroom") { $0.start = nil }
+        try ben.swipe("Bathroom")
+      }
       try await converge([ben, other, ann], on: server)
       for phone in [ann, ben, other] {
         #expect(try phone.someday(.second) == ["Bathroom"])

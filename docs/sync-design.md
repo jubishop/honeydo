@@ -207,7 +207,7 @@ through a merge. The table leaves out one's own
 | Assign back | The same as assigning. The form starts with every switch off |
 | Move to one's own list | The same as assigning, with oneself in both `list` and `assignedBy`, `notifyNow` and `notifyWhenDone` off, and `private` as the form shows it |
 | Edit | The fields that changed. Giving a task without a due time one also writes `notifyWhenDue`, which the form then turns on. Giving one without a start time one writes `notifyWhenStarts` too, which starts off. A new `start`, `due`, or `notifyAt` also writes `snoozedUntil: null`. A new `start` writes a `position` on top if the task was waiting to start or now will be. A new date for a scheduled turn also writes [`movedFrom` and `usual`](#repeating-tasks--2026-12-26), and a new `start` or `notifyAt` writes `usual` when the turn has one. An edit that writes the dates of a turn that [took over from a missed one](#checklists--2026-12-26) also unchecks the items as of then. That one, and one that changes the checklist, first writes [what was checked off](#what-was-checked-off--2026-12-27) for the missed ones |
-| Put into Someday | `someday: true`; a `position` on top of Someday; and `null` for each date, `repeats`, and `snoozedUntil` that it had, each with a [clock of its own](#someday--2026-12-31) |
+| Put into Someday | `someday: true`; a `position` on top of Someday; and `null` for each date, `repeats`, and `snoozedUntil` that it had or that a template gave it, even as `null`, each with a [clock of its own](#someday--2026-12-31) |
 | Take out of Someday | `someday: false`; a `position` on top of the list; and the dates that the form gave it |
 | Check off an item, or uncheck it | `done` of that item in `checklist`, and what was checked off for missed turns, as an edit does |
 | Save a changed checklist, in adding or editing a task | In `checklist`, each new item's `text` and `position`, with `done: true` if it is checked; each reworded item's `text`; each moved item's `position`; and the removal of each one taken out |
@@ -291,7 +291,7 @@ Upcoming with that, and stays out once that goes.
   person set since, even before the action, which this phone hadn't heard of. A date
   that came while the form was open stays too. The dates that a template
   [makes an entry with](#templates-and-entries--2026-12-29) are nobody's, so a phone that
-  makes the same entry later doesn't bring them back.
+  makes the same entry later doesn't bring them back, nor one that the template got since.
 - **Coming out** some other way, as with a date or into a project, leaves `someday`
   true. The next edit in the form writes `false`, just later too, since assigning the
   task could otherwise send it back once its other time goes.

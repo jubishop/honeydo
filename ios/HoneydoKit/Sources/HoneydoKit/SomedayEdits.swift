@@ -20,11 +20,10 @@ extension Household {
       var values: [FieldName: FieldValue] = [
         .someday: .bool(isSomeday), .position: .string(position),
       ]
-      if held.record.projectID != nil {
-        // Its project went, and the dates it was given there, which count for nothing, would come back.
-        values[.project] = .null
-        takeDates(SyncRecord.timing, from: held.record, in: &edit)
-      }
+      if held.record.projectID != nil { values[.project] = .null }
+      // None of its dates count, but those it was given in a project that went, or that another phone makes it
+      // with, would come back.
+      if isSomeday { takeDates(SyncRecord.timing, from: held.record, in: &edit) }
       edit.write(held.record, values)
     }
   }
@@ -69,13 +68,16 @@ extension Household {
 
   // Takes these from a task, each only just later than someone gave it, so one that someone gives it meanwhile,
   // which this phone hasn't heard of, wins even if that was before. What another phone makes an entry with, which
-  // nobody gave it, doesn't.
+  // nobody gave it, doesn't, even a date that the entry lacks here, as when its template got that since.
   private func takeDates(
     _ fields: [FieldName],
     from record: SyncRecord,
     in edit: inout RecordEdit
   ) {
-    for field in fields where record.value(field) != .null {
+    for field in fields {
+      guard let last = record.fields[field], last.value != .null || last.clock.isOfMaking else {
+        continue
+      }
       let clock = max(edit.justAfter(record, writing: [field]), .afterMaking(on: edit.phone))
       edit.write(record, [field: .null], clock: clock)
     }

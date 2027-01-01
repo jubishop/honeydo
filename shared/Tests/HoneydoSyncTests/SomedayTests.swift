@@ -71,8 +71,8 @@ struct SomedayTests {
     #expect(!after.isSomeday)
   }
 
-  // Assigning a task sets each way to notify anew, which takes no date away, and hiding it then names its
-  // person again.
+  // Assigning a task sets each way to notify anew, which takes no date away. Hiding it then names its person
+  // again, and assigning it from a phone that knows it to be there writes no time.
   @Test func stayingThereWhenAssigned() {
     var task = Self.task(
       (Self.owners, 20, [.someday: .bool(true)]),
@@ -87,6 +87,8 @@ struct SomedayTests {
     #expect(task.isSomeday)
     let clock = SyncClock(time: time(40), counter: 0, phone: Self.owners)
     task.merge([.assignedBy: SyncField(.id(Person.owner.id), clock: clock)])
+    #expect(task.isSomeday)
+    task.merge([.notifyNow: SyncField(.bool(true), clock: clock)])
     #expect(task.isSomeday)
   }
 

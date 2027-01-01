@@ -423,11 +423,6 @@ extension Household {
       if !draft.isSomeday, after.bool(.someday), !record.isSomeday || !after.isSomeday {
         let clock = edit.justAfter(record, writing: [.someday])
         edit.write(record, [.someday: .bool(false)], clock: clock)
-      } else if draft.isSomeday, record.isSomeday, !after.isSomeday {
-        // Assigning one that stays there leaves alone the time to notify that it was last assigned with, which
-        // would count from now on.
-        let clock = edit.justAfter(record, writing: [.someday, .notifyAt])
-        edit.write(record, [.someday: .bool(true)], clock: clock)
       }
       edit.write(record, values)
       // The project's history has the titles of its tasks too.

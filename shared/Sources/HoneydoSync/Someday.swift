@@ -13,10 +13,9 @@ extension SyncRecord {
   // put it there, it is on its list.
   public var isSomeday: Bool {
     guard bool(.someday), projectID == nil, !isTimed else { return false }
-    var others: [FieldName] = [.start, .due, .repeats, .project]
-    // Assigning a task sets its time to notify anew, which takes none away. `notifyNow` tells of that, since
-    // hiding the task later writes `assignedBy` again.
-    if fields[.notifyAt]?.clock != fields[.notifyNow]?.clock { others.append(.notifyAt) }
-    return isAsNew(.someday, as: others)
+    // Assigning a task sets its time to notify anew, which takes none away, so one from before the last
+    // assignment doesn't count. `notifyNow` tells of that, since hiding the task writes `assignedBy` too.
+    return isAsNew(.someday, as: [.start, .due, .repeats, .project])
+      && (isAsNew(.someday, as: [.notifyAt]) || isAsNew(.notifyNow, as: [.notifyAt]))
   }
 }

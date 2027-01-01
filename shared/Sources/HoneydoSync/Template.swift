@@ -236,7 +236,14 @@ extension SyncClock {
     SyncClock(time: 0, counter: time, phone: phone)
   }
 
-  fileprivate var isOfMaking: Bool { time == 0 }
+  // The clock of what a phone writes to outlast every such making of a record, which loses to whatever a person
+  // does to it.
+  public static func afterMaking(on phone: UUID) -> SyncClock {
+    SyncClock(time: 1, counter: 0, phone: phone)
+  }
+
+  // Whether it stamps what nobody wrote.
+  public var isOfMaking: Bool { time == 0 }
 
   // When what it stamps was written or made, in milliseconds since the Unix epoch.
   public var madeAt: Int { isOfMaking ? counter : time }

@@ -56,9 +56,11 @@ extension Household {
     for field in SyncRecord.dating { values[field] = nil }
     if moves {
       // By their clocks, since the record can hold one that the form didn't show, such as a start that only a
-      // turn that was missed since had.
-      let had = SyncRecord.dating.filter {
-        record.projectID != nil || record.fields[$0]?.clock == original.datesWritten[$0]
+      // turn that was missed since had. Nobody gave an entry those that another phone made it with.
+      let had = SyncRecord.dating.filter { field in
+        let clock = record.fields[field]?.clock
+        return record.projectID != nil || clock == original.datesWritten[field]
+          || clock?.isOfMaking == true
       }
       takeDates(had, from: record, in: &edit)
     }
@@ -66,14 +68,16 @@ extension Household {
   }
 
   // Takes these from a task, each only just later than someone gave it, so one that someone gives it meanwhile,
-  // which this phone hasn't heard of, wins even if that was before.
+  // which this phone hasn't heard of, wins even if that was before. What another phone makes an entry with, which
+  // nobody gave it, doesn't.
   private func takeDates(
     _ fields: [FieldName],
     from record: SyncRecord,
     in edit: inout RecordEdit
   ) {
     for field in fields where record.value(field) != .null {
-      edit.write(record, [field: .null], clock: edit.justAfter(record, writing: [field]))
+      let clock = max(edit.justAfter(record, writing: [field]), .afterMaking(on: edit.phone))
+      edit.write(record, [field: .null], clock: clock)
     }
   }
 }

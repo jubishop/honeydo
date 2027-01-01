@@ -192,6 +192,37 @@ struct SomedayTests {
     }
   }
 
+  // Each of Ben's phones makes the bathroom's next entry as he checks the kitchen off there. The dates that the
+  // later one gives it are nobody's, so he can still put it into Someday, whether or not his phone has them yet.
+  @Test(arguments: [false, true])
+  func anEntryThatTwoPhonesMadeStaysThere(isHeard: Bool) async throws {
+    try await withPhones { server, ann, ben, other in
+      for title in ["Bathroom", "Kitchen"] { try ben.add(title, to: .second) }
+      let bathroom = try ben.task("Bathroom").id
+      let template = try #require(try ben.records().first { $0.id == bathroom }).templateID
+      try ben.edit("Kitchen") { ($0.repeats, $0.picked) = (weekly, template) }
+      try ben.delete("Bathroom")
+      #expect(try await server.settle(ben, ann, other) == [])
+      ben.time.set(10)
+      try ben.complete("Kitchen")
+      other.time.set(20)
+      try other.complete("Kitchen")
+
+      ben.time.set(30)
+      let entry = try #require(try ben.list(of: .second).upcoming.first)
+      let opened = TaskDraft(entry, for: .second)
+      var draft = opened
+      draft.isSomeday = true
+      if isHeard { try await converge([other, ben, ann], on: server) }
+      try ben.household.save(draft, over: opened, to: entry.id)
+      try await converge([ben, other, ann], on: server)
+      for phone in [ann, ben, other] {
+        #expect(try phone.someday(.second) == ["Bathroom"])
+        #expect(try phone.upcoming(.second).isEmpty && phone.open(.second).isEmpty)
+      }
+    }
+  }
+
   // Once both phones have it there, whoever takes its date away again leaves it on the list.
   @Test func aDateThatWonKeepsItOutOnceItGoes() async throws {
     try await withPhones { server, ann, ben, other in

@@ -151,9 +151,9 @@ task. The agent chose how on 2026-12-26, for
 - **A project's row** has the project's count, such as "1 of 3", and a chevron where a
   checklist's count would be. A tap pushes `ProjectView`, whose top row says when the
   project is due and opens its form, and whose other rows are the list's own. They
-  drag and swipe as there, and nothing sorts them. A project that is hidden, deleted,
-  or erased while it is open closes (agent, 2026-12-28, as are the next two, for
-  [jubishop/honeydo#77](https://github.com/jubishop/honeydo/issues/77)).
+  drag and swipe as there, but not into Someday, and nothing sorts them. A project that
+  is hidden, deleted, or erased while it is open closes (agent, 2026-12-28, as are the
+  next two, for [jubishop/honeydo#77](https://github.com/jubishop/honeydo/issues/77)).
 - **The form's Task / Project switch** shows only for a new task that isn't being
   added to a project. The List menu names each project beneath its list with a folder
   symbol, and picking one takes the dates, Repeat, timed notifications, and Private

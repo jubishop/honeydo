@@ -580,7 +580,8 @@ For templates:
   the fewest check-offs away.
 - **Its form** has what a task's has, with its dates counted from "That day", on which
   the wait ends. It starts that day, or with no start is due then, so it always has one
-  of the two. "First" keeps its distance from that day, and clock times hold.
+  of the two. "First" keeps its distance from that day, and clock times hold. Made from a
+  task with no dates, it starts on that day, and so does "First" (2027-01-01).
 - **What it doesn't have:** Delete, Skip, a schedule, "This task", or a project to go
   into. One made from a task that repeats by itself leaves that out, as the form says
   before saving.

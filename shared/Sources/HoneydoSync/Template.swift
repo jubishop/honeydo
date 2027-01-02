@@ -128,17 +128,19 @@ public struct TemplateDates: Hashable, Sendable {
     self.notifyAt = notifyAt
   }
 
-  // Those of a task on this turn. One without either date starts on the day.
+  // Those of a task on this turn. One without either date starts on the day, which is also that of its other
+  // time to notify.
   public init(_ turn: Turn, in calendar: Calendar) {
-    guard let day = (turn.start ?? turn.due)?.day(in: calendar) else {
+    let (date, reminder) = (turn.start ?? turn.due, turn.notifyAt.map(Due.time))
+    guard let day = (date ?? reminder)?.day(in: calendar) else {
       self.init(start: Offset(days: 0), due: nil, notifyAt: nil)
       return
     }
     func offset(_ due: Due?) -> Offset? { due.map { Offset($0, from: day, in: calendar) } }
     self.init(
-      start: offset(turn.start),
+      start: date == nil ? Offset(days: 0) : offset(turn.start),
       due: offset(turn.due),
-      notifyAt: offset(turn.notifyAt.map(Due.time))
+      notifyAt: offset(reminder)
     )
   }
 

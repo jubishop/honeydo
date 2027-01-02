@@ -426,7 +426,8 @@ other than `notifyNow`, `remindEvery`, and `deleted` and `deletedBy` for a proje
 - **Its dates** count from the day that the wait ends. `start`, `due`, and `notifyAt`
   are each `null` or an object such as `{"days": 2, "minute": 1020}`, for 5:00 PM two
   days after that day. Without `minute`, it is a date. With no `start`, `due` is on
-  that day. They are worked out in the pick's zone.
+  that day. A task with neither gives it a `start` on that day, and its `notifyAt`, if
+  any, is then too. They are worked out in the pick's zone.
 - **A type of its own** keeps it off a list on builds from before it, which skip a type
   they don't know, and keeps the server from scheduling anything for it.
 - **A project's template** has a `template` for each task in it, whose `project` names

@@ -55,16 +55,22 @@ private struct HomeView: View {
   @Bindable var app: AppModel
   let viewer: Viewer
 
+  // The notice is below the lists' navigation stack, not an inset of it, which would leave no room on the
+  // stack's screens and cover the end of each.
   var body: some View {
-    ListView(
-      model: ListModel(household: app.household, viewer: viewer),
-      tapped: $app.tapped
-    ) {
-      app.openSettings(for: viewer)
-    }
-    .id(viewer)
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if let notice = app.sync.notice { SyncNoticeBar(notice: notice) }
+    VStack(spacing: 0) {
+      ListView(
+        model: ListModel(household: app.household, viewer: viewer),
+        tapped: $app.tapped
+      ) {
+        app.openSettings(for: viewer)
+      }
+      .id(viewer)
+      if let notice = app.sync.notice {
+        // Gets the height its text needs, which can be over half the screen at the largest size.
+        SyncNoticeBar(notice: notice)
+          .layoutPriority(1)
+      }
     }
     .keyboardSafeSheet(item: $app.settings) { SettingsView(model: $0) }
   }

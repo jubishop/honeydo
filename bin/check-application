@@ -9,5 +9,5 @@ if command -v xcodebuild >/dev/null; then
   exec bin/check-server bin/check-ios --landing --reuse
 fi
 echo "Skipped bin/check-server and bin/check-ios, which run only on a Mac with Xcode."
-swift test --package-path shared
-exec swift test --package-path server
+bin/run-swift test --package-path shared
+exec bin/run-swift test --package-path server

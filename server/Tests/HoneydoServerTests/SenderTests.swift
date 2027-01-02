@@ -273,6 +273,7 @@ struct SenderTests {
     }
   }
 
+  // Of one task's reminders, only the latest goes, since each takes the place of the one before.
   @Test func aServerThatWasDownCatchesUpOnTheLastDay() async throws {
     try await NotifiedHousehold.with { household in
       try await household.session { run in
@@ -282,7 +283,10 @@ struct SenderTests {
           UUID(),
           "Renew passport",
           at: noon,
-          [.due: .integer(noon + 2 * hour), .notifyWhenDue: .bool(true)]
+          [
+            .start: .integer(noon + hour + 30 * minute), .notifyWhenStarts: .bool(true),
+            .due: .integer(noon + 2 * hour), .notifyWhenDue: .bool(true),
+          ]
         )
         try await run.expectSent([])
       }

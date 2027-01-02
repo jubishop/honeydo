@@ -32,12 +32,17 @@ extension TaskFormModel {
 
   // The first reminder is that of the last date with one or, while there is none, at a time of its own.
   func followDates(from last: TaskDraft) {
-    // Another list has reminders of its own.
-    guard remindsUntilDone, draft.list == last.list, draft.remindsOnDate != last.remindsOnDate
+    // Another list has reminders of its own, from before any change to the dates meanwhile.
+    guard remindsUntilDone,
+      draft.list != last.list || draft.remindsOnDate != last.remindsOnDate
     else {
       return
     }
-    draft.notifyAt = draft.remindsOnDate ? nil : firstTime
+    if draft.remindsOnDate {
+      draft.notifyAt = nil
+    } else if draft.notifyAt == nil {
+      draft.notifyAt = firstTime
+    }
   }
 
   // Whether the form asks for the time of the first reminder.

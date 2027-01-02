@@ -119,6 +119,34 @@ struct ReminderFormTests {
     }
   }
 
+  // A due time is the same on both lists, so giving the task one, or taking it away, on one list says what the
+  // other's reminders begin with too.
+  @Test func eachListOfAReturnedTaskBeginsWithWhatItHas() throws {
+    try withHousehold { household, _ in
+      try household.receiveAssigned(
+        "Cake",
+        [
+          .due: .integer(milliseconds(noon + hour)), .notifyWhenDue: .bool(true),
+          .remindEvery: everyTwoHours.value,
+        ]
+      )
+      let form = form(household, try household.task("Cake"))
+      form.draft.list = .second
+      form.hasDueTime = false
+      form.draft.list = .owner
+      #expect(form.hasFirstTime && form.draft.notifyAt == milliseconds(noon + hour))
+      form.notifyTime += hour
+      form.draft.list = .second
+      form.draft.list = .owner
+      #expect(form.draft.notifyAt == milliseconds(noon + 2 * hour))
+
+      form.draft.list = .second
+      form.hasDueTime = true
+      form.draft.list = .owner
+      #expect(!form.hasFirstTime && form.draft.notifyAt == nil)
+    }
+  }
+
   struct Summary: Sendable, CustomTestStringConvertible {
     let testDescription: String
     var list = Person.second

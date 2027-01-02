@@ -1204,9 +1204,9 @@ so two edits can't merge into half of each:
   one of its reminders. The form shows it as off, and writes `null` once the task gets a
   reminder.
 - **An older build** leaves the field alone, and its phone gets the repeats all the same. When
-  it makes a [template's entry](#templates-and-entries--2026-12-29), that lacks the interval.
-  What it sets for "At another time" comes once, and is where the repeats begin if someone
-  turns on "Until it's done" before then.
+  it makes a [template's entry](#templates-and-entries--2026-12-29), that lacks the interval,
+  so each of its reminders comes once. What it sets for "At another time" comes once too, and
+  is where the repeats begin if someone turns on "Until it's done" before then.
 
 **Rejected:**
 

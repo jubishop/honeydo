@@ -89,8 +89,7 @@ extension RemindInterval {
     return (count == 0 ? nil : at(count), at(count + 1))
   }
 
-  // One that would come overnight waits for the morning, from which the interval counts on. Every day
-  // from then on goes like the next.
+  // One that would come overnight waits for the morning, from which the interval counts on.
   private func pausing(
     around time: Int,
     from first: Int,
@@ -98,12 +97,15 @@ extension RemindInterval {
   ) -> (last: Int?, next: Int) {
     let step = every * Self.hour
     var (last, next) = (nil as Int?, first + step)
-    while !Self.isPaused(at: next, in: local) {
+    while true {
+      let isHeld = Self.isPaused(at: next, in: local)
+      if isHeld { next = Self.morning(from: next, in: local) }
       if next > time { return (last, next) }
+      // Every night holds one of less than 12 hours, so each day from that morning on goes like the next. A
+      // longer one can pass over a night.
+      if isHeld, every < 12 { break }
       (last, next) = (next, next + step)
     }
-    next = Self.morning(from: next, in: local)
-    if next > time { return (last, next) }
     var day = Day(Date(milliseconds: time), in: local)
     if Self.time(Self.pause.until, on: day, in: local) > time { day = day.adding(days: -1) }
     let morning = Self.time(Self.pause.until, on: day, in: local)

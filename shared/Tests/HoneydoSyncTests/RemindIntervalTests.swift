@@ -107,6 +107,29 @@ struct RemindIntervalTests {
     )
   }
 
+  // The same by the rule alone, one after another, for every such interval, across each change of the clocks.
+  @Test(arguments: 1...23, ["2026-12-25", "2027-03-10", "2027-11-03"])
+  func eachCountsOnFromTheLast(hours: Int, day: String) throws {
+    let (interval, calendar) = (every(hours, .hour), calendar(losAngeles))
+    for first in ["02:30", "08:00", "13:15", "21:45"].map({ at("\(day) \($0)") }) {
+      var (last, time) = (nil as Int?, first)
+      for _ in 0..<20 {
+        let date = Date(milliseconds: time + hours * 3_600_000)
+        let hour = calendar.component(.hour, from: date)
+        var next = date
+        if hour >= 22 || hour < 8 {
+          let morning = Day(date, in: calendar).adding(days: hour < 8 ? 0 : 1)
+          next = Date(milliseconds: at("\(morning.text) 08:00"))
+        }
+        for now in [time, (time + next.milliseconds) / 2, next.milliseconds - 1] {
+          let found = interval.repeats(around: now, from: first, in: calendar)
+          #expect(found.last == last && found.next == next.milliseconds)
+        }
+        (last, time) = (next.milliseconds, next.milliseconds)
+      }
+    }
+  }
+
   // It is the person's night, wherever they are, while days go by where the interval was set.
   @Test func pausesForThePersonsNight() {
     let newYork = "America/New_York"

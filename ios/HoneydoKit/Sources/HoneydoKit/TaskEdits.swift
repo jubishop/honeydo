@@ -215,7 +215,11 @@ public struct TaskDraft: Equatable, Sendable {
       draft.turn = Turn()
       draft.remindEvery = nil
     } else {
-      let turn = turn(over: original)
+      var turn = turn(over: original)
+      // Once "Until it's done" is off, later turns have no first time for it either.
+      if remindEvery == nil, original.remindEvery != nil, turn.usual[.notifyAt] != nil {
+        turn.usual[.notifyAt] = .null
+      }
       (draft.movedFrom, draft.usual) = (turn.movedFrom, turn.usual)
     }
     draft.checklist = isProject ? [] : checklist.filter { !$0.isEmpty }

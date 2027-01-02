@@ -9,6 +9,13 @@ import Testing
 // When the form has a task remind whoever's list it is on, and what saving that writes.
 @MainActor
 struct ReminderFormTests {
+  // Every Friday.
+  private let weekly = RepeatRule(
+    every: 1,
+    .schedule(.week([6]), missed: .keep),
+    zone: losAngeles.timeZone.identifier
+  )
+
   private func form(
     _ household: Household,
     _ task: TaskItem? = nil,
@@ -144,6 +151,51 @@ struct ReminderFormTests {
       form.hasDueTime = true
       form.draft.list = .owner
       #expect(!form.hasFirstTime && form.draft.notifyAt == nil)
+    }
+  }
+
+  // A time set along with another day is for that turn alone, so picking days, which goes by the usual dates, finds
+  // none.
+  @Test func pickingDaysKeepsATimeToBegin() throws {
+    try withHousehold { household, _ in
+      try household.add("Trash", due: day("2026-12-25"))
+      try household.edit("Trash") { $0.repeats = weekly }
+      var opened = form(household, try household.task("Trash"))
+      opened.dueDate += 24 * hour
+      opened.remindsUntilDone = true
+      opened.save()
+      opened = form(household, try household.task("Trash"))
+      opened.toggle(weekday: 3)
+      #expect(opened.hasFirstTime && opened.draft.notifyAt == milliseconds(noon + hour))
+    }
+  }
+
+  // A turn that someone moved and gave a due time has no time of its own, though later ones do. Assigning the
+  // task back turns it off too.
+  @Test(arguments: [false, true])
+  func turningItOffIsForLaterTurnsToo(byAssigning: Bool) throws {
+    try withHousehold { household, _ in
+      try household.receiveAssigned("Trash", [.due: .string("2026-12-25")])
+      try household.edit("Trash") {
+        ($0.repeats, $0.remindEvery) = (weekly, everyTwoHours)
+        $0.notifyAt = milliseconds(noon + hour)
+      }
+      var opened = form(household, try household.task("Trash"))
+      opened.dueDate += 24 * hour
+      opened.hasDueTime = true
+      opened.save()
+      opened = form(household, try household.task("Trash"))
+      #expect(opened.remindsUntilDone && opened.draft.notifyAt == nil)
+      let saved = form(household, try household.task("Trash"))
+      for form in [opened, saved] {
+        if byAssigning { form.draft.list = .second } else { form.remindsUntilDone = false }
+      }
+      opened.toggle(weekday: 3)
+      #expect(!opened.remindsUntilDone && opened.draft.notifyAt == nil)
+      saved.save()
+      try household.setCompleted(household.task("Trash").id, true)
+      let next = try household.task("Trash")
+      #expect(try next.due == day("2027-01-01") && next.notifyAt == nil)
     }
   }
 

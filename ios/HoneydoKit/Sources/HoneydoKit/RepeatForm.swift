@@ -117,7 +117,10 @@ extension TaskFormModel {
       }
       rule.basis = .schedule(newValue, missed: missed)
       draft.repeats = rule
-      draft.turn = rule.moved(draft.turn, to: rule.firstDay(from: day))
+      var turn = rule.moved(draft.turn, to: rule.firstDay(from: day))
+      // The usual dates can have a first time for "Until it's done", which is off for this turn.
+      if !remindsUntilDone, draft.notifyAt == nil { turn.notifyAt = nil }
+      draft.turn = turn
       chosenDay = day
     }
   }

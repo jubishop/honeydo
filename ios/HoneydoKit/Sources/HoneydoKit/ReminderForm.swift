@@ -17,10 +17,9 @@ extension TaskFormModel {
         (draft.remindEvery, draft.notifyAt) = (nil, nil)
         return
       }
-      if draft.remindsOnDate {
+      // It begins with an older build's other time, if that is still ahead and no date has one.
+      if let time = draft.notifyAt, draft.remindsOnDate || time <= household.now.milliseconds {
         draft.notifyAt = nil
-      } else if draft.notifyAt.map({ $0 <= household.now.milliseconds }) ?? true {
-        draft.notifyAt = firstTime
       }
       draft.remindEvery = RemindInterval(
         every: 1,
@@ -32,16 +31,17 @@ extension TaskFormModel {
 
   // The first reminder is that of the last date with one or, while there is none, at a time of its own.
   func followDates(from last: TaskDraft) {
-    // Another list has reminders of its own, from before any change to the dates meanwhile.
-    guard remindsUntilDone,
-      draft.list != last.list || draft.remindsOnDate != last.remindsOnDate
-    else {
+    guard remindsUntilDone else { return }
+    guard draft.remindsOnDate else {
+      if draft.notifyAt == nil { draft.notifyAt = firstTime }
       return
     }
-    if draft.remindsOnDate {
+    // Another list has reminders of its own, from before any change to the dates meanwhile, and picking days goes
+    // by the usual dates, which can have a time that this turn didn't. One that an older build set stays.
+    if draft.notifyAt != nil,
+      draft.list != last.list || !last.remindsOnDate || last.notifyAt == nil
+    {
       draft.notifyAt = nil
-    } else if draft.notifyAt == nil {
-      draft.notifyAt = firstTime
     }
   }
 

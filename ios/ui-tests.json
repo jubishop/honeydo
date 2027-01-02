@@ -244,6 +244,7 @@
       "ios/HoneydoKit/Sources/HoneydoKit/AppModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/FakeServer.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/ServerRequest.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/ShowcaseTasks.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Sync.swift",
       "shared/Sources/HoneydoSync/Records.swift",
       "shared/Sources/HoneydoSync/SyncLimits.swift"
@@ -281,7 +282,6 @@
     "harness/*",
     "ios/Config/Version.xcconfig",
     "ios/HoneydoAppTests/*",
-    "ios/HoneydoKit/Sources/HoneydoKit/ShowcaseTasks.swift",
     "ios/HoneydoKit/Tests/*",
     "ios/Icons/*",
     "ios/ui-tests.json",

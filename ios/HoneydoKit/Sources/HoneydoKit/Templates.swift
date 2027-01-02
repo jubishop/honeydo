@@ -210,6 +210,7 @@ extension SyncRecord {
   var content: [FieldName: FieldValue] {
     var values: [FieldName: FieldValue] = [
       .title: .string(string(.title)), .note: .string(string(.note)), .photo: value(.photo),
+      .remindEvery: remindInterval?.value ?? .null,
     ]
     if isProject { values[.isProject] = .bool(true) }
     for field in [FieldName.notifyWhenStarts, .notifyWhenDue, .notifyWhenDone] {

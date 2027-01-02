@@ -93,9 +93,6 @@ extension TaskFormModel {
     }
   }
 
-  // Such as "2 weeks".
-  public var repeatInterval: String { draft.repeats?.interval ?? "" }
-
   public var missed: RepeatRule.Missed {
     get {
       guard case .schedule(_, let missed) = draft.repeats?.basis else { return .keep }
@@ -120,7 +117,10 @@ extension TaskFormModel {
       }
       rule.basis = .schedule(newValue, missed: missed)
       draft.repeats = rule
-      draft.turn = rule.moved(draft.turn, to: rule.firstDay(from: day))
+      var turn = rule.moved(draft.turn, to: rule.firstDay(from: day))
+      // The usual dates can have a first time for "Until it's done", which is off for this turn.
+      if !remindsUntilDone, draft.notifyAt == nil { turn.notifyAt = nil }
+      draft.turn = turn
       chosenDay = day
     }
   }

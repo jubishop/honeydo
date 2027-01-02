@@ -90,9 +90,11 @@
       "ios/Honeydo/HoneydoApp.swift",
       "ios/Honeydo/RootView.swift",
       "ios/Honeydo/SystemNotifications.swift",
+      "ios/Honeydo/TaskFormView.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/AppModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/FakeNotificationSystem.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/Notification*",
+      "ios/HoneydoKit/Sources/HoneydoKit/ReminderForm.swift",
       "shared/Sources/HoneydoSync/Push.swift"
     ],
     "OrderTests": [
@@ -219,6 +221,7 @@
       "ios/Honeydo/TaskFormView.swift",
       "ios/Honeydo/TaskRows.swift",
       "ios/Honeydo/TextColors.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/ReminderForm.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/SomedayEdits.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskFormModel.swift",
       "ios/HoneydoKit/Sources/HoneydoKit/TaskItem.swift",
@@ -244,6 +247,20 @@
       "ios/HoneydoKit/Sources/HoneydoKit/Sync.swift",
       "shared/Sources/HoneydoSync/Records.swift",
       "shared/Sources/HoneydoSync/SyncLimits.swift"
+    ],
+    "UntilDoneTests": [
+      "ios/Honeydo/FormParts.swift",
+      "ios/Honeydo/TaskFormView.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/Due.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/ReminderForm.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/RepeatText.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/TaskEdits.swift",
+      "shared/Sources/HoneydoSync/RemindInterval.swift"
+    ],
+    "UntilDoneLargestTextTests": [
+      "ios/Honeydo/FormParts.swift",
+      "ios/Honeydo/TaskFormView.swift",
+      "ios/HoneydoKit/Sources/HoneydoKit/ReminderForm.swift"
     ],
     "VoiceOverTests": [
       "ios/Honeydo/ChecklistViews.swift",

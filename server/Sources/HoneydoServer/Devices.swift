@@ -6,7 +6,7 @@ import SQLiteNIO
 
 // The time where a phone is, which says what is due today there.
 struct PhoneZone: Sendable {
-  private let calendar: Calendar
+  let calendar: Calendar
 
   // Nil for a time zone the server doesn't know.
   init?(_ name: String) {
@@ -23,6 +23,30 @@ struct PhoneZone: Sendable {
   func midnight(after time: Int) -> Int {
     Day(Date(milliseconds: time), in: calendar).adding(days: 1).start(in: calendar).milliseconds
   }
+}
+
+// Where a person is, as the phone of theirs that registered last has it, which says when it is night there.
+struct PersonZone: Sendable {
+  let calendar: Calendar
+  // When a phone first said so, in milliseconds since the Unix epoch.
+  let since: Int
+}
+
+extension Migration {
+  // Where each person is, even once no phone of theirs gets notifications.
+  static let personZoneTable = Migration(
+    """
+    CREATE TABLE person_zones (
+      person TEXT PRIMARY KEY NOT NULL,
+      time_zone TEXT NOT NULL,
+      since INTEGER NOT NULL
+    ) WITHOUT ROWID
+    """,
+    """
+    INSERT INTO person_zones (person, time_zone, since)
+    SELECT person, max(time_zone), 0 FROM devices GROUP BY person
+    """
+  )
 }
 
 // A phone that gets its person's notifications.
@@ -156,6 +180,40 @@ extension Transaction {
       ]
     )
     try await dropBadgePush(to: install)
+    if try await place(person, in: registration.timeZone, at: now) {
+      try await passZone(of: person, at: now)
+    }
+  }
+
+  // Where a person is, or nil before any phone of theirs registers.
+  func personZone(of person: UUID?) async throws -> PersonZone? {
+    guard let person,
+      let row = try await execute(
+        "SELECT time_zone, since FROM person_zones WHERE person = ?",
+        [.text(person.uuidString)]
+      )
+      .first
+    else { return nil }
+    guard let zone = row.column("time_zone")?.string.flatMap(PhoneZone.init),
+      let since = row.column("since")?.integer
+    else { throw NotificationError.unreadableRow }
+    return PersonZone(calendar: zone.calendar, since: since)
+  }
+
+  // Records where a person is now, and returns whether that is news.
+  private func place(_ person: UUID, in zone: String, at now: Int) async throws -> Bool {
+    let isKnown =
+      try await !execute(
+        "SELECT 1 FROM person_zones WHERE person = ? AND time_zone = ?",
+        [.text(person.uuidString), .text(zone)]
+      )
+      .isEmpty
+    if isKnown { return false }
+    try await execute(
+      "REPLACE INTO person_zones (person, time_zone, since) VALUES (?, ?, ?)",
+      [.text(person.uuidString), .text(zone), .integer(now)]
+    )
+    return true
   }
 
   // Forgets a phone, with whatever waits to go to it.

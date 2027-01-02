@@ -22,6 +22,8 @@ struct SomedayTests {
 
   private static let weekly: FieldValue =
     RepeatRule(every: 1, .done(.week), zone: "America/Los_Angeles").value
+  private static let interval: FieldValue =
+    RemindInterval(every: 1, .day, zone: "America/Los_Angeles").value
   private static let pick: FieldValue =
     Pick(
       template: uuid("7A000000-0000-4000-8000-000000000002"),
@@ -54,6 +56,17 @@ struct SomedayTests {
     #expect(!task.isSomeday)
   }
 
+  // With none of those, nothing begins it.
+  @Test(arguments: [interval, .null], [10, 30])
+  func anIntervalAloneIsNoDate(_ interval: FieldValue, at minute: Int) {
+    let task = Self.task(
+      (Self.owners, 20, [.someday: .bool(true)]),
+      (Self.seconds, minute, [.remindEvery: interval])
+    )
+    #expect(!task.isTimed)
+    #expect(task.isSomeday)
+  }
+
   // A date that was taken away before someone put the task there isn't missed.
   @Test(arguments: [.start, .due, .repeats, .notifyAt] as [FieldName])
   func takingADateAwayLaterDoesNotSendItBack(_ field: FieldName) {
@@ -80,7 +93,7 @@ struct SomedayTests {
         Self.seconds, 30,
         [
           .list: .id(Person.owner.id), .assignedBy: .id(Person.second.id), .notifyAt: .null,
-          .notifyNow: .bool(false), .snoozedUntil: .null,
+          .remindEvery: .null, .notifyNow: .bool(false), .snoozedUntil: .null,
         ]
       )
     )

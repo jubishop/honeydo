@@ -3,7 +3,7 @@ import HoneydoSync
 
 extension RepeatRule {
   // Such as "1 week" or "3 years".
-  var interval: String { unit.count(every) }
+  private var interval: String { unit.count(every) }
 
   // What it comes to for a task on this turn, such as "Due every Tuesday and Friday." or "Due 3 years
   // after it's checked off. Starts 14 days before."
@@ -23,7 +23,7 @@ extension RepeatRule {
   }
 
   private func text(_ days: Days, in calendar: Calendar) -> String {
-    let every = every == 1 ? "every \(unit.rawValue)" : "every \(interval)"
+    let every = unit.every(every)
     switch days {
     case .any: return every
     case .week(let weekdays):
@@ -53,12 +53,21 @@ extension RepeatRule {
   }
 }
 
-extension RepeatRule.Unit {
+// A unit of time by which something comes back.
+public protocol IntervalUnit: Hashable, CaseIterable, RawRepresentable<String> {}
+
+extension RepeatRule.Unit: IntervalUnit {}
+extension RemindInterval.Unit: IntervalUnit {}
+
+extension IntervalUnit {
   // So many of it, such as "1 week" or "3 years".
-  func count(_ number: Int) -> String { "\(number) \(name(for: number))" }
+  public func count(_ number: Int) -> String { "\(number) \(name(for: number))" }
 
   // What so many of it are called, such as "week" or "years".
   public func name(for number: Int) -> String { number == 1 ? rawValue : rawValue + "s" }
+
+  // Such as "every week" or "every 3 years".
+  func every(_ number: Int) -> String { "every \(number == 1 ? rawValue : count(number))" }
 }
 
 extension RepeatRule.Missed {

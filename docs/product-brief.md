@@ -435,7 +435,7 @@ The rest is the agent's. For the dates:
   after, is next due 2 weeks from the Friday. But a schedule set or changed in the
   same edit begins at the chosen date, if that is one of its days.
 - **What changes along with the day** is for that turn alone too: a due time, a
-  start, or "At another time" that is set, changed, or removed in the same edit.
+  start, or "First" reminder that is set, changed, or removed in the same edit.
   Later turns keep the usual ones. So trash that starts on Sunday and reminds on
   Monday at noon still does so the week after its Tuesday was moved to Monday.
 - **What changes on its own,** with the day left alone, carries over to later
@@ -449,10 +449,14 @@ For missed turns:
   due if it has no start date. If it starts before the missed one is due, the
   task moves once the day that one is due is over. Its
   [checklist](#checklists--2026-12-26) then starts unchecked.
-- **Notifications** come once for each turn, and "At another time" keeps its
-  distance from the date. With "Keep it overdue", the dates that pass meanwhile
-  notify nobody. With the other two, each one does. Done on one that comes before
-  its turn's day passes over a missed turn too, except with "Do every one".
+- **Notifications** come once for each turn, and "First" keeps its distance from
+  the date. With "Keep it overdue", the dates that pass meanwhile notify nobody.
+  With the other two, each one does. With
+  ["Until it's done"](#reminders-until-a-task-is-done--2027-01-01), each turn
+  starts its own, which end once it is done, skipped, or makes way for the next.
+  Only one runs at a time, so with "Do every one", the latest turn's takes over
+  (agent, 2027-01-01). Done on one that comes before its turn's day passes over a
+  missed turn too, except with "Do every one".
 - **The badge** counts a repeating task once, however many are to do.
 
 For completing:
@@ -576,7 +580,8 @@ For templates:
   the fewest check-offs away.
 - **Its form** has what a task's has, with its dates counted from "That day", on which
   the wait ends. It starts that day, or with no start is due then, so it always has one
-  of the two. "At another time" keeps its distance from that day, and clock times hold.
+  of the two. "First" keeps its distance from that day, and clock times hold. Made from a
+  task with no dates, it starts on that day, and so does "First" (2027-01-01).
 - **What it doesn't have:** Delete, Skip, a schedule, "This task", or a project to go
   into. One made from a task that repeats by itself leaves that out, as the form says
   before saving.
@@ -723,17 +728,17 @@ adds or assigns the task sets them:
 | --- | --- | --- |
 | When it starts (2026-12-26) | The person whose list it is on, at the start time | Off |
 | When it's due | The same person, at the due time | On once a due time is set |
-| At another time | The same person, at a date and time chosen for it | Off |
+| Until it's done (2027-01-01) | The same person, [again and again](#reminders-until-a-task-is-done--2027-01-01) after the last of those | Off |
 | Right now, only when assigning | The person it is assigned to | Off |
 | When it's done, only when assigning | Whoever assigned it, once the other person completes it | Off |
 
 A task can use any of them, all, or none. A date without a time never notifies
-by itself. Each notification comes once, with buttons to mark the task done or
-snooze it, and an unfinished task then shows as overdue in the app.
+by itself. Unless it is to go on until the task is done, each notification comes
+once. It has buttons to mark the task done or snooze it, and an unfinished task
+then shows as overdue in the app.
 
 The rest is the agent's:
 
-- "At another time" works on a task with no due date.
 - Snoozing repeats the notification in an hour or at 8:00 AM the next day (the
   owner chose 8:00), and doesn't change the due date.
 - Completing or deleting a task cancels its notifications until it is put back,
@@ -744,9 +749,70 @@ The rest is the agent's:
 **Why:** The owner wants to assign a task without interrupting the other person
 at that moment, and to control when they hear of it.
 
-**Rejected:** always notifying whoever assigned a task when it is done;
-notifying every day until a task is done; and a set morning time for tasks with
-only a due date.
+**Rejected:** always notifying whoever assigned a task when it is done, and a set
+morning time for tasks with only a due date. Notifying every day until a task is
+done was too, until 2027-01-01, when it became a choice for each task.
+
+### Reminders until a task is done — 2027-01-01
+
+**Decision:** A task can keep reminding the person whose list it is on, such as
+every 2 hours or every day, until someone marks it done. "Until it's done" turns
+that on, and takes the place of "At another time", a single reminder at a chosen
+date and time.
+
+- **One switch for every timed reminder:** each one that is on comes once, and the
+  last of them keeps coming back.
+- **"First"** asks when to begin, and shows only while "When it starts" and "When
+  it's due" are both off. So it works on a task with no dates.
+- **"Remind every"** opens the same wheel as "After it's done" under
+  [Repeat](#repeating-tasks--2026-12-26), a number and a unit. It has hours too,
+  which Repeat doesn't, so the shortest interval is 1 hour.
+- **Overnight,** an interval under a day pauses from 10:00 PM to 8:00 AM.
+
+The rest is the agent's. In the form:
+
+- It starts at 1 day, and "First" at the next hour.
+- The words beneath say what will come, such as "Reminds Sam on Saturday at 9:00 AM,
+  when it's due, then every 2 hours until it's done." They name the pause only for an
+  interval that has one.
+- A task in a [project](#projects--2026-12-27) or [Someday](#someday--2026-12-31) has no
+  timed reminders, and so not this one. Going into either removes it with the others.
+
+When they come:
+
+- **The pause** is that of the time zone where the person's phone is. It holds back only
+  the repeats, so the first reminder and the end of a snooze come at their own time. One
+  that it holds back comes at 8:00 AM, and the interval counts on from there.
+- **Days, weeks, months, and years** keep their clock time when the clocks change, in the
+  time zone where the interval was set.
+- **Turned on late,** as for an overdue task, it goes on from the next time that the
+  interval gives.
+- **Snoozing** holds the repeats until the snooze ends. An interval in hours then counts
+  from there, and any other returns to its usual times.
+- **It stops** once the task is completed, skipped, or deleted, or either person turns it
+  off. A task that is put back goes on from the next time still ahead.
+- **After an outage,** only the latest reminder that was missed comes, not each.
+
+On the phone:
+
+- **A new one replaces the last** on the lock screen, with sound, so they never pile up. It
+  has the same buttons.
+- **A repeat says "Overdue"** once the task's due time has passed, and "Reminder" before
+  that or with none.
+- **The badge** doesn't change, since it counts what is due.
+
+**Why:** The owner wants someone to go on hearing of a task until it is done, chosen for
+each task and off at first. No task used "At another time", and a start time with "When it
+starts" mostly covers a reminder ahead of the due time.
+
+**Rejected:**
+
+- **Repeating only the reminder at a chosen time,** which the owner suggested first.
+- **A repeating reminder apart from the others.**
+- **Needing a start or due time.**
+- **Minutes,** and a short menu of set intervals, which the agent recommended.
+- **Going on all night,** which the agent recommended so that a late-evening reminder could
+  repeat.
 
 ### A badge for what is due — 2026-12-25
 

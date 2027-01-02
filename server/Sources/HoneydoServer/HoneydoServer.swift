@@ -19,7 +19,7 @@ public struct HoneydoServer: ServerApp {
 
   public let definition = honeydo
   public let migrations: [Migration] = [
-    .syncTables, .notificationTables, .turnTable, .unusedTemplateTable,
+    .syncTables, .notificationTables, .turnTable, .unusedTemplateTable, .personZoneTable,
   ]
   private let people: PeopleResponse
   private let credentials: Result<APNsCredentials?, any Error>

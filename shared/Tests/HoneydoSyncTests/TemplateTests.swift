@@ -95,6 +95,14 @@ struct TemplateTests {
   @Test(
     arguments: [
       Dated(testDescription: "no dates", start: Offset(days: 0)) { _ in Turn() },
+      // As "First" has it, which then begins on that day.
+      Dated(
+        testDescription: "only a time to notify",
+        start: Offset(days: 0),
+        notifyAt: Offset(days: 0, minute: 1080)
+      ) { calendar in
+        Turn(notifyAt: at(friday, 18, calendar).time)
+      },
       Dated(testDescription: "a start", start: Offset(days: 0)) { _ in Turn(start: on(friday)) },
       Dated(testDescription: "only a due date", due: Offset(days: 0)) { _ in
         Turn(due: on(friday))

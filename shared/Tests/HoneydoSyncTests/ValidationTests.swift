@@ -19,6 +19,14 @@ struct ValidationTests {
     return .object(members.merging(others) { $1 })
   }
 
+  // Every 2 hours, with some of what it holds replaced.
+  private static func interval(_ others: [String: JSONValue] = [:]) -> JSONValue {
+    let members: [String: JSONValue] = [
+      "every": .integer(2), "unit": .string("hour"), "zone": .string("America/Los_Angeles"),
+    ]
+    return .object(members.merging(others) { $1 })
+  }
+
   private static func history(_ done: [JSONValue], _ undo: [JSONValue]) -> JSONValue {
     .object(["done": .array(done), "undo": .array(undo)])
   }
@@ -140,6 +148,8 @@ struct ValidationTests {
       ("notifyWhenStarts", .bool(true)), ("notifyWhenDue", .bool(true)),
       ("notifyAt", .integer(1_798_156_800_000)),
       ("notifyAt", .null),
+      ("remindEvery", .null), ("remindEvery", interval()),
+      ("remindEvery", interval(["every": .integer(999), "unit": .string("year")])),
       ("notifyNow", .bool(true)), ("notifyWhenDone", .bool(true)),
       ("snoozedUntil", .integer(1_798_156_800_000)), ("snoozedUntil", .null),
       ("deleted", .bool(true)), ("deleted", .bool(false)), ("deletedBy", owner),
@@ -223,6 +233,11 @@ struct ValidationTests {
       ("checklist", .null), ("checklist", checklist(["done": .string("yes")])),
       ("completedBy", .null),
       ("photo", .string("photo.jpg")), ("completedAt", .bool(true)),
+      ("remindEvery", .integer(2)), ("remindEvery", .object([:])),
+      ("remindEvery", interval(["every": .integer(0)])),
+      ("remindEvery", interval(["every": .integer(1_000)])),
+      ("remindEvery", interval(["unit": .string("minute")])),
+      ("remindEvery", interval(["zone": .string("")])),
       ("notifyAt", .string("2026-12-25")), ("snoozedUntil", .string("2026-12-25")),
       ("deleted", .null), ("deletedBy", .null), ("template", .string("Bathroom")),
       ("timesPutBack", .null), ("scheduled", .bool(true)), ("skipped", .null),

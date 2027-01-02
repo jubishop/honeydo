@@ -243,7 +243,8 @@ struct ScheduleFormTests {
       form.hasStartTime = true
       form.hasDueTime = true
       form.dueDays = 1
-      form.hasNotifyTime = true
+      form.draft.notifyWhenDue = false
+      form.remindsUntilDone = true
       form.notifyDays = -1
       #expect(form.label(ofDays: form.notifyDays) == "1 day before")
       form.save()

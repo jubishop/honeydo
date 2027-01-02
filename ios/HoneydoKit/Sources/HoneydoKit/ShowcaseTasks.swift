@@ -86,7 +86,10 @@ struct ShowcaseTasks {
       task("Take out the recycling", [.due: time(3, 19, 0), .repeats: weekly(3, missed: .keep)]),
       task(
         "Book the car service",
-        [.due: time(2, 9, 0), .notifyWhenDue: .bool(true), .notifyAt: time(1, 18, 0)]
+        [
+          .due: time(2, 9, 0), .notifyWhenDue: .bool(true),
+          .remindEvery: RemindInterval(every: 2, .hour, zone: zone).value,
+        ]
       ),
       task("Order Sam's birthday present", [.markedPrivate: .bool(true), .due: date(11)]),
       task("Fix the squeaky door"),

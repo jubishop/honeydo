@@ -26,7 +26,9 @@ public final class TaskFormModel: Identifiable {
     case library
   }
 
-  public var draft: TaskDraft
+  public var draft: TaskDraft {
+    didSet { followDates(from: oldValue) }
+  }
   public var failure: String?
   // The camera or library, while its screen is open.
   public var photoSource: PhotoSource?
@@ -49,7 +51,7 @@ public final class TaskFormModel: Identifiable {
   let original: TaskDraft
   // The ID of the task, or for a new one, what stands for it among the chains.
   let ownID: UUID
-  private let viewer: Viewer
+  let viewer: Viewer
   let household: Household
   // The day that the person chose for a repeating task, from which its schedule picks the first, or nil
   // for the one the draft has.
@@ -377,50 +379,13 @@ public final class TaskFormModel: Identifiable {
   private var earliestDue: Date { draft.start?.date(in: household.calendar) ?? .distantPast }
 
   // The time a date gets at first: the next hour of today, or 9:00 AM of another day.
-  private func suggestedTime(on date: Date) -> Date {
+  func suggestedTime(on date: Date) -> Date {
     let (now, calendar) = (household.now, household.calendar)
     let today = calendar.isDate(date, inSameDayAs: now)
     let hour = today ? calendar.component(.hour, from: now) + 1 : 9
     // The last hour of the day has no next one.
     let time = hour < 24 ? (hour: hour, minute: 0) : (hour: 23, minute: 59)
     return calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: date) ?? date
-  }
-
-  // Whom the task's reminders notify, as the form heads them.
-  public var notifyLabel: String {
-    draft.list == viewer.person ? "Notify" : "Notify \(viewer.names[draft.list])"
-  }
-
-  // Whether to notify them at another time than when it is due, which starts at the next hour.
-  public var hasNotifyTime: Bool {
-    get { draft.notifyAt != nil }
-    set {
-      guard newValue != hasNotifyTime else { return }
-      guard newValue else {
-        draft.notifyAt = nil
-        return
-      }
-      guard !isTemplate else {
-        notifyTime = suggestedTime(on: Day.that.start(in: household.calendar))
-        return
-      }
-      let now = household.now
-      notifyTime = household.calendar.dateInterval(of: .hour, for: now)?.end ?? now
-    }
-  }
-
-  // That other time, as its picker shows and sets it.
-  public var notifyTime: Date {
-    get {
-      draft.notifyAt.map(Date.init(milliseconds:)) ?? household.now
-    }
-    set { draft.notifyAt = newValue.milliseconds }
-  }
-
-  // The first time the picker offers. One that has passed would notify nobody, so only the task's
-  // own can be earlier than now. A template's is at a time of a day to come.
-  public var earliestNotifyTime: Date {
-    isTemplate ? .distantPast : min(household.now, notifyTime)
   }
 
   // The photo the task has once it is saved.

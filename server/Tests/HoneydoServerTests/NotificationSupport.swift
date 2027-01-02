@@ -321,7 +321,8 @@ extension Phone {
     var assigned: [FieldName: FieldValue] = [
       .list: .id(person.id), .assignedBy: .id(self.person.id), .markedPrivate: .bool(false),
       .notifyWhenStarts: .bool(false), .notifyWhenDue: .bool(false), .notifyAt: .null,
-      .notifyNow: .bool(false), .notifyWhenDone: .bool(false), .snoozedUntil: .null,
+      .remindEvery: .null, .notifyNow: .bool(false), .notifyWhenDone: .bool(false),
+      .snoozedUntil: .null,
     ]
     if let title { assigned[.title] = .string(title) }
     try await edit(task, at: time, assigned.merging(values) { $1 }, then: later)

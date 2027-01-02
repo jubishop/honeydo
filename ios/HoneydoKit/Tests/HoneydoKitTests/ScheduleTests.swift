@@ -488,7 +488,7 @@ struct ScheduleTests {
         [
           .note: .string("Ladder"), .notifyWhenDone: .bool(true), .notifyNow: .bool(true),
           .start: .integer(milliseconds(noon - 3 * hour)), .notifyWhenStarts: .bool(true),
-          .notifyAt: .integer(milliseconds(noon - 27 * hour)),
+          .notifyAt: .integer(milliseconds(noon - 27 * hour)), .remindEvery: everyTwoHours.value,
         ]
       )
       try household.add(kitchen)
@@ -503,6 +503,7 @@ struct ScheduleTests {
       #expect(entry.note == "Ladder" && entry.assignedBy == .second)
       #expect(entry.start == Due(at: noon + 21 * hour))
       #expect(entry.notifyAt == milliseconds(noon - 3 * hour))
+      #expect(entry.remindEvery == everyTwoHours)
       #expect(entry.checklist.map(\.text) == ["Front", "Back"])
       #expect(!entry.checklist.contains(where: { $0.isChecked }))
       let record = try household.record("Gutters")

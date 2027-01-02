@@ -169,10 +169,15 @@ task. The agent chose how on 2026-12-26, for
   Sam's list, with "When it's done" under "Notify Me". "When it starts" and "When
   it's due" say so when the task lacks the time they need. Assigning a task back
   starts them off, and choosing one's own list again brings back what they were.
-  Any other move between the lists leaves them as they are.
-  The picker for another time offers only times still ahead, since one that has
-  passed notifies nobody (agent, 2026-12-26, for
+  Any other move between the lists leaves them as they are (agent, 2026-12-26, for
   [jubishop/honeydo#13](https://github.com/jubishop/honeydo/issues/13)).
+- **"Until it's done"** sits below those two, with "First" and "Remind every" beneath it
+  while it is on, and what the reminders come to in words below the section. The wheels of
+  "Remind every" and of Repeat are one view, `IntervalRow`. "First" offers only times still
+  ahead, since one that has passed notifies nobody, and goes once a date says when to begin
+  (2027-01-01, for
+  [jubishop/honeydo#163](https://github.com/jubishop/honeydo/issues/163), as the
+  [brief](product-brief.md#reminders-until-a-task-is-done--2027-01-01) decides).
 
 The agent chose how the app shows sync the same day, for
 [jubishop/honeydo#10](https://github.com/jubishop/honeydo/issues/10), as
@@ -634,6 +639,9 @@ Honeydo's own tests showed more, in the iOS 27.3 Simulator, the first on
     clipped at nearly every height that showed it, though it wraps and shows whole at
     each size. As a plain menu, a form that repeats after it's done reads right with
     Repeat's choices at 340 to 395 and 560 to 640, and wrong at 410 (2026-12-31).
+  - With the wheel of "Remind every" open, a new task's form reads right with that row at
+    560 to 680, which leaves Private below the screen, and wrong at 480, which shows it
+    (2027-01-01).
   - A task's or project's form goes on below the screen, and large text pushes its lower
     rows off that, some of which the Dynamic Type check then calls partially
     unsupported. Which ones can change with how the form is built: once

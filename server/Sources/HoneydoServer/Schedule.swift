@@ -4,13 +4,14 @@ import Foundation
 import HoneydoSync
 import SQLiteNIO
 
-// What a notification tells, as the `notifications` table names it.
-enum NotificationKind: String, Sendable {
+// What a notification tells, as the `notifications` table names it. A release can go back to the one before,
+// which fails on a name it doesn't know.
+enum NotificationKind: String, Sendable, CaseIterable {
   // The task is due.
   case due
   // It starts.
   case start
-  // Another time that someone chose for it came.
+  // Another time that someone chose for it came, or its interval brought its last reminder back.
   case chosen
   // A snooze ended.
   case snoozed
@@ -18,6 +19,18 @@ enum NotificationKind: String, Sendable {
   case assigned
   // The person it was assigned to finished it, rather than whoever assigned it.
   case done
+
+  // Whether it reminds someone of a task at one of its times. Each such one takes the place of the last.
+  var isReminder: Bool {
+    switch self {
+    case .due, .start, .chosen, .snoozed: true
+    case .assigned, .done: false
+    }
+  }
+
+  // Those as a list in SQL.
+  fileprivate static let reminders = allCases.filter(\.isReminder).map { "'\($0.rawValue)'" }
+    .joined(separator: ", ")
 }
 
 // How long after its time a notification still goes, and how long the table remembers one, in
@@ -79,8 +92,8 @@ extension Migration {
     """
   )
 
-  // When a repeating task's dates pass to a turn that nothing has written yet, so what it calls for is
-  // worked out again.
+  // When a repeating task's dates pass to a turn that nothing has written yet, or a reminder comes that an
+  // interval repeats, so what the task calls for is worked out again.
   static let turnTable = Migration(
     """
     CREATE TABLE turns (
@@ -91,97 +104,13 @@ extension Migration {
   )
 }
 
-// A time that a task calls for a reminder at.
-struct Reminder {
-  let kind: NotificationKind
-  // For a repeating task, the date of the turn it is for.
-  let turn: Day?
-}
-
 extension SyncRecord {
   // Whether the server knows enough of a task to tell anyone of it, and nobody deleted it.
   fileprivate var isLive: Bool { !isDeleted && fields[.title] != nil && id(.list) != nil }
 
   fileprivate var isCompleted: Bool { integer(.completedAt) != nil }
 
-  fileprivate var isOpen: Bool { isLive && !isCompleted }
-
-  // The times that the task calls for a reminder at, by the switches of its own. Each needs the
-  // latest write it rests on to come before it, so a time set in the past, or a task put back after
-  // its time, whether it was completed or deleted, reminds nobody.
-  //
-  // A repeating task whose missed turns make way for the next, or add up, calls for those of each
-  // turn that hasn't made way, up to the next one with none that has come, or the one after a moved
-  // turn. `next` is when to work them out again.
-  func reminders(since restore: Int, at now: Int) -> (all: [Int: Reminder], next: Int?) {
-    guard isOpen else { return ([:], nil) }
-    let (written, rule) = (writtenTurn, repeats)
-    var reminders: [Int: Reminder] = [:]
-    func remind(_ kind: NotificationKind, of turn: Day?, at time: Int, resting fields: [FieldName])
-    {
-      guard time >= restore, reminders[time] == nil else { return }
-      let latest = ([.list, .completedAt] + fields).compactMap { self.fields[$0]?.clock.madeAt }
-      guard latest.allSatisfy({ $0 < time }) else { return }
-      reminders[time] = Reminder(kind: kind, turn: turn)
-    }
-    // Those still ahead when someone put the task back, if it was ever deleted. A snooze can be of one that
-    // came before.
-    func sincePutBack() -> [Int: Reminder] {
-      guard let time = self.fields[.deleted]?.clock.time else { return reminders }
-      return reminders.filter { $0.key > time }
-    }
-    // Adds a turn's, and returns the first of the times it has.
-    func remind(of turn: Turn, on day: Day?, until end: Date?) -> Int? {
-      var times: [(kind: NotificationKind, time: Int, resting: [FieldName])] = []
-      if bool(.notifyWhenDue), case .time(let time) = turn.due {
-        times.append((.due, time, [.due, .notifyWhenDue]))
-      }
-      if bool(.notifyWhenStarts), case .time(let time) = turn.start {
-        times.append((.start, time, [.start, .notifyWhenStarts]))
-      }
-      if let time = turn.notifyAt { times.append((.chosen, time, [.notifyAt])) }
-      for (kind, time, resting) in times where end.map({ time < $0.milliseconds }) ?? true {
-        // The dates of a later turn rest on all of the first one's.
-        let others: [FieldName] =
-          turn == written ? [] : Turn.dates + [.movedFrom, .usual, .repeats]
-        remind(kind, of: day, at: time, resting: resting + others)
-      }
-      return times.map(\.time).min()
-    }
-    let today = rule?.day(of: turn(at: Date(milliseconds: now)))
-    guard let rule, today != nil else {
-      _ = remind(of: written, on: nil, until: nil)
-      // A task in a project has no times of its own.
-      if projectID == nil, let time = integer(.snoozedUntil) {
-        remind(.snoozed, of: nil, at: time, resting: [.snoozedUntil])
-      }
-      return (sincePutBack(), nil)
-    }
-    var next = rule.nextChange(from: written, after: Date(milliseconds: now))?.milliseconds
-    for stay in rule.stays(from: written) {
-      if let end = stay.ends, end.milliseconds <= now { continue }
-      let first = remind(of: stay.turn, on: stay.day, until: stay.ends)
-      if let first, first > now { next = min(first, next ?? first) }
-      // The times of one that was moved don't say whether, or when, the next turn has any.
-      guard rule.usual(of: stay.turn) == stay.turn else { continue }
-      guard let first, first <= now else { break }
-    }
-    if let time = integer(.snoozedUntil), let snoozed = fields[.snoozedUntil]?.clock.time {
-      // It is of the last reminder that came before, which can be the next turn's.
-      let last = reminders.filter { $0.key <= snoozed && !wasDeleted(at: $0.key) }
-        .max { $0.key < $1.key }
-      remind(.snoozed, of: last?.value.turn ?? today, at: time, resting: [.snoozedUntil])
-    }
-    return (sincePutBack(), next)
-  }
-
-  // Whether the task, which is back by now, was deleted at a time, when nothing reminded of it. Only its
-  // latest deletion counts, and none by an older build, which doesn't say when it was.
-  private func wasDeleted(at time: Int) -> Bool {
-    guard let deletion = fields[.deletedBy]?.clock.time, let putBack = fields[.deleted]?.clock.time
-    else { return false }
-    return deletion < time && time <= putBack
-  }
+  var isOpen: Bool { isLive && !isCompleted }
 
   // Whether what completed a project's task was there before something cleared it, and so was told of then.
   // Putting a repeating project back on its last turn gives its tasks back what they had, and one may have left
@@ -228,14 +157,6 @@ extension SyncRecord {
       .first
     return [dateWritten, tookOver(at: date)?.milliseconds, madeWay?.milliseconds]
       .compactMap(\.self).filter { $0 <= time }.max()
-  }
-
-  // The turn that a notification of a repeating task is about, or nil for an ordinary task's.
-  func turn(of time: Int, at now: Int) -> PushTurn? {
-    let day =
-      reminders(since: 0, at: now).all[time]?.turn
-      ?? repeats?.day(of: turn(at: Date(milliseconds: now)))
-    return day.map { PushTurn(day: $0, written: dateWritten) }
   }
 }
 
@@ -335,7 +256,7 @@ extension Transaction {
     }
   }
 
-  // Brings up to date the repeating tasks that the time alone has moved to another turn.
+  // Brings up to date the tasks that the time alone has moved to another turn or repeat.
   func passTurns(at now: Int) async throws {
     let restore = try await lastRestore()
     for row in try await execute("SELECT task FROM turns WHERE time <= ?", [.integer(now)]) {
@@ -347,7 +268,17 @@ extension Transaction {
     }
   }
 
-  // When a repeating task next passes to another turn, or nil when none does on its own.
+  // Brings up to date the tasks on a person's list that pause overnight, which is at another time once the
+  // person is in another time zone.
+  func passZone(of person: UUID, at now: Int) async throws {
+    let restore = try await lastRestore()
+    for task in try await records(.task)
+    where task.id(.list) == person && task.remindInterval?.pauses == true {
+      try await update(task, at: now, restore: restore)
+    }
+  }
+
+  // When a task next passes to another turn or repeat, or nil when none does on its own.
   func nextTurn() async throws -> Int? {
     try await execute("SELECT min(time) AS time FROM turns").first?.column("time")?.integer
   }
@@ -361,7 +292,11 @@ extension Transaction {
     isPutBack: Bool = false
   ) async throws {
     let id = SQLiteData.text(task.id.uuidString)
-    let (reminders, next) = task.reminders(since: restore, at: now)
+    let (reminders, next) = task.reminders(
+      since: restore,
+      at: now,
+      where: try await personZone(of: task.id(.list))
+    )
     if let next {
       try await execute("REPLACE INTO turns (task, time) VALUES (?, ?)", [id, .integer(next)])
     } else {
@@ -455,11 +390,29 @@ extension Transaction {
   }
 
   // Marks each notification whose time has come as sent, and queues it for each phone of its
-  // person's. One that nothing could send within its day is dropped.
+  // person's. One that nothing could send within its day is dropped. Of a task's reminders, only the latest
+  // goes, in place of any that still waits for another try.
   func queueNotifications(at now: Int) async throws {
     let old = SQLiteData.integer(now - notificationLife)
     try await execute("DELETE FROM notifications WHERE time <= ?", [old])
     try await execute("DELETE FROM pushes WHERE expires <= ?", [.integer(now)])
+    let isReady = "sent = 0 AND time <= ? AND kind IN (\(NotificationKind.reminders))"
+    try await execute(
+      """
+      UPDATE notifications SET sent = 1 WHERE \(isReady) AND time < (
+        SELECT max(time) FROM notifications AS others
+        WHERE others.task = notifications.task AND others.person = notifications.person AND \(isReady)
+      )
+      """,
+      [.integer(now), .integer(now)]
+    )
+    try await execute(
+      """
+      DELETE FROM pushes WHERE kind IN (\(NotificationKind.reminders))
+        AND task IN (SELECT task FROM notifications WHERE \(isReady))
+      """,
+      [.integer(now)]
+    )
     try await execute(
       """
       INSERT INTO pushes (install, task, time, kind, next_try, expires)

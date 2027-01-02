@@ -133,8 +133,7 @@ struct NotificationTests {
       #expect(await order[0].sync() == .synced)
       var heard = try await run.heard()
       #expect(try await run.server.settle(order[1], order[0]) == [])
-      run.clock.advance(by: .seconds(4 * 3600))
-      heard += try await run.heard()
+      heard += try await run.heard(over: 4 * 60)
       #expect(heard.sorted() == (isBenFirst ? outcome.benFirst : outcome.annFirst))
     }
   }
@@ -146,16 +145,22 @@ struct NotificationTests {
       ([], []),
       ([.notifyWhenStarts], ["Ben: Dishes, 30"]),
       ([.notifyWhenDue], ["Ben: Dishes, 60"]),
-      ([.notifyAt], ["Ben: Dishes, 120"]),
+      ([.notifyAt, .remindEvery], ["Ben: Dishes, 120", "Ben: Dishes, 180"]),
+      (
+        [.notifyWhenStarts, .remindEvery],
+        ["Ben: Dishes, 150", "Ben: Dishes, 30", "Ben: Dishes, 90"]
+      ),
       ([.notifyNow], ["Ben: Ann assigned you a task"]),
       ([.notifyWhenDone], [done]),
       (
-        [.notifyWhenStarts, .notifyWhenDue, .notifyAt, .notifyNow, .notifyWhenDone],
+        [.notifyWhenStarts, .notifyWhenDue, .remindEvery, .notifyNow, .notifyWhenDone],
         [
-          done, "Ben: Ann assigned you a task", "Ben: Dishes, 120", "Ben: Dishes, 30",
-          "Ben: Dishes, 60",
+          done, "Ben: Ann assigned you a task", "Ben: Dishes, 120", "Ben: Dishes, 180",
+          "Ben: Dishes, 30", "Ben: Dishes, 60",
         ]
       ),
+      // An older build's "At another time".
+      ([.notifyAt], ["Ben: Dishes, 120"]),
     ] as [(Set<FieldName>, [String])]
   )
   func theFormsSwitchesSayWhatEachHears(switches: Set<FieldName>, heard: [String]) async throws {
@@ -166,19 +171,17 @@ struct NotificationTests {
         draft.notifyWhenStarts = switches.contains(.notifyWhenStarts)
         draft.notifyWhenDue = switches.contains(.notifyWhenDue)
         if switches.contains(.notifyAt) { draft.notifyAt = milliseconds(minute(120)) }
+        if switches.contains(.remindEvery) { draft.remindEvery = every(1, .hour) }
         draft.notifyNow = switches.contains(.notifyNow)
         draft.notifyWhenDone = switches.contains(.notifyWhenDone)
       }
       #expect(try await run.server.settle(ann, ben) == [])
       var all = try await run.heard()
-      for _ in 1...3 {
-        run.clock.advance(by: .seconds(3600))
-        all += try await run.heard()
-      }
+      all += try await run.heard(over: 3 * 60)
       ben.time.set(3 * 3600)
       try ben.complete("Dishes")
       #expect(await ben.sync() == .synced)
-      all += try await run.heard()
+      all += try await run.heard(over: 2 * 60)
       #expect(all.sorted() == heard)
     }
   }

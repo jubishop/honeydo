@@ -7,7 +7,7 @@ extension Due {
   func text(at now: Date, in calendar: Calendar) -> String {
     let day = day(in: calendar).text(at: now, in: calendar)
     guard isTime else { return day }
-    return "\(day), \(date(in: calendar).formatted(Date.FormatStyle(calendar).hour().minute()))"
+    return "\(day), \(date(in: calendar).clockTime(in: calendar))"
   }
 }
 
@@ -25,6 +25,29 @@ extension Day {
         ? date.formatted(style.weekday(.abbreviated).month(.abbreviated).day())
         : date.formatted(style.month(.abbreviated).day().year())
     }
+  }
+
+  // The same within a sentence, such as "today", "on Saturday", or "on January 9".
+  func words(at now: Date, in calendar: Calendar) -> String {
+    let today = Day(now, in: calendar)
+    let style = Date.FormatStyle(calendar)
+    let date = start(in: calendar)
+    switch days(after: today) {
+    case 0: return "today"
+    case 1: return "tomorrow"
+    case -1: return "yesterday"
+    case 2..<7: return "on \(date.formatted(style.weekday(.wide)))"
+    default:
+      let text = style.month(.wide).day()
+      return "on \(date.formatted(year == today.year ? text : text.year()))"
+    }
+  }
+}
+
+extension Date {
+  // Such as "9:00 AM".
+  func clockTime(in calendar: Calendar) -> String {
+    formatted(Date.FormatStyle(calendar).hour().minute())
   }
 }
 

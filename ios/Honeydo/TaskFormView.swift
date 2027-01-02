@@ -227,6 +227,8 @@ struct TaskFormView: View {
         if model.canNotifyNow { Toggle("Right now", isOn: $model.draft.notifyNow) }
       } header: {
         header(model.notifyLabel)
+      } footer: {
+        FormFooter(notes: [model.reminderSummary])
       }
     }
   }
@@ -246,10 +248,25 @@ struct TaskFormView: View {
       }
     }
     .disabled(!model.hasDueTime)
-    Toggle("At another time", isOn: $model.hasNotifyTime)
-    if model.hasNotifyTime, model.isTemplate {
+    Toggle("Until it's done", isOn: $model.remindsUntilDone)
+    if model.hasFirstTime { firstTime }
+    if model.remindsUntilDone {
+      IntervalRow(
+        picker: .remindInterval,
+        label: "Remind every",
+        every: $model.remindEvery,
+        unit: $model.remindUnit,
+        openPicker: $openPicker
+      )
+    }
+  }
+
+  // When the reminders begin that no date does.
+  @ViewBuilder private var firstTime: some View {
+    if model.isTemplate {
       DaysRow(
         picker: .notifyDay,
+        label: "First",
         days: $model.notifyDays,
         choices: model.notifyDayChoices,
         model: model,
@@ -261,18 +278,15 @@ struct TaskFormView: View {
         times: .distantPast ... .distantFuture,
         openPicker: $openPicker
       )
-    } else if model.hasNotifyTime {
+    } else {
       PickerRow(
         picker: .notifyTime,
-        label: "Time",
-        value: Text(
-          model.notifyTime,
-          format: .dateTime.weekday().month().day().hour().minute()
-        ),
+        label: "First",
+        value: Text(model.notifyTimeLabel),
         openPicker: $openPicker
       )
       if openPicker == .notifyTime {
-        DatePicker("Time", selection: $model.notifyTime, in: model.earliestNotifyTime...)
+        DatePicker("First", selection: $model.notifyTime, in: model.earliestNotifyTime...)
           .datePickerStyle(.wheel)
           .labelsHidden()
       }

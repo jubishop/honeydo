@@ -71,6 +71,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
   let notifyWhenStarts: Bool
   let notifyWhenDue: Bool
   let notifyAt: Int?
+  // How often to remind them again after the last of those, until it is done.
+  let remindEvery: RemindInterval?
   // The day that a repeating task's schedule gave the turn it is on, when someone moved that.
   let movedFrom: Day?
   // The dates that later turns go on from in place of that one's, or empty for the same.
@@ -186,6 +188,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     position = record.string(.position)
     notifyWhenStarts = record.bool(.notifyWhenStarts)
     notifyWhenDue = record.bool(.notifyWhenDue)
+    remindEvery = record.remindInterval
     datesWritten = record.fields.filter { SyncRecord.dating.contains($0.key) }
       .mapValues(\.clock)
   }

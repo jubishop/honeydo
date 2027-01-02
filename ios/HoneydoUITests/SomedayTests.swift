@@ -42,7 +42,7 @@ final class SomedayTests: XCTestCase {
     XCTAssertTrue(app.switches["Due Date"].waitForNonExistence(timeout: 10))
     let note = "Waits under Someday, with no dates, repeat, or timed reminders."
     XCTAssertTrue(app.staticTexts[note].waitForExistence(timeout: 10))
-    for name in ["Never", "At another time"] {
+    for name in ["Never", "Until it's done"] {
       XCTAssertFalse(app.descendants(matching: .any)[name].exists, name)
     }
     try app.performHoneydoFormAudit()

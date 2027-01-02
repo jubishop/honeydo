@@ -79,6 +79,24 @@ struct SomedayTests {
       shelves: [.notifyAt: .integer(milliseconds(minute(60)))]
     ),
     Race(
+      testDescription: "Told to remind until it is done",
+      act: { ben in
+        try ben.edit("Shelves") {
+          ($0.notifyAt, $0.remindEvery) = (milliseconds(minute(60)), every(2, .hour))
+        }
+      },
+      open: ["Shelves"],
+      shelves: [.remindEvery: every(2, .hour).value]
+    ),
+    // An interval has nothing to go on from there.
+    Race(
+      testDescription: "Told to go on reminding",
+      isDated: true,
+      act: { ben in try ben.edit("Shelves") { $0.remindEvery = every(2, .hour) } },
+      someday: ["Shelves"],
+      shelves: [.due: .null]
+    ),
+    Race(
       testDescription: "Snoozed",
       isDated: true,
       act: { ben in try ben.household.perform(.inAnHour, on: ben.task("Shelves").id) },

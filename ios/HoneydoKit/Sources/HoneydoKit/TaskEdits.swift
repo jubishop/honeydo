@@ -16,6 +16,7 @@ public struct TaskDraft: Equatable, Sendable {
     var whenStarts = false
     var whenDue = false
     var at: Int?
+    var every: RemindInterval?
   }
 
   // An item of the checklist.
@@ -52,9 +53,11 @@ public struct TaskDraft: Equatable, Sendable {
       otherReminders = Reminders(
         whenStarts: notifyWhenStarts,
         whenDue: notifyWhenDue,
-        at: notifyAt
+        at: notifyAt,
+        every: remindEvery
       )
       (notifyWhenStarts, notifyWhenDue, notifyAt) = (others.whenStarts, others.whenDue, others.at)
+      remindEvery = others.every
     }
   }
   // The project it goes into, which is on that list, or nil for the list itself. In one, a task has no
@@ -103,7 +106,8 @@ public struct TaskDraft: Equatable, Sendable {
   // Whether to notify whoever's list it is on when it starts, and when it is due.
   public var notifyWhenStarts = false
   public var notifyWhenDue = false
-  // Another time to notify them, in milliseconds since the Unix epoch.
+  // Another time to notify them, in milliseconds since the Unix epoch, which `remindEvery` begins with when
+  // neither date does.
   public var notifyAt: Int? {
     didSet {
       var last = turn
@@ -111,6 +115,8 @@ public struct TaskDraft: Equatable, Sendable {
       follow(last)
     }
   }
+  // How often to remind them again after the last of those, until it is done.
+  var remindEvery: RemindInterval?
   // Whether to notify them at once, and to notify the person once it is done, which only assigning
   // the task writes.
   public var notifyNow = false
@@ -147,6 +153,8 @@ public struct TaskDraft: Equatable, Sendable {
     notifyWhenStarts = task.notifyWhenStarts && hasStartTime
     notifyWhenDue = task.notifyWhenDue && hasDueTime
     notifyAt = task.notifyAt
+    // Edits on two phones can merge into one with nothing to begin from, which reminds nobody.
+    if remindsOnDate || notifyAt != nil { remindEvery = task.remindEvery }
     (movedFrom, usual) = (task.movedFrom, task.usual)
     checklist = task.checklist.map { Item(id: $0.id, text: $0.text) }
     if task.list == person, task.assignedBy != nil { otherReminders = Reminders() }
@@ -205,8 +213,13 @@ public struct TaskDraft: Equatable, Sendable {
       // Each date turns off the switch that needs it.
       (draft.repeats, draft.picked) = (nil, nil)
       draft.turn = Turn()
+      draft.remindEvery = nil
     } else {
-      let turn = turn(over: original)
+      var turn = turn(over: original)
+      // Once "Until it's done" is off, later turns have no first time for it either.
+      if remindEvery == nil, original.remindEvery != nil, turn.usual[.notifyAt] != nil {
+        turn.usual[.notifyAt] = .null
+      }
       (draft.movedFrom, draft.usual) = (turn.movedFrom, turn.usual)
     }
     draft.checklist = isProject ? [] : checklist.filter { !$0.isEmpty }
@@ -219,6 +232,8 @@ public struct TaskDraft: Equatable, Sendable {
 
   var hasStartTime: Bool { start?.isTime == true }
   var hasDueTime: Bool { due?.isTime == true }
+  // Whether it notifies anyone when it starts or is due.
+  var remindsOnDate: Bool { notifyWhenStarts || notifyWhenDue }
 
   var hasValidTitle: Bool { SyncLimits.title.contains(SyncText.trimmed(title).count) }
   var hasValidNote: Bool { SyncText.trimmed(note).count <= SyncLimits.note }
@@ -251,6 +266,7 @@ extension Household {
       if let photo = draft.photo { values[.photo] = try write(photo, in: edit) }
       if draft.notifyWhenStarts { values[.notifyWhenStarts] = .bool(true) }
       if draft.notifyWhenDue { values[.notifyWhenDue] = .bool(true) }
+      if let interval = draft.remindEvery { values[.remindEvery] = interval.value }
       if let project = draft.project {
         values.merge(try self.values(putting: nil, into: project, as: draft, in: edit)) { $1 }
       } else {
@@ -349,6 +365,14 @@ extension Household {
       if draft.notifyAt != original.notifyAt {
         values[.notifyAt] = draft.notifyAt.map(FieldValue.integer) ?? .null
         values[.snoozedUntil] = .null
+      }
+      // One that showed as off, for lack of anything to begin from, stays off once the task has that.
+      let wasIdle =
+        original.remindEvery == nil && record.remindInterval != nil
+        && record.fields[.remindEvery]?.clock == original.datesWritten[.remindEvery]
+      let canBegin = draft.remindsOnDate || draft.notifyAt != nil
+      if draft.remindEvery != original.remindEvery || (wasIdle && canBegin) {
+        values[.remindEvery] = draft.remindEvery?.value ?? .null
       }
       if isMoved, let project = draft.project {
         // Its new project can be on a later turn than what was checked off of it.
@@ -536,6 +560,7 @@ extension Household {
       .notifyWhenStarts: .bool(draft.notifyWhenStarts),
       .notifyWhenDue: .bool(draft.notifyWhenDue),
       .notifyAt: draft.notifyAt.map(FieldValue.integer) ?? .null,
+      .remindEvery: draft.remindEvery?.value ?? .null,
       .notifyNow: .bool(draft.notifyNow), .notifyWhenDone: .bool(draft.notifyWhenDone),
       .snoozedUntil: .null,
     ]
@@ -548,6 +573,7 @@ extension Household {
       .repeats: draft.scheduling, .snoozedUntil: .null,
       .notifyWhenStarts: .bool(draft.notifyWhenStarts),
       .notifyWhenDue: .bool(draft.notifyWhenDue),
+      .remindEvery: draft.remindEvery?.value ?? .null,
     ]) { $1 }
   }
 

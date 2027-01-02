@@ -39,6 +39,7 @@ extension Household {
   }
 }
 
+private let daily = RemindInterval(every: 1, .day, zone: losAngeles.timeZone.identifier)
 private let weekly = RepeatRule(every: 1, .done(.week), zone: losAngeles.timeZone.identifier)
 
 // Tasks that wait in Someday, on a phone that Alex uses.
@@ -129,6 +130,7 @@ struct SomedayTests {
       try household.edit("Filters") {
         ($0.start, $0.repeats) = (Due(at: noon), weekly)
         ($0.notifyWhenStarts, $0.notifyAt) = (true, milliseconds(noon + 2 * hour))
+        $0.remindEvery = daily
       }
       try household.setCompleted(household.task("Filters").id, true)
       time.advance(by: hour)
@@ -496,6 +498,7 @@ struct SomedayFormTests {
       try household.add("Filters", start: start, due: due)
       try household.edit("Filters") {
         ($0.repeats, $0.notifyAt) = (weekly, milliseconds(noon + 72 * hour))
+        $0.remindEvery = daily
       }
       let before = try household.record("Filters")
       let model = opened(household)
@@ -506,7 +509,7 @@ struct SomedayFormTests {
       form.starts = .onDate
       #expect(!form.hasChanges)
       #expect(form.draft.start == start && form.draft.due == due)
-      #expect(form.repeats == .afterDone && form.hasNotifyTime && form.draft.notifyWhenDue)
+      #expect(form.repeats == .afterDone && form.remindsUntilDone && form.draft.notifyWhenDue)
 
       // Now brings back all but the start.
       form.starts = .someday

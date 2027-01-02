@@ -166,6 +166,13 @@ public struct AppDatabase: Sendable {
       // Builds before this one skipped it in the tasks they pulled.
       try SyncTables.reconcile(in: db)
     }
+    migrator.registerMigration("remindIntervals") { db in
+      for table in ["task", "template"] {
+        try SyncTables.addFields(["remindEvery": .text], to: table, in: db)
+      }
+      // Builds before this one skipped it in the tasks and templates they pulled.
+      try SyncTables.reconcile(in: db)
+    }
     return migrator
   }
 }

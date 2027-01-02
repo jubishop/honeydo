@@ -331,6 +331,19 @@ extension XCUIApplication {
     XCTFail("The form stopped \(left) points short.")
   }
 
+  // Scrolls a list until its last row, which is missing until it is near the screen, moves no more.
+  @MainActor
+  func scrollToEnd(_ last: XCUIElement) {
+    var bottom: CGFloat?
+    for _ in 0..<20 {
+      swipeUp()
+      let reached = last.exists ? last.frame.maxY : nil
+      if let reached, reached == bottom { return }
+      bottom = reached
+    }
+    XCTFail("The list never stopped at its last row.")
+  }
+
   // Whether something ends above the keyboard, or the bottom of the screen, and can be hit. It reads the
   // frame first, since asking XCTest whether it can hit a covered row takes a second or more, and on a
   // busy Mac can fail the test.
